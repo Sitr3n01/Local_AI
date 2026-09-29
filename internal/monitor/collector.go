@@ -611,11 +611,21 @@ func pickExternal(sources []inferenceSource) *inferenceSource {
 		if source.Activity == activityGenerating {
 			return source
 		}
-		if holding == nil && len(source.Models) > 0 {
+		if holding == nil && holdsModel(source) {
 			holding = source
 		}
 	}
 	return holding
+}
+
+// holdsModel is true for a source that reported a model, and also for a tool
+// whose API could not be read but which holds real GPU memory: a chat app with
+// a protected server has a model loaded whether or not it will say which.
+func holdsModel(source *inferenceSource) bool {
+	if len(source.Models) > 0 {
+		return true
+	}
+	return source.Status != sourceOK && source.VRAMDedicatedMiB != nil && *source.VRAMDedicatedMiB >= sourceMinVRAMMiB
 }
 
 func externalOf(source *inferenceSource) externalView {

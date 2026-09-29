@@ -335,7 +335,7 @@ func (d *discoverer) discover(ctx context.Context, gpu []gpuProcess) []inference
 		}
 		if result.protected {
 			source.Status = sourceProtected
-			source.Note = "A API pede uma credencial. O monitor não tem nenhuma e não tenta adivinhar."
+			source.Note = protectedHint(source.tool)
 		}
 		d.applyActivity(&source, result.slots, gpu)
 		sources = append(sources, source)
@@ -421,6 +421,16 @@ func managedGroup(procs map[uint32]procEntry, pids []uint32) bool {
 		}
 	}
 	return false
+}
+
+// protectedHint explains an API that wants a credential. LM Studio and Bionic
+// start their model process with a key of their own, so the honest advice is to
+// use the tool's own server, which has no key unless the operator set one.
+func protectedHint(tool string) string {
+	if tool == toolLMStudio {
+		return "Este modelo roda num servidor com chave própria do LM Studio / Bionic, que o monitor não tem nem pede. Ligue o servidor local do LM Studio nas configurações para ver o modelo aqui; o uso da GPU já aparece."
+	}
+	return "A API pede uma credencial. O monitor não tem nenhuma e não tenta adivinhar."
 }
 
 func noAPIHint(tool string) string {

@@ -8,6 +8,9 @@ func TestClassifyToolRecognisesTheToolsByProgramAndLocation(t *testing.T) {
 	}{
 		{"llama-server.exe", "", toolLlamaCpp},
 		{"llama-server-cuda.exe", "", toolLlamaCpp},
+		// Bionic's own backend is LM Studio's, whatever the program is called.
+		{"llama-server.exe", `C:\Users\me\.lmstudio\extensions\backends\llama.cpp-win-x86_64-vulkan-avx2-2.47.0\llama-server.exe`, toolLMStudio},
+		{"llama-server.exe", `C:\IA\runtimes\llama.cpp\b10549\llama-server.exe`, toolLlamaCpp},
 		{"Bionic.exe", "", toolLMStudio},
 		{"LM Studio.exe", "", toolLMStudio},
 		{"lms.exe", "", toolLMStudio},

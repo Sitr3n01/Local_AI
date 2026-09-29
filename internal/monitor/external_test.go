@@ -96,6 +96,9 @@ func TestDeriveActivityLetsTheEdgeLeadAndOtherToolsFillTheGaps(t *testing.T) {
 	holding := []inferenceSource{{ID: "ol-1", Kind: kindOllama, Label: "Ollama", Activity: activityIdle, Models: []sourceModel{{ID: "llama3"}}}}
 	empty := []inferenceSource{{ID: "lm-2", Kind: kindLMStudio, Activity: activityIdle, Status: sourceOK}}
 	noAPI := []inferenceSource{{ID: "lm-3", Kind: kindLMStudio, Label: "LM Studio / Bionic", Activity: activityGenerating, Status: sourceNoAPI}}
+	// Bionic's own server: protected by a key, idle, but holding 7.4 GiB.
+	protectedHolding := []inferenceSource{{ID: "lm-4", Kind: kindLMStudio, Label: "LM Studio / Bionic", Activity: activityIdle, Status: sourceProtected, VRAMDedicatedMiB: ptr(7400)}}
+	protectedSmall := []inferenceSource{{ID: "lm-5", Kind: kindLMStudio, Label: "LM Studio / Bionic", Activity: activityIdle, Status: sourceProtected, VRAMDedicatedMiB: ptr(40)}}
 
 	for _, tc := range []struct {
 		name      string
@@ -117,6 +120,8 @@ func TestDeriveActivityLetsTheEdgeLeadAndOtherToolsFillTheGaps(t *testing.T) {
 		{"the edge ready is not replaced by an idle tool", true, loaded, &edgeInference{}, holding, phaseReady, "fast", true},
 		{"an idle tool with no model says nothing", true, &edgeStatus{}, &edgeInference{}, empty, phaseIdle, "", false},
 		{"a tool without an API that is working", true, &edgeStatus{}, &edgeInference{}, noAPI, phaseExternal, "", true},
+		{"a protected tool holding GPU memory has a model loaded", true, &edgeStatus{}, &edgeInference{}, protectedHolding, phaseExternalReady, "", true},
+		{"a protected tool holding almost nothing says nothing", true, &edgeStatus{}, &edgeInference{}, protectedSmall, phaseIdle, "", false},
 	} {
 		got := deriveActivity(tc.reachable, tc.status, tc.inference, tc.sources)
 		if got.Phase != tc.phase || got.Model != tc.model || (got.External != nil) != tc.external {

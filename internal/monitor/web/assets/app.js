@@ -470,8 +470,11 @@
       if (detail) {
         parts.push(detail);
       }
-    } else if (source && source.status === 'no-api') {
-      parts.push('modelo não identificado');
+    } else if (source && (source.status === 'no-api' || source.status === 'protected')) {
+      parts.push('modelo não identificado' + (source.status === 'protected' ? ' (API protegida)' : ''));
+      if (isNum(source.vram_dedicated_mib)) {
+        parts.push(gibFromMiB(source.vram_dedicated_mib) + ' GiB na VRAM');
+      }
     }
     parts.push(phase === 'external' ? (external.basis === 'slots' ? 'atividade informada pelo servidor' : 'atividade inferida pelo uso da GPU') : 'aguardando pedidos');
     return parts.join(' · ');

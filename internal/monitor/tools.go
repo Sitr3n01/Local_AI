@@ -52,12 +52,15 @@ func classifyTool(exe, path string) string {
 	}
 	location := strings.ToLower(strings.ReplaceAll(path, "/", `\`))
 	switch {
-	case strings.HasPrefix(name, "llama-server"), strings.HasPrefix(name, "llama-cli"):
-		return toolLlamaCpp
+	// LM Studio and Bionic run models through a llama.cpp server of their own,
+	// kept under their install location. Where a program lives outranks what it
+	// is called, or that server would be reported as a stand-alone llama.cpp.
 	case name == "bionic.exe", name == "lm studio.exe", name == "lms.exe", strings.HasPrefix(name, "llmster"),
 		strings.Contains(location, `\.lmstudio\`), strings.Contains(location, `\lm studio\`),
 		strings.Contains(location, `\programs\bionic\`):
 		return toolLMStudio
+	case strings.HasPrefix(name, "llama-server"), strings.HasPrefix(name, "llama-cli"):
+		return toolLlamaCpp
 	case strings.HasPrefix(name, "ollama"), strings.Contains(location, `\programs\ollama\`):
 		return toolOllama
 	case strings.HasPrefix(name, "koboldcpp"):
