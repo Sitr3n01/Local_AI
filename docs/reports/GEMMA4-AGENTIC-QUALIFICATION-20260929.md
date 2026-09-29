@@ -69,6 +69,9 @@ well-formed call with a subtly different search. `capabilities.function_calling`
 
 ## Decision
 
-`candidate` on canary, not the public model, `function_calling` false. A profile at
-256k is justified by the retention numbers; a role for it in a tool loop is not, until
-argument fidelity is fixed or a harness validates arguments against the request.
+Rejected. The retention numbers would justify a 256k profile, but not a role in a tool
+loop, and its lead over the QAT does not survive the QAT's reasoning budget (31/34). The
+manifest entry, the client-catalog entries and the 6.9 GiB GGUF were removed on
+2026-09-29. Revisit only if argument fidelity is fixed, or a harness validates tool
+arguments against the request. To reinstall: the repository, revision and SHA-256 above
+are enough to reproduce the file and the campaign driver reruns the measurements.

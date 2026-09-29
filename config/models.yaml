@@ -131,55 +131,6 @@
       }
     },
     {
-      "id": "gemma4-12b-agentic-q4km-256k",
-      "display_name": "Gemma 4 12B Agentic | Q4_K_M | 256k context",
-      "state": "candidate",
-      "deployments": [
-        "canary"
-      ],
-      "runtime": "unsloth-runtime-candidate",
-      "artifact": {
-        "path": "C:\\IA\\models\\gemma-4-12B-agentic-GGUF\\gemma4-v2-Q4_K_M.gguf",
-        "bytes": 7381381664,
-        "sha256": "0B9506CAB36F7F818E34F9C0F5A3D6568D0B37100F3A3E1092E2EEC3C4C96791"
-      },
-      "source": {
-        "repository": "yuxinlu1/gemma-4-12B-agentic-fable5-composer2.5-v2-3.5x-tau2-GGUF",
-        "revision": "190a31365a6b80a692349be34ccdac730cad4fe4",
-        "filename": "gemma4-v2-Q4_K_M.gguf",
-        "license": "Apache-2.0"
-      },
-      "context_tokens": 262144,
-      "max_output_tokens": 8192,
-      "n_predict": 16384,
-      "reasoning_budget": 6144,
-      "reasoning_budget_message": "Thinking budget reached. Stop analysing and write the final answer now.",
-      "cache_ram_mib": 8192,
-      "ctx_checkpoints": 32,
-      "checkpoint_min_step": 8192,
-      "cache_idle_slots": true,
-      "cache_type_k": "q4_0",
-      "cache_type_v": "q4_0",
-      "parallel": 1,
-      "batch_size": 2048,
-      "ubatch_size": 512,
-      "gpu_layers": 99,
-      "jinja": true,
-      "reasoning": "auto",
-      "capabilities": {
-        "responses": false,
-        "chat_completions": true,
-        "streaming": true,
-        "function_calling": false,
-        "structured_output": false
-      },
-      "resources": {
-        "peak_vram_gib": 9.62,
-        "peak_commit_gib": 13.12,
-        "peak_ram_gib": 11.17
-      }
-    },
-    {
       "id": "gemma4-12b-qat-ud-q4xl",
       "display_name": "Gemma 4 12B QAT UD Q4_K_XL - 128k context",
       "state": "retired",

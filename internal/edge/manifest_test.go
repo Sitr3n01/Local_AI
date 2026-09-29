@@ -85,7 +85,6 @@ func TestRepositoryManifestExposesCanaryModels(t *testing.T) {
 	// current inventory only.
 	want := []string{
 		"gemma4-12b-qat-ud-q4xl-256k",
-		"gemma4-12b-agentic-q4km-256k",
 		"qwen38-27b-deep-32k",
 		"qwen38-27b-agent-128k",
 		"qwen36-35b-a3b-huge-256k",
