@@ -321,7 +321,7 @@ func (c *appController) SetClaudeMode(ctx context.Context, mode trayui.ClaudeMod
 
 func (c *appController) LaunchClaudeDesktop(ctx context.Context) error {
 	if c.claude == nil {
-		return errors.New("Claude Desktop não está disponível para abertura")
+		return errors.New("o Claude Desktop não está disponível para abertura")
 	}
 	return c.claude.Launch(ctx)
 }

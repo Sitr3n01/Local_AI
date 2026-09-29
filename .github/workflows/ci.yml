@@ -228,7 +228,7 @@ jobs:
           exit "$status"
 
   frontend:
-    name: Frontend console
+    name: Console and monitor UI
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -261,6 +261,11 @@ jobs:
         shell: bash
         working-directory: frontend
         run: npm test
+
+      - name: Monitor UI regression tests
+        shell: bash
+        working-directory: frontend
+        run: npm run test:monitor
 
       - name: Build production bundle
         shell: bash

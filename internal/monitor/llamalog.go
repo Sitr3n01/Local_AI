@@ -28,7 +28,6 @@ import (
 var (
 	logStamp   = regexp.MustCompile(`^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\]`)
 	logLaunch  = regexp.MustCompile(`slot launch_slot_: id\s+(\d+) \| task (\d+) \| processing task`)
-	logSelect  = regexp.MustCompile(`slot get_availabl: id\s+(\d+) \| task -?\d+ \| selected slot by (LRU|LCP similarity)(?:.*?f_keep = ([0-9.]+))?`)
 	logPrompt  = regexp.MustCompile(`task (\d+) \| prompt eval time =\s*([0-9.]+) ms /\s*(\d+) tokens \(.*?,\s*([0-9.]+) tokens per second\)`)
 	logEval    = regexp.MustCompile(`task (\d+) \|\s+eval time =\s*([0-9.]+) ms /\s*(\d+) tokens \(.*?,\s*([0-9.]+) tokens per second\)`)
 	logTotal   = regexp.MustCompile(`task (\d+) \|\s+total time =\s*([0-9.]+) ms /\s*(\d+) tokens`)

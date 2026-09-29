@@ -514,6 +514,8 @@
     lastPhase: null,
     selectedModel: '',
     actionInFlight: false,
+    actionRefreshAfter: 0,
+    monitorStartedAt: '',
     localOperation: null,
     localError: null,
     requestsKey: '',
@@ -534,7 +536,7 @@
 
     var modelName = displayName(status, activity.model);
     var title = meta.title;
-    var sub = '';
+    var sub;
     var external = activity.external || null;
     var step = meta.step;
     if ((phase === 'external' || phase === 'external_ready') && external) {
@@ -678,7 +680,7 @@
 
   function renderPill(snap) {
     var pill = $('status-pill');
-    var tone = 'muted';
+    var tone;
     var label = 'Conectando…';
     var hint = '';
     var live = false;
@@ -982,14 +984,6 @@
     return ROUTES[route] || route || '';
   }
 
-  // externalWindow is the context window a tool loaded its model with, which is
-  // the yardstick for a request its server log described.
-  function externalWindow(snap, record) {
-    var source = sourceById(snap, record.source_id);
-    var model = source && source.models && source.models[0] ? source.models[0] : null;
-    return model && isNum(model.context_loaded) ? model.context_loaded : null;
-  }
-
   // measuredRequests lists the requests the page can show numbers for, newest
   // first, whichever way they were measured: by the edge, which serves them, or
   // from the log of another tool's llama.cpp server. The two look the same to
@@ -1003,7 +997,9 @@
           label: record.source_label, model: record.model,
           prompt: record.prompt_tokens, cached: record.cached_tokens, output: record.output_tokens,
           promptRate: record.prompt_tokens_per_second, decodeRate: record.decode_tokens_per_second,
-          window: external ? externalWindow(snap, record) : record.context_tokens,
+          // A historical request keeps its own window, even if its source
+          // now runs another model or no longer exists.
+          window: record.context_tokens,
           record: record
         };
       });
@@ -1027,7 +1023,7 @@
         at: parseTime(record.started_at), origin: 'external', label: record.label, model: record.model,
         prompt: record.prompt_tokens, cached: record.cached_tokens, output: record.output_tokens,
         promptRate: record.prompt_tokens_per_second, decodeRate: record.tokens_per_second,
-        window: externalWindow(snap, record),
+        window: record.context_tokens,
         record: record
       });
     });
@@ -1369,7 +1365,7 @@
   function stopOptions(snap) {
     var control = snap.control || {};
     var operation = currentOperation(snap);
-    return { available: !!control.stop_available, busy: app.actionInFlight || operationPending(operation) };
+    return { available: !!control.stop_available, busy: app.actionInFlight || app.actionRefreshAfter > 0 || operationPending(operation) };
   }
 
   function sourceCard(source, options) {
@@ -1707,6 +1703,7 @@
     cross_origin: 'Pedido recusado: só esta página pode controlar modelos.',
     peer_not_allowed: 'Pedido recusado: só o navegador do usuário que roda o servidor pode controlar modelos.',
     monitor_unreachable: 'O monitor não respondeu ao pedido.',
+    action_timeout: 'O monitor não confirmou o pedido a tempo. Confira o estado antes de tentar novamente.',
     unknown_source: 'Essa ferramenta não está mais na lista; aguarde a próxima leitura.',
     invalid_source: 'Pedido inválido.',
     nothing_to_stop: 'Não há um processo de modelo para encerrar nessa ferramenta.',
@@ -1776,6 +1773,9 @@
     if (app.actionInFlight || operationPending(operation)) {
       return 'Já há uma operação em andamento.';
     }
+    if (app.actionRefreshAfter > 0) {
+      return 'Aguardando uma atualização do estado da operação.';
+    }
     if (activity.live || activity.queued > 0 || (status.gate && (status.gate.active > 0 || status.gate.queued > 0))) {
       return 'Aguarde a requisição em andamento terminar.';
     }
@@ -1840,7 +1840,7 @@
     var tone = null;
     var busy = false;
     var now = Date.now();
-    if (app.localError && now - app.localError.at < RECENT_RESULT_MS) {
+    if (app.localError && now - app.localError.at < RECENT_RESULT_MS && !operationPending(operation)) {
       text = actionError(app.localError.code);
       tone = 'danger';
     } else if (operation) {
@@ -1926,7 +1926,7 @@
 
     var selected = status ? renderModelSelect(status) : '';
     var active = status ? status.active_model || '' : '';
-    select.disabled = !status || app.actionInFlight || operationPending(operation);
+    select.disabled = !status || app.actionInFlight || app.actionRefreshAfter > 0 || operationPending(operation);
 
     var loadReason = blocked ||
       (!selected ? 'Escolha um modelo.' : '') ||
@@ -1951,29 +1951,60 @@
   }
 
   function requestAction(action, model, source) {
-    if (app.actionInFlight || (!model && !source)) {
+    if (app.actionInFlight || app.actionRefreshAfter > 0 || (!model && !source)) {
       return;
     }
     app.actionInFlight = true;
     app.localError = null;
     renderControls(app.snapshot);
-    fetch('/api/actions', {
+    var instance = app.monitorStartedAt;
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timedOut = false;
+    var timeout;
+    // Bound receipt of the operation, including its response body. Approval
+    // and model loading happen separately and are observed through snapshots.
+    var expiry = new Promise(function (resolve, reject) {
+      timeout = window.setTimeout(function () {
+        timedOut = true;
+        if (controller) {
+          controller.abort();
+        }
+        reject(new Error('action_timeout'));
+      }, FETCH_TIMEOUT_MS);
+    });
+    var request = fetch('/api/actions', {
       method: 'POST',
       cache: 'no-store',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'X-CIA-Monitor-Action': '1', Accept: 'application/json' },
-      body: JSON.stringify(source ? { action: action, source: source } : { action: action, model: model })
+      body: JSON.stringify(source ? { action: action, source: source } : { action: action, model: model }),
+      signal: controller ? controller.signal : undefined
     }).then(function (response) {
       return response.json().catch(function () { return {}; }).then(function (body) {
-        if (response.ok && body.operation) {
-          app.localOperation = body.operation;
-        } else {
-          app.localError = { code: body.error || 'http_' + response.status, at: Date.now(), stop: !!source };
-        }
+        return { ok: response.ok, status: response.status, body: body };
       });
+    });
+    // Only the winning reply may change state: a response arriving after the
+    // deadline or from a previous monitor instance cannot revive its operation.
+    Promise.race([request, expiry]).then(function (reply) {
+      if (app.monitorStartedAt !== instance) {
+        return;
+      }
+      if (reply.ok && reply.body.operation) {
+        app.localOperation = reply.body.operation;
+      } else {
+        app.localError = { code: reply.body.error || 'http_' + reply.status, at: Date.now(), stop: !!source };
+      }
     }).catch(function () {
-      app.localError = { code: 'monitor_unreachable', at: Date.now(), stop: !!source };
+      if (app.monitorStartedAt !== instance) {
+        return;
+      }
+      app.localError = { code: timedOut ? 'action_timeout' : 'monitor_unreachable', at: Date.now(), stop: !!source };
+      // Acceptance is uncertain. Wait for a snapshot taken after this failure
+      // before allowing another action; never retry the mutation automatically.
+      app.actionRefreshAfter = Date.now();
     }).then(function () {
+      window.clearTimeout(timeout);
       app.actionInFlight = false;
       renderControls(app.snapshot);
       poll();
@@ -2055,6 +2086,25 @@
   // ------------------------------------------------------------------ frame
 
   function render(snap) {
+    var instance = snap.monitor.started_at || '';
+    if (instance && app.monitorStartedAt && instance !== app.monitorStartedAt) {
+      // Operation IDs and inference history belong to one process instance.
+      // A restarted monitor begins counting op-N again from one.
+      app.localOperation = null;
+      app.localError = null;
+      app.actionRefreshAfter = 0;
+      app.lastInference = null;
+      app.requestsKey = '';
+      app.modelsKey = '';
+      app.connectionKey = '';
+    }
+    if (instance) {
+      app.monitorStartedAt = instance;
+    }
+    var sampledAt = parseTime(snap.generated_at);
+    if (app.actionRefreshAfter > 0 && sampledAt && sampledAt.getTime() > app.actionRefreshAfter) {
+      app.actionRefreshAfter = 0;
+    }
     document.body.setAttribute('data-monitor', 'up');
     var inference = snap.edge.inference;
     var stale = false;

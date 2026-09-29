@@ -4,8 +4,23 @@ All notable changes are documented here. This project follows Keep a Changelog c
 
 ## [Unreleased]
 
+### Fixed
+
+- The browser monitor uses the context window recorded with each historical
+  request, so changing or unloading an external model cannot change an old
+  request's occupancy. An unknown historical window stays unknown.
+- A monitor restart clears the page's old operation state; a late POST reply
+  from the previous instance cannot restore it. Action receipt, including the
+  response body, has a three-second deadline. After an uncertain result the
+  page waits for a fresh snapshot before admitting another action and never
+  retries a mutation automatically.
+- Removed the unused log-selection expression and console command reexport
+  module, and corrected error-string capitalization flagged by Staticcheck.
+
 ### Added
 
+- Browser-monitor lint and DOM regression tests run in CI using the console's
+  existing development dependencies, without contacting a real service.
 - The monitor now publishes a bounded `requests[]` feed that combines measured
   edge requests and external llama.cpp log requests without treating GPU bursts
   as requests. Each count or rate carries its source (`runtime-usage`,

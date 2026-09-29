@@ -172,7 +172,7 @@ func foregroundClaudeWindow(ctx context.Context, identity Identity) error {
 		}
 		select {
 		case <-waitCtx.Done():
-			return errors.New("Claude Desktop did not create a visible window within 10 seconds")
+			return errors.New("the Claude Desktop app did not create a visible window within 10 seconds")
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
@@ -327,7 +327,7 @@ func stopClaudeDesktop(ctx context.Context, identity Identity) error {
 		_ = windows.CloseHandle(process)
 	}
 	if !waitForClaudeExit(ctx, identity, 5*time.Second) {
-		return errors.New("Claude Desktop package processes did not exit")
+		return errors.New("the Claude Desktop package processes did not exit")
 	}
 	return nil
 }
@@ -441,7 +441,7 @@ func waitForRuntimeMode(ctx context.Context, identity Identity, expected string)
 		}
 		select {
 		case <-waitCtx.Done():
-			return fmt.Errorf("Claude Desktop runtime did not report deployment mode %q", expected)
+			return fmt.Errorf("the Claude Desktop runtime did not report deployment mode %q", expected)
 		case <-time.After(250 * time.Millisecond):
 		}
 	}

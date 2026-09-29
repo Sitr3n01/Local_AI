@@ -34,8 +34,8 @@ import { bridgeTransport } from '../transport/bridgeTransport';
 import { NativeHostUnavailableError } from '../errors';
 
 /**
- * Re-exported so callers (see `src/features/activity/useMaintenanceAction.ts`
- * and `src/api/commands/index.ts`) can keep importing it from here rather
+ * Re-exported so callers (see `src/features/activity/useMaintenanceAction.ts`)
+ * can keep importing it from here rather
  * than reaching into `src/api/errors.ts` themselves - mirrors `./models.ts`.
  */
 export { NativeHostUnavailableError };

@@ -3,7 +3,7 @@
 // a private window); the page then simply follows the system theme.
 (function () {
   'use strict';
-  var theme = null;
+  var theme;
   try {
     theme = window.localStorage.getItem('cia-monitor-theme');
   } catch (error) {

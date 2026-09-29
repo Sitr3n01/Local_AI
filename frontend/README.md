@@ -18,10 +18,17 @@ npm ci
 npm run typecheck
 npm run lint
 npm test
+npm run test:monitor         # DOM regressions for the active browser monitor
 npm run build
 npm run verify:prod-bundle   # after build - asserts dist/ has no dev transport, no loopback URL, no external origin
 npm run dev                  # vite dev server; needs cia-edge running on 127.0.0.1:18091
 ```
+
+The console remains frozen under ADR 0019. Its existing Node dependencies also
+run the active monitor's checks: `npm run lint:monitor` lints the browser scripts
+and `npm run test:monitor` exercises the actual HTML/JavaScript with fake fetch
+and time in jsdom. CI runs both. These tests make no request to the installed
+provider and do not open or approve a native dialog.
 
 ## Directory layout
 
@@ -51,8 +58,7 @@ src/
 │   ├── commands/    mutations - models.ts's load/unload/switch (Sprint 4)
 │   │                and maintenance.ts's drain/resume (Sprint 7). Both go
 │   │                straight to the native bridge - see "Models (Sprint 4)"
-│   │                below. index.ts re-exports them; its Sprint 1 stubs
-│   │                were removed once the real commands landed
+│   │                below. Callers import these domain modules directly
 │   ├── errors.ts    NativeHostUnavailableError, shared by both layers
 │   └── __fixtures__/ a captured real GET /api/v1/status response
 └── lib/             small framework-agnostic helpers
@@ -461,10 +467,9 @@ figures *are* present still render as GiB values underneath.
 ### Actions: load, unload, switch
 
 `src/api/commands/models.ts` declares `loadModel`/`unloadModel`/
-`switchModel`. Unlike Sprint 1's `setActiveModel`/`setMaintenanceDraining`
-in `commands/index.ts` (which call `getTransport()`, the dev/prod-switched
-selector that resolves to `httpTransport.dev` under `vite dev`), these three
-call `bridgeTransport` directly, in every environment. That is deliberate:
+`switchModel`. These three call `bridgeTransport` directly, in every
+environment, without using the dev/prod-switched `getTransport()` selector.
+That is deliberate:
 ADR 0018 control 1 puts the real authorization for every load/unload/switch
 in a native Win32 dialog owned by `cia-console.exe`, entirely outside this
 DOM, precisely so a compromised page can never approve its own mutation.

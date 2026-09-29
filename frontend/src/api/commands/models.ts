@@ -1,9 +1,8 @@
 /**
  * Model-lifecycle mutations (load / unload / switch) for the Models screen.
  *
- * Unlike `src/api/commands/index.ts`'s Sprint 1 stubs, these go through
- * `bridgeTransport` directly - never through `getTransport()` (the
- * dev/prod-switched selector in `src/api/transport/index.ts` that resolves
+ * These go through `bridgeTransport` directly, never through `getTransport()`.
+ * That dev/prod-switched selector in `src/api/transport/index.ts` resolves
  * to `httpTransport.dev` under `vite dev`). That is a deliberate,
  * security-relevant choice, not an oversight:
  *
@@ -34,8 +33,8 @@ import { bridgeTransport } from '../transport/bridgeTransport';
 import { NativeHostUnavailableError } from '../errors';
 
 /**
- * Re-exported so callers (see `src/features/models/useModelAction.ts` and
- * `src/api/commands/index.ts`) can keep importing it from here rather than
+ * Re-exported so callers (see `src/features/models/useModelAction.ts`)
+ * can keep importing it from here rather than
  * reaching into `src/api/errors.ts` themselves - the single home for the
  * type is `errors.ts`, but this remains the command surface's public name
  * for it.
