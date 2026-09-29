@@ -41,6 +41,16 @@ Protect local source code, prompts, model artifacts, credentials, and machine in
    to write. Every mutation stops at a native confirmation the page cannot
    reach. This boundary is inside boundary 2, not beside it: what crosses it
    ends up on the same DACL-protected pipe.
+10. Browser to `cia-monitor.exe`: a page on a loopback listener (ADR 0019). The
+    monitor reads the edge's two public control routes — `/api/v1/status` and
+    `/api/v1/inference` — and holds no credential. One route,
+    `POST /api/actions`, carries a request toward the provider: `switch` to a
+    model the edge lists, or `unload` the loaded one. It is relayed to the
+    administrative pipe of boundary 2 only when it comes from the monitor's own
+    page, over a connection whose owning process runs as the serving user, and
+    after the operator approves it in a native dialog the page cannot reach. The
+    page itself is treated as hostile input, as boundary 9 treats the console's.
+    There is no path from the monitor to the data plane.
 
 Loopback is a routing constraint, not sufficient authentication. Other local processes and users are potential attackers.
 
@@ -71,6 +81,12 @@ Loopback is a routing constraint, not sufficient authentication. Other local pro
 | Egress from a compromised console page | `connect-src 'none'` closes fetch/XHR/WebSocket but not window opening. Two host-side guards fail closed on anything that is not `https://cia-console.invalid`: `NavigationStarting` cancels the navigation, `NewWindowRequested` marks it handled and opens nothing | `TestNavigationPolicyPermits` (attacker-shaped hosts and schemes); the E2E asserts both guards refuse a live attempt |
 | Substituted console frontend deceives the operator | `CIA_CONSOLE_FRONTEND_DIR` is read unvalidated, so a serving-user process can point the console at attacker-chosen HTML. This grants no new authority — that account can already open the pipe — but it can render a false operator view and solicit approval for an operation the operator did not initiate. The native dialog names the operation and its target for exactly this reason, and defaults focus to Cancel | Approval-dialog text names `kind` and `model_id`; no automated check covers the override — see residual risks |
 | Debugger attached to the console DOM | A serving-user process setting `WEBVIEW2_*` in the ambient environment would otherwise turn the next launch into a remotely debuggable Chromium. `webviewloader`'s `init()` neutralizes all five variables before any WebView2 environment is created, and the host asserts this at startup and refuses to run if it did not happen | `env_windows_test.go`; the E2E launches with `--remote-debugging-port` set and asserts nothing listens on it |
+| The monitor's listener is reachable off-host | `cia-monitor.exe` accepts only a literal loopback IP with an explicit port and refuses a hostname, a wildcard or a LAN address at startup. Its control URL is held to the same rule, and its edge client refuses redirects | `TestValidateListenAddrAcceptsOnlyLiteralLoopback`, `TestValidateEdgeURLAcceptsOnlyABareLoopbackURL`, `TestEdgeClientRefusesRedirects` |
+| A page on another site reads, frames or drives the monitor | Only `Host: 127.0.0.1:<port>` and `localhost:<port>` are answered, which defeats DNS rebinding; every route but `/api/actions` is `GET`/`HEAD` only; that one requires `POST` with the monitor's exact `Origin`, `Sec-Fetch-Site: same-origin` when sent, a custom header and a JSON body — none of which a cross-site form can produce, and which a cross-site script can send only after a CORS preflight the monitor never answers; `frame-ancestors 'none'` and `X-Frame-Options: DENY` refuse framing | `TestHandlerAnswersOnlyItsOwnHostNames`, `TestHandlerIsReadOnly`, `TestActionAcceptsOnlyThisPagesOwnRequests`, `TestActionRouteIsPostOnly`, `TestHandlerSendsTheSecurityHeadersOnEveryResponse` |
+| Another local account uses the monitor to act with the serving user's pipe access | The pipe's DACL admits only the serving user, so a monitor relaying any loopback caller would be a confused deputy. Before a request is admitted, `GetExtendedTcpTable` names the process holding the client end of the connection and its token's user SID must equal the monitor's; any failure to establish that is a refusal | `TestConnectionOwnerNamesThisProcess` and `TestVerifiedPeerAcceptsThisUsersRealConnection` against the real TCP table; `TestActionRefusesAConnectionFromAnotherUser` |
+| Script in the monitor page — injected, or a browser extension's — requests a model operation | It can ask; it cannot approve. Every request stops at a native `MessageBoxTimeoutW` owned by the monitor that names the environment, operation, model and the model it replaces, defaults to Cancel and expires as not approved after 45 s (ADR 0018 control 1). Only `switch` and `unload` exist, for models the edge lists, one at a time, never while inference holds the gate; failures return codes, never error text | `TestControlSwitchRunsOnlyAfterConfirmation`, `TestControlDeclinedAndExpiredConfirmationsDoNothing`, `TestControlRefusesWhatCannotOrShouldNotRun`, `TestControlReportsFailuresAsCodesOnly` |
+| Edge-supplied text rendered as markup in the monitor | The page writes every value with `textContent` and DOM nodes. `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` is emitted by the handler, with no inline script or style for it to have to allow | `TestTheScriptNeverParsesDataAsMarkup` fails on any HTML sink in the script; `TestThePageNeedsNothingThePolicyForbids` fails on inline script, inline style or another origin in the page |
+| Prompt or response content reaches the telemetry route | The edge's observer passes upstream bytes through unchanged and keeps only `usage`, `timings`, finish reasons and a token-event count; the edge's status is re-projected by the monitor into typed fields, so an unused field is dropped rather than forwarded | `TestInferenceTelemetryReportsNumbersAndNeverContent`; `TestCollectorPairsTheEdgeWithTheMachine` asserts request IDs, the event log and the router URL never reach the page |
 | Model/runtime tampering | SHA-256, byte size, provenance revision, restricted ACL | `-VerifyHashes` and second-user ACL test |
 | Supply-chain substitution | Fixed releases/checksums, dependency scanning, SBOM and notices | CI/release checklist |
 | Malicious model metadata/template | Manifest review, explicit Jinja qualification, no unreviewed auto-download | Promotion checklist |
@@ -142,6 +158,23 @@ egress rules.
 - The console's frontend and host source are not tracked in git (see
   `docs/reports/`), so nothing about them is covered by the branch protections,
   review, or secret-scanning that apply to the rest of this repository.
+- `/api/v1/inference` publishes request metadata — when requests happen, their
+  token counts and speeds, which model served them — to any local process on
+  the control port, including processes of other local users. That was already
+  true of `recent_events` for timing and status; token counts and speeds are
+  new. Content never crosses, but activity does, and a co-resident user can
+  tell when and how heavily the provider is used.
+- The monitor's port (`18095` canary, `8095` final) is a fourth loopback
+  listener that `Test-V2Installation.ps1` does not yet assert, because its
+  loopback check covers only the three configured ports and `scripts/v2` is
+  owned by in-flight work. Startup validation of the listen address is the
+  control until the inventory is extended.
+- The monitor's model controls rest on the operator reading the confirmation.
+  A subverted page can raise the dialog as often as its one-at-a-time rule
+  allows, and an operator who approves without reading hands it a model switch
+  or unload — availability, never data, since neither verb reaches content or
+  configuration. The dialog names the operation and the model and defaults to
+  Cancel for this reason. `-admin-pipe off` removes the controls entirely.
 - Model output can be incorrect or adversarial even when artifact integrity is valid.
 - The AMD baseline is reproducible only by recorded binary hash, not by its misleading directory label.
 - Windows interactive-logon tasks provide availability only while the user

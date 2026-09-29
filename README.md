@@ -46,6 +46,7 @@ O limite de escopo é deliberado e é justamente o ponto: isto é um **plano de 
 ```mermaid
 flowchart LR
     T["cia-tray<br/>painel do operador"] --> P
+    W["cia-monitor<br/>monitor no navegador"] --> P
     C["Perfil Codex"] --> E
     O["Provider OpenCode"] --> E
     E["cia-edge<br/>dados :8090"] --> S
@@ -89,6 +90,7 @@ A separação de privilégio é deliberada em todas as camadas: o control plane 
 | `cia-edge` | Data e control plane: auth, validação, fila, streaming | `127.0.0.1:8090` / `:8091` |
 | `cia-supervisor` | Contenção em Job Object, backoff exponencial de reinício de 1 a 15 min | Ação de tarefa agendada |
 | `cia-tray` | Painel de operador Win32 nativo — status, ciclo de vida, validação de modelo | Área de notificação |
+| `cia-monitor` | Monitor no navegador — fase da requisição, tokens/s, GPU, RAM, commit; carregar/descarregar modelo com confirmação nativa | `127.0.0.1:18095` (canary) / `:8095` (final) |
 | `cia-credential` | Auxiliar do Windows Credential Manager | Somente processo local |
 | `cia-mcp` | MCP operacional somente leitura (5 ferramentas sem efeito colateral) | stdio do harness |
 | `cia-mcp-inference` | Uma ferramenta de delegação sem estado, só texto, para harnesses SOTA | stdio do harness |
@@ -210,6 +212,20 @@ Os scripts fazem preview por padrão; mutação é sempre uma invocação separa
 .\scripts\v2\New-V2Config.ps1 -Environment Canary
 .\scripts\v2\New-V2Config.ps1 -Environment Canary -Apply
 ```
+
+## Monitor no navegador
+
+O `cia-monitor` serve uma página em loopback que mostra, a cada segundo, o que o servidor está fazendo: a fase da requisição (na fila, carregando o modelo, lendo o prompt, gerando), tokens por segundo, tempo até o primeiro token, reaproveitamento de cache e ocupação do contexto, além de GPU, VRAM, memória compartilhada, CPU, RAM, commit e disco.
+
+A página também carrega o modelo escolhido e descarrega o carregado — e só isso. Cada pedido segue pelo pipe administrativo do edge, sem credencial, e só é executado depois que você confirma numa janela do Windows que a página não alcança (Cancelar é o padrão; sem resposta em 45 s, nada acontece). O monitor aceita esses pedidos apenas da própria página, vindos de um processo do mesmo usuário que roda o servidor. `-admin-pipe off` desliga os botões. Drenagem, retomada e o resto do ciclo de vida continuam no `cia-tray`.
+
+```powershell
+go build -trimpath -o bin/cia-monitor.exe ./cmd/cia-monitor
+.\bin\cia-monitor.exe -open                      # canary: http://127.0.0.1:18095
+.\bin\cia-monitor.exe -environment final -open   # final:  http://127.0.0.1:8095
+```
+
+Os números por requisição vêm de `/api/v1/inference`, publicado pelo edge; com um edge anterior a essa rota a página continua funcionando e avisa que a telemetria está indisponível. Rodar `-open` com o monitor já aberto apenas abre a página existente. Decisão e controles: [ADR 0019](docs/adr/0019-browser-monitor.md).
 
 Os templates de integração de harness ficam em [`integrations/`](integrations/) e não contêm segredos. O Codex mantém seu login normal da OpenAI intocado — o acesso local é um perfil selecionado explicitamente, com endpoint e modelo pinados na precedência de CLI, de modo que uma configuração no nível do repositório não consiga redirecionar silenciosamente uma sessão que o usuário pediu para manter local.
 

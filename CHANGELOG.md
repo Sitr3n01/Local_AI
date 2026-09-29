@@ -6,6 +6,59 @@ All notable changes are documented here. This project follows Keep a Changelog c
 
 ### Added
 
+- `cia-monitor` (`cmd/cia-monitor`, `internal/monitor`): a read-only browser
+  monitor in the spirit of Strata's Monitor tab (ADR 0019). One page, refreshed
+  every second: the request's phase (queued, loading the model, reading the
+  prompt, generating) with live output, tokens per second, time to first token
+  and progress against the output ceiling; GPU utilization, VRAM, shared memory
+  with the edge's paging verdict, CPU, RAM, commit and disk with two-minute
+  sparklines; a context gauge with cache reuse and the compaction threshold;
+  the recent requests with totals; the model roster; and the client base URLs.
+  It listens on a literal loopback address (`127.0.0.1:18095` canary, `:8095`
+  final), answers only its own Host names, emits a strict
+  Content-Security-Policy and holds no credential.
+- Model controls in the monitor: load the chosen model (the pipe's `switch`)
+  and unload the loaded one, from the Monitor tab or a model's card. Requests go
+  over the ADR 0015 administrative pipe, answered only by the installed
+  `cia-edge.exe`, and only after four checks: the request comes from the
+  monitor's own page (exact `Origin`, `Sec-Fetch-Site`, custom header, JSON);
+  the connection's owning process runs as the monitor's user, read from the
+  kernel's TCP table; the operator approves a native dialog that names the
+  operation and model, defaults to Cancel and expires after 45 s; and the model
+  is one the edge lists, with one operation at a time and none while inference
+  holds the gate. `-admin-pipe off` removes the buttons. Exercised on the
+  reference workstation: a load confirmed in the dialog had the model serving
+  in five seconds.
+- `Build-V2Binaries.ps1` builds, tests and stages `cia-monitor.exe` with the
+  other components. It is not yet part of the approved release set, so
+  `Complete-V2Deployment.ps1` does not install it.
+  The page is hand-written HTML, CSS and JavaScript compiled in with
+  `go:embed`, with no framework or npm tree; tests fail on any HTML sink in the
+  script or inline script and style in the page. Machine counters come from PDH
+  through `PdhAddEnglishCounterW` (GPU utilization as Task Manager defines it),
+  `GlobalMemoryStatusEx`, the llama-server process, and D3DKMT for the
+  adapter's name and size. Measured cost: about 0.5% of one core and 28 MiB.
+- `GET /api/v1/inference` on the edge's control listener: the requests holding
+  an admission slot and the last 64 finished ones, as numbers only — prompt,
+  cached and output tokens, prompt and decode rates, time to first token,
+  duration, status and finish class — plus totals since start. The counts are
+  llama-server's own `usage` or `timings`, read from the response on its way to
+  the client without altering a byte; a streamed answer with neither is counted
+  by token events and marked `output_estimated`. Successful reads are not
+  recorded in `recent_events`, so polling does not evict the event log.
+- `model_statuses[].process_state` in `/api/v1/status`: the router's state for
+  each model's process, restricted to its known words, so a model being loaded
+  can be told from a long prompt.
+- `benchmarks/agentic-reuse-b10549-20260928/`: the agentic incremental-reuse
+  gate run against the pinned upstream runtime (b10549) with the
+  `qwen38-27b-agent-128k` and `qwen36-35b-a3b-huge-256k` manifest entries. All
+  six cells pass Gates B, C and D (~55k to ~257k tokens, 98% of the Huge
+  window) with zero full re-prefills: a turn processes its increment, or about one `ubatch` when the
+  harness rewrites the last assistant turn — the result ADR 0010 assumed
+  upstream could not produce. `Run-AgenticReuse.ps1` in the same directory
+  starts a manifest profile through the production argument builder, refuses to
+  run beside any existing `llama-server`, stops only the process it started,
+  and rebuilds a summary from saved evidence with `-SummarizeOnly`.
 - Second llama.cpp runtime for Qwen3.8 agentic long context, built from a pinned
   `spiritbuun/buun-llama-cpp` commit (ADR 0010). The upstream build is untouched
   and remains the baseline and the fallback; the fork is a `candidate`,
@@ -126,6 +179,50 @@ All notable changes are documented here. This project follows Keep a Changelog c
 
 ### Changed
 
+- ADR 0019 supersedes the direction of ADR 0018. `cia-console.exe` and
+  `frontend/` are frozen: not developed, not deployed, and not deleted, which
+  remains the operator's decision. `cia-tray.exe` stays the only surface that
+  changes anything; the browser monitor only reads.
+- `config/models.yaml` declares `cache_ram_mib: 8192`, `ctx_checkpoints: 32`,
+  `checkpoint_min_step: 8192` and `cache_idle_slots: true` on five of the six
+  active profiles. These are the runtimes' own defaults, so the served
+  behaviour is unchanged, but admission now charges the 8 GiB host prompt cache
+  it previously never saw: the Huge profile needs 32.6 GiB of available commit
+  instead of 24.6. `gemma4-12b-qat-ud-q4xl` stays undeclared by operator
+  decision.
+- `provider.public_model` is `gemma4-12b-qat-ud-q4xl-256k`: the same GGUF with
+  a 262,144-token window and the reasoning budget that took it from 26/34 to
+  31/34 (ADR 0016, addendum). Both Codex profile TOMLs pin the new id and
+  `New-V2ClientCatalogs.ps1` regenerated both OpenCode providers; the Codex
+  catalog did not change. The public model now needs 26.9 GiB of available
+  commit at admission (17.5 before), and a prompt that fills its window pays up
+  to 12.7 minutes to first token.
+- `cia-mcp-inference` no longer has a built-in model: without
+  `CIA_MCP_INFERENCE_MODEL` it fails at startup and names the installer. The
+  compiled fallback was `local-coding`, removed from the roster on 2026-08-22,
+  and the Codex, Claude Code and OpenCode registrations still pinned it — a
+  model the edge's allowlist no longer admits. `Install-V2McpInferenceIntegrations.ps1`
+  now pins the installed manifest's `provider.public_model` when `-Model` is
+  omitted and refuses any model that manifest does not list as active; it can
+  restate the delegate's limits (`-MaxOutputTokens`, `-Timeout`,
+  `-Temperature`) instead of resetting them to 4096 tokens and the defaults;
+  and it accepts a Codex config whose END marker Codex itself dropped on
+  rewrite, while duplicate markers still fail. `cia-mcp-smoke` requires
+  `-model`. The integration README states the new pin and marks its
+  measurements as taken on the removed model.
+- `Test-V2ConfigGeneration.ps1` proves byte stability on a copy of every
+  manifest entry stripped of its tuning fields, instead of requiring an untuned
+  real entry, and derives its cases from a stripped template.
+  `Test-V2Manifest.ps1`'s semantic cases start from a copy whose `models[0]`
+  carries no tuning fields. Both used to break as soon as the first entry
+  declared a field a case adds (`MemberAlreadyExists`), or every entry declared
+  one; verified against a scratch manifest in which all twelve entries do.
+- `TUNING.md` §1.4 no longer states that context checkpoints fail on hybrid
+  models: it carries the b10549 measurement, keeps #24055/#22384 as history,
+  and records that leaving `cache_ram_mib` undeclared does not disable b10549's
+  default 8 GiB host prompt cache, which admission therefore never charged.
+  §1.2, §1.5, §2 and §3, `BENCHMARKS.md`, ADRs 0009 and 0010 (addenda; statuses
+  unchanged) and the `model-test-matrix.json` notes follow it.
 - Tool-argument strings are compared byte-for-byte instead of through `norm()`,
   which folded case and stripped whitespace. `Vendor/**` matched `vendor/**` and
   `FOO[0-9]+` matched `foo[0-9]+`, so `literal_identifier` could not see the case
