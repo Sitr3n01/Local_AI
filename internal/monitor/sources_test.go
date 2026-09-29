@@ -29,10 +29,15 @@ const llamaProps = `{"default_generation_settings":{"n_ctx":262144,"params":{"te
 
 const openAIModels = `{"object":"list","data":[{"id":"my-model","object":"model"},{"id":"other","object":"model"}]}`
 
-func TestParseLMStudioModelsReportsOnlyLoadedModels(t *testing.T) {
-	models, ok := parseLMStudioModels([]byte(lmStudioModels))
+func TestParseLMStudioModelsSeparatesWhatIsLoadedFromWhatIsInstalled(t *testing.T) {
+	models, library, ok := parseLMStudioModels([]byte(lmStudioModels))
 	if !ok || len(models) != 2 {
 		t.Fatalf("models = %+v ok=%v", models, ok)
+	}
+	if len(library) != 1 || library[0].ID != "google/gemma-3n" || library[0].Quantization != "Q8_0" ||
+		library[0].Loaded == nil || *library[0].Loaded || library[0].ContextLoaded != nil ||
+		library[0].ContextMax == nil || *library[0].ContextMax != 32768 {
+		t.Fatalf("library = %+v", library)
 	}
 	first := models[0]
 	if first.ID != "qwen/qwen3-4b" || first.Arch != "qwen3" || first.Quantization != "Q4_K_M" || first.Type != "llm" ||
@@ -43,16 +48,47 @@ func TestParseLMStudioModelsReportsOnlyLoadedModels(t *testing.T) {
 	if models[1].Type != "embeddings" {
 		t.Fatalf("second = %+v", models[1])
 	}
-	if _, ok := parseLMStudioModels([]byte(`{"data":[{"id":"x"}]}`)); ok {
+	if _, _, ok := parseLMStudioModels([]byte(`{"data":[{"id":"x"}]}`)); ok {
 		t.Fatal("a list without any model state was taken for LM Studio")
 	}
-	if models, ok := parseLMStudioModels([]byte(`{"data":[]}`)); !ok || len(models) != 0 {
-		t.Fatalf("an empty library = %+v ok=%v", models, ok)
+	if models, library, ok := parseLMStudioModels([]byte(`{"data":[]}`)); !ok || len(models) != 0 || len(library) != 0 {
+		t.Fatalf("an empty library = %+v %+v ok=%v", models, library, ok)
 	}
 	for _, bad := range []string{``, `[]`, `not json`, `{"data":"x"}`} {
-		if _, ok := parseLMStudioModels([]byte(bad)); ok {
+		if _, _, ok := parseLMStudioModels([]byte(bad)); ok {
 			t.Errorf("%q was accepted", bad)
 		}
+	}
+	// A large library is bounded, and loaded models are never crowded out by it.
+	var many strings.Builder
+	many.WriteString(`{"data":[{"id":"held","state":"loaded"}`)
+	for index := 0; index < maxLibraryModels+30; index++ {
+		many.WriteString(`,{"id":"m` + strconv.Itoa(index) + `","state":"not-loaded"}`)
+	}
+	many.WriteString(`]}`)
+	loaded, bounded, _ := parseLMStudioModels([]byte(many.String()))
+	if len(loaded) != 1 || len(bounded) != maxLibraryModels {
+		t.Fatalf("loaded %d, library %d; want 1 and %d", len(loaded), len(bounded), maxLibraryModels)
+	}
+}
+
+const ollamaTags = `{"models":[
+ {"name":"llama3.2:3b","model":"llama3.2:3b","size":2019393189,"details":{"family":"llama","parameter_size":"3.2B","quantization_level":"Q4_K_M"}},
+ {"name":"qwen3:8b","model":"qwen3:8b","size":5225388164,"details":{"family":"qwen3","parameter_size":"8.2B","quantization_level":"Q4_K_M"}}]}`
+
+func TestParseOllamaTagsAndTheLibraryExcludesWhatIsLoaded(t *testing.T) {
+	library := parseOllamaTags([]byte(ollamaTags))
+	if len(library) != 2 || library[1].ID != "qwen3:8b" || library[1].Params != "8.2B" || library[1].Quantization != "Q4_K_M" ||
+		library[1].SizeBytes == nil || library[1].Loaded == nil || *library[1].Loaded {
+		t.Fatalf("library = %+v", library)
+	}
+	loaded, _ := parseOllamaProcesses([]byte(ollamaProcesses))
+	rest := withoutLoaded(library, loaded)
+	if len(rest) != 1 || rest[0].ID != "qwen3:8b" {
+		t.Fatalf("a loaded model was listed twice: %+v", rest)
+	}
+	if parseOllamaTags([]byte(`not json`)) != nil || len(parseOllamaTags([]byte(`{"models":[]}`))) != 0 {
+		t.Fatal("malformed or empty tags misparsed")
 	}
 }
 
@@ -275,6 +311,30 @@ func TestDiscoveryFingerprintsEachKindOfServer(t *testing.T) {
 	}
 	if s := find(sources, kindOpenAICompatible); s == nil || s.Process != "vllm-serve.exe" || len(s.Models) != 2 || s.VRAMDedicatedMiB == nil {
 		t.Fatalf("openai-compatible = %+v", s)
+	}
+}
+
+func TestDiscoveryCarriesTheInstalledLibraryOfLMStudioAndOllama(t *testing.T) {
+	lm := router(map[string]string{"/api/v0/models": lmStudioModels}, nil)
+	ollama := router(map[string]string{"/api/ps": ollamaProcesses, "/api/tags": ollamaTags}, nil)
+	defer lm.Close()
+	defer ollama.Close()
+	host := &fakeHost{
+		table:  map[uint32]procEntry{10: {PID: 10, Exe: "Bionic.exe"}, 20: {PID: 20, Exe: "ollama.exe"}},
+		listen: []tcpListener{loopbackListener(portOf(t, lm), 10), loopbackListener(portOf(t, ollama), 20)},
+	}
+	sources := newTestDiscoverer(host).discover(context.Background(), nil)
+	if s := find(sources, kindLMStudio); s == nil || len(s.Models) != 2 || len(s.Library) != 1 || s.Library[0].ID != "google/gemma-3n" {
+		t.Fatalf("lm studio = %+v", s)
+	}
+	if s := find(sources, kindOllama); s == nil || len(s.Models) != 1 || len(s.Library) != 1 || s.Library[0].ID != "qwen3:8b" {
+		t.Fatalf("ollama = %+v", s)
+	}
+	// Whatever the tool, the library is a list and never null.
+	noAPI := newTestDiscoverer(&fakeHost{table: map[uint32]procEntry{30: {PID: 30, Exe: "koboldcpp.exe"}}}).
+		discover(context.Background(), []gpuProcess{{PID: 30, Tool: toolKobold, VRAMDedicatedMiB: 5000}})
+	if len(noAPI) != 1 || noAPI[0].Library == nil || noAPI[0].Models == nil {
+		t.Fatalf("no-API source = %+v", noAPI)
 	}
 }
 

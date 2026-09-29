@@ -314,8 +314,24 @@
     insufficient_vram_budget: 'excede o orçamento de VRAM declarado',
     resource_profile_incomplete: 'perfil de recursos incompleto',
     resource_measurement_required: 'sem medição de recursos',
-    canary_resource_measurement_pending: 'candidato canary ainda sem medição'
+    canary_resource_measurement_pending: 'candidato canary ainda sem medição',
+    artifact_missing: 'o arquivo dos pesos não está mais no disco',
+    artifact_size_mismatch: 'o arquivo dos pesos tem tamanho diferente do implantado'
   };
+
+  // whyNot says, for a model that cannot be loaded, the reason the edge gave,
+  // instead of one answer for every refusal: a deleted file is not a memory
+  // problem.
+  function whyNot(status, id) {
+    var entry = modelStatus(status, id);
+    if (entry && entry.reason === 'artifact_missing') {
+      return 'O arquivo deste modelo não está no disco.';
+    }
+    if (entry && entry.reason === 'artifact_size_mismatch') {
+      return 'O arquivo deste modelo tem tamanho diferente do implantado.';
+    }
+    return 'Sem memória para este modelo agora.';
+  }
 
   function reasonText(reason) {
     return REASONS[reason] || reason || DASH;
@@ -1131,7 +1147,20 @@
     return (wh >= 100 ? nf0.format(wh) : nf1.format(wh)) + ' Wh';
   }
 
-  function sourceCard(source) {
+  function modelLine(model) {
+    var line = [node('span', { className: 'model-id', text: model.id })];
+    if (model.quantization) {
+      line.push(node('span', { className: 'chip', text: model.quantization }));
+    }
+    var detail = modelDetail(model);
+    if (detail) {
+      line.push(node('span', { className: 'detail', text: detail }));
+    }
+    return node('li', {}, line);
+  }
+
+  function sourceCard(source, options) {
+    options = options || {};
     var generating = source.activity === 'generating';
     var statusBadge = SOURCE_STATUS[source.status] || null;
     var head = [
@@ -1152,19 +1181,17 @@
     var children = [node('div', { className: 'source-head' }, head)];
     var models = Array.isArray(source.models) ? source.models : [];
     if (models.length > 0) {
-      children.push(node('ul', { className: 'source-models' }, models.map(function (model) {
-        var line = [node('span', { className: 'model-id', text: model.id })];
-        if (model.quantization) {
-          line.push(node('span', { className: 'chip', text: model.quantization }));
-        }
-        var detail = modelDetail(model);
-        if (detail) {
-          line.push(node('span', { className: 'detail', text: detail }));
-        }
-        return node('li', {}, line);
-      })));
+      children.push(node('ul', { className: 'source-models' }, models.map(modelLine)));
     } else if (source.status === 'ok') {
       children.push(node('p', { className: 'source-note', text: 'Nenhum modelo carregado.' }));
+    }
+    var library = Array.isArray(source.library) ? source.library : [];
+    if (options.library && library.length > 0) {
+      var summary = node('summary', { text: 'Instalados, disponíveis para carregar (' + library.length + ')' });
+      var body = node('ul', { className: 'source-models' }, library.map(modelLine));
+      var details = node('details', { className: 'source-library' }, [summary, body]);
+      details.open = library.length <= 6;
+      children.push(details);
     }
     if (source.note) {
       children.push(node('p', { className: 'source-note', text: source.note }));
@@ -1244,13 +1271,17 @@
 
   // ------------------------------------------------------------------ models
 
+  // Each tag says what it promises. Riscado never means "the model cannot":
+  // function calling, Responses and structured output are deployment guarantees
+  // that the edge only declares after demonstrating them for that exact file
+  // (docs/MODEL_PROMOTION.md), and a struck-through one is "not guaranteed".
   var CAPABILITIES = [
-    ['responses', 'Responses'],
-    ['chat_completions', 'Chat'],
-    ['streaming', 'Streaming'],
-    ['function_calling', 'Ferramentas'],
-    ['structured_output', 'JSON estruturado'],
-    ['reasoning', 'Raciocínio']
+    ['responses', 'Responses', 'API Responses (Codex). Garantia de implantação: só é marcada depois que o edge demonstra uma chamada de ferramenta forçada para este arquivo.'],
+    ['chat_completions', 'Chat', 'API Chat Completions (OpenAI).'],
+    ['streaming', 'Streaming', 'Respostas em streaming.'],
+    ['function_calling', 'Ferramentas', 'Chamada de ferramentas garantida pelo edge para este arquivo. Riscado é "não garantido", não "incapaz".'],
+    ['structured_output', 'JSON estruturado', 'Saída JSON estruturada garantida pelo edge. Riscado é "não garantido".'],
+    ['reasoning', 'Raciocínio', 'O modelo emite raciocínio antes da resposta, observado nas campanhas de qualificação.']
   ];
 
   function fact(term, value) {
@@ -1301,9 +1332,16 @@
       } else if (entry.active) {
         badges.push(node('span', { className: 'badge', text: 'Carregado', tone: 'accent' }));
       }
+      var artifact = entry.artifact || {};
+      var fileMissing = artifact.present === false;
       badges.push(entry.available ?
         node('span', { className: 'badge', text: 'Admissível', tone: 'muted' }) :
-        node('span', { className: 'badge', text: 'Sem capacidade', tone: 'danger' }));
+        node('span', { className: 'badge', text: fileMissing ? 'Indisponível' : 'Sem capacidade', tone: 'danger' }));
+      if (fileMissing) {
+        badges.push(node('span', { className: 'badge', text: 'Arquivo ausente', tone: 'danger', title: 'O arquivo dos pesos não está mais no disco.' }));
+      } else if (artifact.size_matches === false) {
+        badges.push(node('span', { className: 'badge', text: 'Tamanho diferente', tone: 'warn', title: 'O arquivo dos pesos não tem o tamanho registrado na implantação.' }));
+      }
 
       var ceiling = isNum(profile.n_predict) ? profile.n_predict : profile.max_output_tokens;
       var facts = [];
@@ -1318,7 +1356,7 @@
           isNum(profile.moe_offload.cpu_layers) ? profile.moe_offload.cpu_layers + ' camadas' : DASH));
       }
       if (isNum(profile.reasoning_budget)) {
-        facts = facts.concat(fact('Raciocínio', profile.reasoning_budget < 0 ? 'sem limite' : tokens(profile.reasoning_budget) + ' tokens'));
+        facts = facts.concat(fact('Limite de raciocínio', profile.reasoning_budget < 0 ? 'sem limite' : tokens(profile.reasoning_budget) + ' tokens'));
       }
       if (isNum(profile.compact_threshold_tokens)) {
         facts = facts.concat(fact('Compactação', 'em ' + tokens(profile.compact_threshold_tokens)));
@@ -1341,7 +1379,7 @@
 
       var capabilities = CAPABILITIES.map(function (pair) {
         var on = !!(model.capabilities && model.capabilities[pair[0]]);
-        return node('span', { className: 'chip', text: pair[1], tone: on ? 'info' : 'muted', data: { on: on } });
+        return node('span', { className: 'chip', text: pair[1], tone: on ? 'info' : 'muted', data: { on: on }, title: pair[2] });
       });
 
       var actions = null;
@@ -1358,7 +1396,7 @@
         actions = node('div', { className: 'model-actions' }, [button]);
       }
 
-      return node('article', { className: 'card model-card', data: { active: !!entry.active } }, [
+      return node('article', { className: 'card model-card', data: { active: !!entry.active, missing: fileMissing } }, [
         node('div', { className: 'model-title' }, [
           node('h2', { text: model.display_name || model.id }),
           node('code', { text: model.id })
@@ -1373,6 +1411,28 @@
     var grid = $('model-grid');
     grid.replaceChildren.apply(grid, cards);
     renderControls(snap);
+  }
+
+  // renderOtherModels lists what the other tools on the machine hold, from each
+  // tool's own API: the loaded models, and for the tools that say so, the ones
+  // they have installed. The page never loads any of them.
+  function renderOtherModels(snap) {
+    var sources = (Array.isArray(snap.sources) ? snap.sources : []).filter(function (source) {
+      return source.status !== 'ok' || (source.models || []).length > 0 || (source.library || []).length > 0;
+    });
+    var key = JSON.stringify(sources.map(function (source) {
+      return [source.id, source.status, source.activity, (source.models || []).map(function (m) { return [m.id, m.context_loaded]; }),
+        (source.library || []).map(function (m) { return m.id; })];
+    }));
+    var list = $('other-models');
+    if (list.getAttribute('data-key') !== key) {
+      list.setAttribute('data-key', key);
+      list.replaceChildren.apply(list, sources.map(function (source) {
+        return sourceCard(source, { library: true });
+      }));
+    }
+    show(list, sources.length > 0);
+    show('other-models-empty', sources.length === 0);
   }
 
   // ------------------------------------------------------------------ controls
@@ -1486,7 +1546,9 @@
     if (select.getAttribute('data-key') !== key) {
       select.setAttribute('data-key', key);
       var options = models.map(function (model) {
-        var suffix = model.id === active ? ' · carregado' : selectable(status, model.id) ? '' : ' · sem capacidade';
+        var refused = modelStatus(status, model.id) || {};
+        var suffix = model.id === active ? ' · carregado' : selectable(status, model.id) ? '' :
+          refused.reason === 'artifact_missing' ? ' · arquivo ausente' : ' · sem capacidade';
         var option = node('option', { text: (model.display_name || model.id) + suffix });
         option.value = model.id;
         option.disabled = !selectable(status, model.id);
@@ -1600,7 +1662,7 @@
     var loadReason = blocked ||
       (!selected ? 'Escolha um modelo.' : '') ||
       (selected === active ? 'Este modelo já está carregado.' : '') ||
-      (status && !selectable(status, selected) ? 'Sem memória para este modelo agora.' : '');
+      (status && !selectable(status, selected) ? whyNot(status, selected) : '');
     load.disabled = loadReason !== '';
     load.title = loadReason || (active ? 'Troca ' + displayName(status, active) + ' pelo modelo escolhido' : 'Carrega o modelo escolhido');
 
@@ -1611,7 +1673,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('.model-actions .button'), function (button) {
       var model = button.getAttribute('data-model');
       var reason = blocked ||
-        (button.getAttribute('data-action') === 'switch' && status && !selectable(status, model) ? 'Sem memória para este modelo agora.' : '');
+        (button.getAttribute('data-action') === 'switch' && status && !selectable(status, model) ? whyNot(status, model) : '');
       button.disabled = reason !== '';
       button.title = reason;
     });
@@ -1749,6 +1811,7 @@
     renderProcesses(snap);
     if (currentTab === 'modelos') {
       renderModels(snap);
+      renderOtherModels(snap);
     }
     if (currentTab === 'conexao') {
       renderConnection(snap);

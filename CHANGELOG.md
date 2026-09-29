@@ -6,6 +6,24 @@ All notable changes are documented here. This project follows Keep a Changelog c
 
 ### Added
 
+- The models list follows the disk and the tools, not only the manifest. The
+  edge's `/api/v1/status` now reports, for each model, `artifact.present` and
+  `artifact.size_matches` - from the weights file's metadata, never its path -
+  and a model whose file is gone or the wrong size is `available: false` with
+  the reason `artifact_missing` or `artifact_size_mismatch`; a file the edge is
+  not permitted to stat is "unknown", not missing. The monitor shows it as
+  "Arquivo ausente" and disables loading. Its Modelos tab also lists what the
+  other tools on the machine hold - for LM Studio / Bionic and Ollama, the
+  installed library as well as the loaded models - read from each tool's own
+  API.
+- `capabilities.reasoning` is a declared, optional capability in the manifest
+  schema (it existed in the edge's types but not in the schema, so the monitor's
+  "Raciocínio" tag could never light). It is `true` for the four active models,
+  on the evidence of the qualification runs, where `reasoning_content` was
+  present in 31 of 33 cases for Gemma, 32 of 33 for Qwen3.6 and 37 of 37 for
+  each Qwen3.8 profile. It gates nothing. The monitor's capability tags now say
+  in their tooltips that a struck-through Ferramentas, Responses or JSON
+  estruturado means "not guaranteed", not "incapable" (docs/MODEL_PROMOTION.md).
 - The monitor describes the machine, not only the edge (ADR 0020). New cards
   report the GPU's power draw, the energy accumulated since the monitor started
   and its temperatures and clocks, read from AMD's driver library; index 73 of

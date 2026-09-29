@@ -40,6 +40,7 @@ const (
 	maxProbes         = 16
 	maxProbeParallel  = 6
 	maxSourceModels   = 8
+	maxLibraryModels  = 24
 
 	// A tool's processes count as working when their share of the adapter is
 	// at least this. The desktop compositor's idle share is well under it.
@@ -73,8 +74,10 @@ type inferenceSource struct {
 	Endpoint string `json:"endpoint,omitempty"`
 	Status   string `json:"status"`
 	// Models are the models the API says are loaded, or served when it does
-	// not distinguish.
+	// not distinguish. Library is what else the tool has installed and could
+	// load, for the tools whose API says so.
 	Models   []sourceModel `json:"models"`
+	Library  []sourceModel `json:"library"`
 	Activity string        `json:"activity"`
 	// ActivityBasis says how Activity was decided: "slots" when the server
 	// reported its own, "gpu" when it is inferred from the tool's share of the
@@ -223,6 +226,7 @@ type probeTask struct {
 type probeResult struct {
 	kind      string
 	models    []sourceModel
+	library   []sourceModel
 	protected bool
 	slots     *slotState
 }
@@ -330,7 +334,8 @@ func (d *discoverer) discover(ctx context.Context, gpu []gpuProcess) []inference
 			PID:      pid,
 			Endpoint: net.JoinHostPort(loopbackName(task.listener.Addr), fmt.Sprint(task.listener.Port)),
 			Status:   sourceOK,
-			Models:   result.models,
+			Models:   nonNil(result.models),
+			Library:  nonNil(result.library),
 			tool:     firstNonEmpty(task.tool, kind),
 		}
 		if result.protected {
@@ -360,6 +365,7 @@ func (d *discoverer) discover(ctx context.Context, gpu []gpuProcess) []inference
 			PID:     group.pids[0],
 			Status:  sourceNoAPI,
 			Models:  []sourceModel{},
+			Library: []sourceModel{},
 			tool:    tool,
 			Note:    noAPIHint(tool),
 		}
@@ -535,13 +541,17 @@ func (d *discoverer) probe(ctx context.Context, addr netip.Addr, port uint16) pr
 		return probeResult{protected: true}
 	}
 	if err == nil && status == http.StatusOK {
-		if models, ok := parseLMStudioModels(body); ok {
-			return probeResult{kind: kindLMStudio, models: models}
+		if models, library, ok := parseLMStudioModels(body); ok {
+			return probeResult{kind: kindLMStudio, models: models, library: library}
 		}
 	}
 	if status, body, err = d.get(ctx, base+"/api/ps"); err == nil && status == http.StatusOK {
 		if models, ok := parseOllamaProcesses(body); ok {
-			return probeResult{kind: kindOllama, models: models}
+			result := probeResult{kind: kindOllama, models: models}
+			if tagStatus, tagBody, tagErr := d.get(ctx, base+"/api/tags"); tagErr == nil && tagStatus == http.StatusOK {
+				result.library = withoutLoaded(parseOllamaTags(tagBody), models)
+			}
+			return result
 		}
 	}
 	if status, body, err = d.get(ctx, base+"/props"); err == nil && status == http.StatusOK {
@@ -620,10 +630,10 @@ func decodeObject(body []byte) (map[string]json.RawMessage, bool) {
 // parseLMStudioModels reads GET /api/v0/models. Every downloaded model is
 // listed; only the ones in state "loaded" are reported, because the question
 // the page answers is what is in memory.
-func parseLMStudioModels(body []byte) ([]sourceModel, bool) {
+func parseLMStudioModels(body []byte) (loaded, library []sourceModel, ok bool) {
 	object, ok := decodeObject(body)
 	if !ok {
-		return nil, false
+		return nil, nil, false
 	}
 	var list []struct {
 		ID            string  `json:"id"`
@@ -635,7 +645,7 @@ func parseLMStudioModels(body []byte) ([]sourceModel, bool) {
 		LoadedContext float64 `json:"loaded_context_length"`
 	}
 	if json.Unmarshal(object["data"], &list) != nil {
-		return nil, false
+		return nil, nil, false
 	}
 	// A server that answers this route without any model carrying a state is
 	// some other API that happens to have a /api/v0 path.
@@ -646,23 +656,93 @@ func parseLMStudioModels(body []byte) ([]sourceModel, bool) {
 		}
 	}
 	if !stateSeen && len(list) > 0 {
-		return nil, false
+		return nil, nil, false
+	}
+	loaded, library = []sourceModel{}, []sourceModel{}
+	for _, entry := range list {
+		if entry.ID == "" {
+			continue
+		}
+		model := sourceModel{
+			ID: entry.ID, Type: entry.Type, Arch: entry.Arch, Quantization: entry.Quantization,
+			ContextMax: positiveInt(entry.MaxContext),
+		}
+		if entry.State == "loaded" {
+			model.ContextLoaded, model.Loaded = positiveInt(entry.LoadedContext), boolPtr(true)
+			if len(loaded) < maxSourceModels {
+				loaded = append(loaded, model)
+			}
+			continue
+		}
+		model.Loaded = boolPtr(false)
+		if len(library) < maxLibraryModels {
+			library = append(library, model)
+		}
+	}
+	return loaded, library, true
+}
+
+// parseOllamaTags reads GET /api/tags, every model Ollama has installed.
+func parseOllamaTags(body []byte) []sourceModel {
+	object, ok := decodeObject(body)
+	if !ok {
+		return nil
+	}
+	var list []struct {
+		Name    string  `json:"name"`
+		Model   string  `json:"model"`
+		Size    float64 `json:"size"`
+		Details struct {
+			Family            string `json:"family"`
+			ParameterSize     string `json:"parameter_size"`
+			QuantizationLevel string `json:"quantization_level"`
+		} `json:"details"`
+	}
+	if json.Unmarshal(object["models"], &list) != nil {
+		return nil
 	}
 	models := []sourceModel{}
 	for _, entry := range list {
-		if entry.State != "loaded" || entry.ID == "" {
+		id := firstNonEmpty(entry.Name, entry.Model)
+		if id == "" {
 			continue
 		}
 		models = append(models, sourceModel{
-			ID: entry.ID, Type: entry.Type, Arch: entry.Arch, Quantization: entry.Quantization,
-			ContextLoaded: positiveInt(entry.LoadedContext), ContextMax: positiveInt(entry.MaxContext),
-			Loaded: boolPtr(true),
+			ID: id, Arch: entry.Details.Family, Params: entry.Details.ParameterSize,
+			Quantization: entry.Details.QuantizationLevel, SizeBytes: positiveInt(entry.Size),
+			Loaded: boolPtr(false),
 		})
-		if len(models) == maxSourceModels {
+		if len(models) == maxLibraryModels {
 			break
 		}
 	}
-	return models, true
+	return models
+}
+
+// withoutLoaded drops from a library the models already listed as loaded, so
+// one model is not shown twice.
+func withoutLoaded(library, loaded []sourceModel) []sourceModel {
+	out := []sourceModel{}
+	for _, model := range library {
+		duplicate := false
+		for _, held := range loaded {
+			if held.ID == model.ID {
+				duplicate = true
+				break
+			}
+		}
+		if !duplicate {
+			out = append(out, model)
+		}
+	}
+	return out
+}
+
+func nonNil(models []sourceModel) []sourceModel {
+	if models == nil {
+		return []sourceModel{}
+	}
+	return models
 }
 
 // parseOllamaProcesses reads GET /api/ps, the models Ollama holds in memory.

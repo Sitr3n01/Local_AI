@@ -87,6 +87,16 @@ does not, and the page says which. When the edge does not answer, the page no
 longer says "Edge indisponível" and stops: it says so in a notice and keeps
 describing the machine.
 
+### 5. The models list follows the disk
+
+The edge reports whether each model's weights file is still where the manifest
+says and whether it has the deployed size, from `stat` alone, so a deleted or
+truncated file shows on the next read instead of after the next release. A file
+the edge cannot stat is unknown, never missing. The paths stay out of the
+status. The Modelos tab also lists, from each tool's own API, what other tools
+hold: loaded models and, for LM Studio / Bionic (`/api/v0/models` lists every
+downloaded model) and Ollama (`/api/tags`), the installed library.
+
 ## Consequences
 
 - **Per-request numbers stay exclusive to traffic through the edge.** LM Studio

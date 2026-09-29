@@ -102,12 +102,21 @@ type edgeCapabilities struct {
 	Reasoning        bool `json:"reasoning"`
 }
 
+// edgeArtifact says whether a model's weights file is still on disk, as the
+// edge sees it. Both answers are absent when the edge could not tell, and an
+// edge that predates the report sends neither.
+type edgeArtifact struct {
+	Present     *bool `json:"present"`
+	SizeMatches *bool `json:"size_matches"`
+}
+
 type edgeModelStatus struct {
 	ID            string          `json:"id"`
 	Available     bool            `json:"available"`
 	Active        bool            `json:"active"`
 	ProcessState  string          `json:"process_state"`
 	Reason        string          `json:"reason"`
+	Artifact      edgeArtifact    `json:"artifact"`
 	Capacity      edgeCapacity    `json:"capacity"`
 	Runtime       edgeRuntime     `json:"runtime"`
 	ContextTokens *int            `json:"context_tokens"`

@@ -754,6 +754,34 @@ body[data-monitor="down"] .page {
   text-decoration: line-through;
 }
 
+.panel-subhead {
+  margin-top: var(--space-6);
+}
+
+.panel-subhead h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.source-library {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.source-library summary {
+  cursor: pointer;
+  padding: var(--space-1) 0;
+}
+
+.source-library .source-models {
+  margin-top: var(--space-2);
+}
+
+.model-card[data-missing="true"] {
+  opacity: 0.7;
+}
+
 .model-reason {
   font-size: var(--text-sm);
   color: var(--ink-muted);
