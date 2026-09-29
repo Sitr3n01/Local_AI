@@ -651,10 +651,19 @@
       }
       if (status && status.capacity && !status.capacity.available) {
         notices.push(['warn', 'O modelo público não pode ser admitido agora: ' + reasonText(status.capacity.reason) + '.']);
+        if (status.capacity.reason === 'insufficient_physical_memory' && Array.isArray(snap.sources)) {
+          var holder = snap.sources.find(function (source) { return source.models && source.models.length > 0 && source.stoppable; });
+          if (holder) {
+            notices.push(['info', holder.label + ' também mantém um modelo carregado. A aba Modelos permite encerrar esse processo mediante confirmação; depois o CIA verifica a capacidade novamente.']);
+          }
+        }
       }
       if (snap.edge.telemetry === 'unavailable') {
         notices.push(['info', 'Este cia-edge ainda não publica telemetria por requisição. Velocidade, contexto e a lista de requisições aparecem depois que o edge for atualizado pelo processo de release.']);
       }
+    }
+    if (snap.coverage && snap.coverage.external_activity_only > 0) {
+      notices.push(['info', snap.coverage.external_activity_only + ' fonte(s) externa(s) sem contagem por requisição. O monitor mostra apenas a atividade observável; para medir tokens e cache, a ferramenta precisa passar pelo edge ou publicar métricas por resposta ou log.']);
     }
     var key = JSON.stringify(notices);
     var container = $('state-notices');
@@ -986,6 +995,19 @@
   // from the log of another tool's llama.cpp server. The two look the same to
   // the cards below.
   function measuredRequests(snap, inference) {
+    if (Array.isArray(snap.requests)) {
+      return snap.requests.map(function (record) {
+        var external = record.via === 'server-log';
+        return {
+          at: parseTime(record.started_at), origin: external ? 'external' : 'edge',
+          label: record.source_label, model: record.model,
+          prompt: record.prompt_tokens, cached: record.cached_tokens, output: record.output_tokens,
+          promptRate: record.prompt_tokens_per_second, decodeRate: record.decode_tokens_per_second,
+          window: external ? externalWindow(snap, record) : record.context_tokens,
+          record: record
+        };
+      });
+    }
     var list = [];
     var recent = inference && Array.isArray(inference.recent) ? inference.recent : [];
     recent.forEach(function (record) {
@@ -1141,14 +1163,16 @@
     if (record.output_estimated) {
       outputCell.insertBefore(node('span', { className: 'estimate', text: '≈', title: 'Contado pelos eventos de token: o runtime não informou o uso' }), outputCell.firstChild);
     }
+    var evidence = record.measurements || {};
+    outputCell.title = metricEvidence(evidence.output || (record.output_estimated ? 'stream-events-estimate' : ''), record.output_tokens);
     return node('tr', {}, [
       node('td', { className: 'dim', text: clock(record.started_at) }),
       cell,
       statusCell,
-      node('td', { className: 'n', text: int(record.prompt_tokens) }),
-      node('td', { className: 'n dim', text: int(record.cached_tokens) }),
+      node('td', { className: 'n', text: int(record.prompt_tokens), title: metricEvidence(evidence.prompt, record.prompt_tokens) }),
+      node('td', { className: 'n dim', text: int(record.cached_tokens), title: metricEvidence(evidence.cache, record.cached_tokens) }),
       outputCell,
-      node('td', { className: 'n', text: rate(record.decode_tokens_per_second) }),
+      node('td', { className: 'n', text: (evidence.decode_rate === 'wall-clock-estimate' ? '≈' : '') + rate(record.decode_tokens_per_second), title: metricEvidence(evidence.decode_rate, record.decode_tokens_per_second) }),
       node('td', { className: 'n dim', text: duration(record.duration_ms) })
     ]);
   }
@@ -1174,7 +1198,8 @@
     if (isNum(record.prompt_tokens_per_second)) {
       details.push('leitura ' + rate(record.prompt_tokens_per_second) + ' tok/s');
     }
-    var how = logged ? 'medido no log do servidor' : 'estimado pelo uso da GPU';
+    var how = logged ? 'contagens do log do servidor; prompt e cache derivados do estado do slot' : 'estimado pelo uso da GPU';
+    var evidence = record.measurements || {};
     var title = record.label + ' · ' + how + (details.length ? ' · ' + details.join(' · ') : '');
     var badge = node('span', {
       className: 'badge',
@@ -1186,12 +1211,26 @@
       node('td', { className: 'dim', text: clock(record.started_at) }),
       modelCell(record.model || record.label, record.label + ' · ' + how, title),
       node('td', { className: 'status-cell' }, [badge]),
-      node('td', { className: 'n' + (logged ? '' : ' dim'), text: logged ? int(record.prompt_tokens) : DASH }),
-      node('td', { className: 'n dim', text: isNum(record.cached_tokens) ? int(record.cached_tokens) : DASH }),
-      node('td', { className: 'n' + (logged ? '' : ' dim'), text: logged ? int(record.output_tokens) : DASH }),
-      node('td', { className: 'n' + (isNum(record.tokens_per_second) ? '' : ' dim'), text: isNum(record.tokens_per_second) ? rate(record.tokens_per_second) : DASH }),
+      node('td', { className: 'n' + (logged ? '' : ' dim'), text: logged ? int(record.prompt_tokens) : DASH, title: metricEvidence(evidence.prompt, record.prompt_tokens) }),
+      node('td', { className: 'n dim', text: isNum(record.cached_tokens) ? int(record.cached_tokens) : DASH, title: metricEvidence(evidence.cache, record.cached_tokens) }),
+      node('td', { className: 'n' + (logged ? '' : ' dim'), text: logged ? int(record.output_tokens) : DASH, title: metricEvidence(evidence.output, record.output_tokens) }),
+      node('td', { className: 'n' + (isNum(record.tokens_per_second) ? '' : ' dim'), text: isNum(record.tokens_per_second) ? rate(record.tokens_per_second) : DASH, title: metricEvidence(evidence.decode_rate, record.tokens_per_second) }),
       node('td', { className: 'n dim', text: duration(record.duration_ms), title: title })
     ]);
+  }
+
+  function metricEvidence(source, value) {
+    if (!source) {
+      return isNum(value) ? 'Origem não informada por esta versão da telemetria' : 'Valor não informado pela engine';
+    }
+    return {
+      'runtime-usage': 'Contagem informada pela engine na resposta',
+      'runtime-timings': 'Contagem ou velocidade informada pelos tempos da engine',
+      'server-log': 'Valor informado pelo log da engine',
+      'server-log-derived': 'Calculado a partir dos contadores e do estado do slot no log da engine',
+      'stream-events-estimate': 'Estimativa pelos eventos da resposta; um evento pode conter mais de um token',
+      'wall-clock-estimate': 'Estimativa pela duração observada no edge'
+    }[source] || 'Origem não reconhecida pela página';
   }
 
   // combinedTotals adds what other tools' logs described to the edge's own
@@ -1202,10 +1241,11 @@
     }
     var sum = totals ? {
       requests: totals.requests, failed: totals.failed, prompt_tokens: totals.prompt_tokens, cached_tokens: totals.cached_tokens,
-      output_tokens: totals.output_tokens, timed_prompt_tokens: totals.timed_prompt_tokens, prompt_ms: totals.prompt_ms,
+      output_tokens: totals.output_tokens, estimated_output_events: isNum(totals.estimated_output_events) ? totals.estimated_output_events : 0,
+      timed_prompt_tokens: totals.timed_prompt_tokens, prompt_ms: totals.prompt_ms,
       timed_output_tokens: totals.timed_output_tokens, decode_ms: totals.decode_ms, since: totals.since
     } : {
-      requests: 0, failed: 0, prompt_tokens: 0, cached_tokens: 0, output_tokens: 0, timed_prompt_tokens: 0, prompt_ms: 0,
+      requests: 0, failed: 0, prompt_tokens: 0, cached_tokens: 0, output_tokens: 0, estimated_output_events: 0, timed_prompt_tokens: 0, prompt_ms: 0,
       timed_output_tokens: 0, decode_ms: 0, since: null
     };
     logged.forEach(function (record) {
@@ -1268,6 +1308,9 @@
       if (loggedExternal.length > 0) {
         hints.push('+' + loggedExternal.length + ' de outras ferramentas');
       }
+      if (totals.estimated_output_events > 0) {
+        hints.push(int(totals.estimated_output_events) + ' eventos de saída estimados fora do total exato');
+      }
       setText('requests-hint', hints.join(' · '));
       setText('total-requests', int(totals.requests));
       setText('total-failed', int(totals.failed));
@@ -1275,6 +1318,9 @@
       setText('total-prompt', tokens(totals.prompt_tokens));
       setText('total-cached', tokens(totals.cached_tokens) + (totals.prompt_tokens > 0 ? ' · ' + percent(totals.cached_tokens / totals.prompt_tokens) : ''));
       setText('total-output', tokens(totals.output_tokens));
+      $('total-output').title = inference && inference.totals && !isNum(inference.totals.estimated_output_events) ?
+        'Esta versão do edge não separa eventos estimados do total de saída.' :
+        'Total de tokens informados pela engine; eventos de streaming estimados ficam separados.';
       setText('total-prompt-rate', totals.prompt_ms > 0 ? rate(totals.timed_prompt_tokens / (totals.prompt_ms / 1000)) + ' tok/s' : DASH);
       setText('total-decode-rate', totals.decode_ms > 0 ? rate(totals.timed_output_tokens / (totals.decode_ms / 1000)) + ' tok/s' : DASH);
     } else {

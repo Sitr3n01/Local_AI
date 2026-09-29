@@ -76,10 +76,33 @@ type snapshot struct {
 	Machine     machineInfo       `json:"machine"`
 	Energy      energyView        `json:"energy"`
 	Sources     []inferenceSource `json:"sources"`
+	Coverage    coverageView      `json:"coverage"`
+	Requests    []meteredRequest  `json:"requests"`
 	// ExternalActivity is what other tools did while the monitor watched, newest
 	// first (bursts.go).
 	ExternalActivity []externalRecord `json:"external_activity"`
 	History          historyView      `json:"history"`
+}
+
+// coverageView counts only sources detected on this machine. It cannot assert
+// that an arbitrary client outside the edge is measured; a source without a
+// per-request log remains visible as activity only.
+type coverageView struct {
+	Edge                 string `json:"edge"`
+	ExternalMeasured     int    `json:"external_measured"`
+	ExternalActivityOnly int    `json:"external_activity_only"`
+}
+
+func coverageOf(telemetry string, sources []inferenceSource) coverageView {
+	view := coverageView{Edge: telemetry}
+	for _, source := range sources {
+		if source.Metering == "server-log" {
+			view.ExternalMeasured++
+		} else {
+			view.ExternalActivityOnly++
+		}
+	}
+	return view
 }
 
 // energyView is the electricity the GPU has drawn since the monitor started,
@@ -401,6 +424,7 @@ func (c *Collector) tick(ctx context.Context) {
 	current := deriveActivity(view.Reachable, status, inference, sources)
 	c.record(current, sample, now)
 
+	external := c.externalActivity()
 	encoded, err := json.Marshal(snapshot{
 		GeneratedAt: now.UTC().Format(time.RFC3339Nano),
 		Monitor: monitorInfo{
@@ -418,7 +442,9 @@ func (c *Collector) tick(ctx context.Context) {
 		Machine:          c.machine,
 		Energy:           c.energyView(),
 		Sources:          sources,
-		ExternalActivity: c.externalActivity(),
+		Coverage:         coverageOf(view.Telemetry, sources),
+		Requests:         combineMeasuredRequests(inference, c.sources.loggedRecords()),
+		ExternalActivity: external,
 		History: historyView{
 			TokensPerSecond:    c.history.tokens.ordered(),
 			GPUUtil:            c.history.gpu.ordered(),

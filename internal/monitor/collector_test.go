@@ -149,6 +149,9 @@ func TestCollectorPairsTheEdgeWithTheMachine(t *testing.T) {
 	if !got.Edge.Reachable || got.Edge.Telemetry != "ok" {
 		t.Fatalf("edge view = %+v", got.Edge)
 	}
+	if got.Coverage.Edge != "ok" || got.Coverage.ExternalActivityOnly != 0 {
+		t.Fatalf("coverage = %+v", got.Coverage)
+	}
 	if got.Activity.Phase != phaseGenerating || got.Activity.Model != "fast" || got.Activity.Queued != 2 {
 		t.Fatalf("activity = %+v, want generating fast with two queued", got.Activity)
 	}
@@ -181,6 +184,9 @@ func TestCollectorKeepsWorkingWithAnEdgeWithoutTelemetry(t *testing.T) {
 	got, _ := decodeSnapshot(t, collector)
 	if !got.Edge.Reachable || got.Edge.Telemetry != "unavailable" || got.Edge.Inference != nil {
 		t.Fatalf("edge view = %+v, want reachable without telemetry", got.Edge)
+	}
+	if got.Coverage.Edge != "unavailable" {
+		t.Fatalf("coverage = %+v, want explicit unavailable edge telemetry", got.Coverage)
 	}
 	// The status still says a request holds the slot; without telemetry the
 	// page can only say something is being processed.

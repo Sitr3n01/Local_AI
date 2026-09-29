@@ -196,6 +196,34 @@ monitor only has to read them.
   default logging level, so a server started with logging turned down or off is
   in this group too, and the source card says no timing lines were seen.
 
+### 10. One feed, explicit evidence and bounded coverage
+
+`/api/snapshot.requests[]` merges the edge's recent requests with finished
+requests read from another llama.cpp server's log. It is bounded to 64 records
+and excludes GPU-only activity: GPU load cannot establish a request or token
+count. The older `edge.inference.recent` and `external_activity` fields remain
+for clients that already use them.
+
+Each record's `measurements` labels the origin of prompt, cache, output and
+speeds separately. The edge distinguishes runtime `usage`, runtime `timings`,
+stream-event estimates and wall-clock estimates. For an external server, prompt
+and cache are derived from its slot state in the log; output and speeds come
+from timing lines. Missing fields stay null. `coverage` counts detected sources
+with a readable per-request log separately from sources with activity only;
+it makes no claim about undetected programs.
+
+When a streamed response has no runtime token count, its event count is an
+estimate, not a token count: it is shown on the request with that label and
+accumulated in `estimated_output_events`, outside the exact output-token total.
+An older edge may still include those events in its total; the page identifies
+that older telemetry rather than silently asserting exactness.
+
+The router's current `/metrics` response carries system and GPU counters but
+does not expose the unloaded model's token counters. No request numbers are
+invented from it. When an external model is loaded and the edge refuses
+admission for physical memory, the page explains the existing confirmed
+"Encerrar processo do modelo" operation; it never ends that process on its own.
+
 ## Consequences
 
 - **Exact per-request numbers come from the edge, or from a llama.cpp server's

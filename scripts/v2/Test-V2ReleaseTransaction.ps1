@@ -103,7 +103,7 @@ Test-Case 'binds every approved hash to the staged bytes it authorizes' {
         $staging = Join-Path $root 'state\staging'
 
         $resolved = Resolve-V2DeploymentApprovals -StagingRoot $staging -Approvals $approvals
-		if ($resolved.Count -ne 7) { throw "resolved $($resolved.Count) components, expected 7" }
+		if ($resolved.Count -ne 8) { throw "resolved $($resolved.Count) components, expected 8" }
 
         # A wrong hash is a refusal, not a warning.
         $wrong = @{} + $approvals

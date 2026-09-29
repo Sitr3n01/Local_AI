@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('Edge', 'Credential', 'Mcp', 'McpAdmin', 'McpInference', 'Supervisor')]
+    [ValidateSet('Edge', 'Credential', 'Mcp', 'McpAdmin', 'McpInference', 'Monitor', 'Supervisor')]
     [string]$Component,
     [ValidateSet('Canary', 'Final')]
     [string]$Environment = 'Canary',
@@ -32,6 +32,7 @@ $binaryName = switch ($Component) {
     'Mcp' { 'cia-mcp.exe' }
     'McpAdmin' { 'cia-mcp-admin.exe' }
     'McpInference' { 'cia-mcp-inference.exe' }
+    'Monitor' { 'cia-monitor.exe' }
     'Supervisor' { 'cia-supervisor.exe' }
 }
 if ([string]::IsNullOrWhiteSpace($SourceBinary)) {

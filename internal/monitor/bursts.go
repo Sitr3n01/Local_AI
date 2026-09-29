@@ -35,16 +35,28 @@ type externalRecord struct {
 	// Measured says how the numbers were obtained: "server-log" when the
 	// server's own timing lines gave them, and empty when the record is only an
 	// observation of the GPU. The fields below exist only for the first.
-	Measured      string   `json:"measured,omitempty"`
-	PromptTokens  *int64   `json:"prompt_tokens"`
-	CachedTokens  *int64   `json:"cached_tokens"`
-	OutputTokens  *int64   `json:"output_tokens"`
-	PromptTPS     *float64 `json:"prompt_tokens_per_second"`
-	TTFTMS        *int64   `json:"ttft_ms"`
-	PromptMS      *float64 `json:"prompt_ms"`
-	DecodeMS      *float64 `json:"decode_ms"`
-	ContextTokens *int64   `json:"context_tokens"`
-	Truncated     bool     `json:"truncated,omitempty"`
+	Measured      string             `json:"measured,omitempty"`
+	PromptTokens  *int64             `json:"prompt_tokens"`
+	CachedTokens  *int64             `json:"cached_tokens"`
+	OutputTokens  *int64             `json:"output_tokens"`
+	PromptTPS     *float64           `json:"prompt_tokens_per_second"`
+	TTFTMS        *int64             `json:"ttft_ms"`
+	PromptMS      *float64           `json:"prompt_ms"`
+	DecodeMS      *float64           `json:"decode_ms"`
+	ContextTokens *int64             `json:"context_tokens"`
+	Truncated     bool               `json:"truncated,omitempty"`
+	Measurements  recordMeasurements `json:"measurements"`
+}
+
+// recordMeasurements mirrors the edge's evidence labels in the monitor API.
+// Prompt and cache read from llama.cpp logs are reconstructed from slot state;
+// their source is deliberately different from the server's timing counters.
+type recordMeasurements struct {
+	Prompt     string `json:"prompt"`
+	Cache      string `json:"cache"`
+	Output     string `json:"output"`
+	PromptRate string `json:"prompt_rate"`
+	DecodeRate string `json:"decode_rate"`
 }
 
 // startTime parses StartedAt; a record that has none sorts as the oldest.

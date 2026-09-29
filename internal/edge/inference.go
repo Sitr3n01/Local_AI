@@ -62,38 +62,52 @@ type inferenceLive struct {
 // figure when it reported one; OutputEstimated marks the one fallback, a
 // streamed answer whose token events were counted because no usage arrived.
 type inferenceRecord struct {
-	StartedAt       string   `json:"started_at"`
-	Model           string   `json:"model"`
-	Route           string   `json:"route"`
-	Stream          bool     `json:"stream"`
-	ColdStart       bool     `json:"cold_start"`
-	Status          int      `json:"status"`
-	Finish          string   `json:"finish"`
-	PromptTokens    *int     `json:"prompt_tokens"`
-	CachedTokens    *int     `json:"cached_tokens"`
-	OutputTokens    *int     `json:"output_tokens"`
-	OutputEstimated bool     `json:"output_estimated"`
-	PromptPerSecond *float64 `json:"prompt_tokens_per_second"`
-	DecodePerSecond *float64 `json:"decode_tokens_per_second"`
-	TTFTMS          *int64   `json:"ttft_ms"`
-	DurationMS      int64    `json:"duration_ms"`
-	ContextTokens   *int     `json:"context_tokens"`
+	StartedAt       string                `json:"started_at"`
+	Model           string                `json:"model"`
+	Route           string                `json:"route"`
+	Stream          bool                  `json:"stream"`
+	ColdStart       bool                  `json:"cold_start"`
+	Status          int                   `json:"status"`
+	Finish          string                `json:"finish"`
+	PromptTokens    *int                  `json:"prompt_tokens"`
+	CachedTokens    *int                  `json:"cached_tokens"`
+	OutputTokens    *int                  `json:"output_tokens"`
+	OutputEstimated bool                  `json:"output_estimated"`
+	PromptPerSecond *float64              `json:"prompt_tokens_per_second"`
+	DecodePerSecond *float64              `json:"decode_tokens_per_second"`
+	TTFTMS          *int64                `json:"ttft_ms"`
+	DurationMS      int64                 `json:"duration_ms"`
+	ContextTokens   *int                  `json:"context_tokens"`
+	Measurements    inferenceMeasurements `json:"measurements"`
+}
+
+// inferenceMeasurements names the evidence behind each displayed number. An
+// empty value means the number is unavailable. In particular, an SSE event is
+// not necessarily one token, so that fallback must never look like runtime
+// usage.
+type inferenceMeasurements struct {
+	Prompt     string `json:"prompt"`
+	Cache      string `json:"cache"`
+	Output     string `json:"output"`
+	PromptRate string `json:"prompt_rate"`
+	DecodeRate string `json:"decode_rate"`
 }
 
 // inferenceTotals accumulates since the edge started. The timed pairs only
 // count requests whose runtime reported both the tokens and the milliseconds,
 // so an aggregate speed never divides a partial sum by a complete one.
 type inferenceTotals struct {
-	Since             string  `json:"since"`
-	Requests          int64   `json:"requests"`
-	Failed            int64   `json:"failed"`
-	PromptTokens      int64   `json:"prompt_tokens"`
-	CachedTokens      int64   `json:"cached_tokens"`
-	OutputTokens      int64   `json:"output_tokens"`
-	TimedPromptTokens int64   `json:"timed_prompt_tokens"`
-	PromptMS          float64 `json:"prompt_ms"`
-	TimedOutputTokens int64   `json:"timed_output_tokens"`
-	DecodeMS          float64 `json:"decode_ms"`
+	Since                 string  `json:"since"`
+	Requests              int64   `json:"requests"`
+	Failed                int64   `json:"failed"`
+	PromptTokens          int64   `json:"prompt_tokens"`
+	CachedTokens          int64   `json:"cached_tokens"`
+	OutputTokens          int64   `json:"output_tokens"`
+	EstimatedOutputEvents int64   `json:"estimated_output_events"`
+	TimedPromptTokens     int64   `json:"timed_prompt_tokens"`
+	PromptMS              float64 `json:"prompt_ms"`
+	TimedOutputTokens     int64   `json:"timed_output_tokens"`
+	DecodeMS              float64 `json:"decode_ms"`
 }
 
 type inferenceLog struct {
@@ -191,7 +205,11 @@ func (t *inferenceTrack) end(status int, canceled bool) {
 		l.totals.CachedTokens += int64(*record.CachedTokens)
 	}
 	if record.OutputTokens != nil {
-		l.totals.OutputTokens += int64(*record.OutputTokens)
+		if record.OutputEstimated {
+			l.totals.EstimatedOutputEvents += int64(*record.OutputTokens)
+		} else {
+			l.totals.OutputTokens += int64(*record.OutputTokens)
+		}
 	}
 	if n, ms := t.timings.PromptN, t.timings.PromptMS; n != nil && ms != nil && *n >= 0 && finitePositive(*ms) {
 		l.totals.TimedPromptTokens += int64(*n)
@@ -228,23 +246,48 @@ func (t *inferenceTrack) record(now time.Time, status int, canceled bool) infere
 	}
 
 	usage, timings := t.usage, t.timings
-	record.PromptTokens = firstCount(usage.PromptTokens, usage.InputTokens, sumCounts(timings.PromptN, timings.CacheN))
-	record.CachedTokens = firstCount(usage.cachedTokens(), timings.CacheN)
-	record.OutputTokens = firstCount(usage.CompletionTokens, usage.OutputTokens, timings.PredictedN)
+	record.PromptTokens = firstCount(usage.PromptTokens, usage.InputTokens)
+	if record.PromptTokens != nil {
+		record.Measurements.Prompt = "runtime-usage"
+	} else if record.PromptTokens = sumCounts(timings.PromptN, timings.CacheN); record.PromptTokens != nil {
+		record.Measurements.Prompt = "runtime-timings"
+	}
+	record.CachedTokens = usage.cachedTokens()
+	if record.CachedTokens != nil {
+		record.Measurements.Cache = "runtime-usage"
+	} else if timings.CacheN != nil {
+		record.CachedTokens, record.Measurements.Cache = timings.CacheN, "runtime-timings"
+	}
+	record.OutputTokens = firstCount(usage.CompletionTokens, usage.OutputTokens)
+	if record.OutputTokens != nil {
+		record.Measurements.Output = "runtime-usage"
+	} else if timings.PredictedN != nil {
+		record.OutputTokens, record.Measurements.Output = timings.PredictedN, "runtime-timings"
+	}
 	if record.OutputTokens == nil && t.stream && t.tokenEvents > 0 {
 		events := t.tokenEvents
 		record.OutputTokens = &events
 		record.OutputEstimated = true
+		record.Measurements.Output = "stream-events-estimate"
 	}
 
 	record.PromptPerSecond = firstRate(timings.PromptPerSecond, rateOf(timings.PromptN, timings.PromptMS))
 	record.DecodePerSecond = firstRate(timings.PredictedPerSecond, rateOf(timings.PredictedN, timings.PredictedMS))
+	if record.PromptPerSecond != nil {
+		record.Measurements.PromptRate = "runtime-timings"
+	}
+	if record.DecodePerSecond != nil {
+		record.Measurements.DecodeRate = "runtime-timings"
+	}
 	if !t.firstToken.IsZero() {
 		ttft := t.firstToken.Sub(t.started).Milliseconds()
 		record.TTFTMS = &ttft
 		if record.DecodePerSecond == nil && record.OutputTokens != nil && *record.OutputTokens > 1 {
 			if seconds := now.Sub(t.firstToken).Seconds(); seconds > 0 {
 				record.DecodePerSecond = finiteRate(float64(*record.OutputTokens-1) / seconds)
+				if record.DecodePerSecond != nil {
+					record.Measurements.DecodeRate = "wall-clock-estimate"
+				}
 			}
 		}
 	}

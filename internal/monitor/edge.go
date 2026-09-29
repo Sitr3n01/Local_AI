@@ -188,35 +188,37 @@ type edgeLive struct {
 }
 
 type edgeRecord struct {
-	StartedAt       string   `json:"started_at"`
-	Model           string   `json:"model"`
-	Route           string   `json:"route"`
-	Stream          bool     `json:"stream"`
-	ColdStart       bool     `json:"cold_start"`
-	Status          int      `json:"status"`
-	Finish          string   `json:"finish"`
-	PromptTokens    *int     `json:"prompt_tokens"`
-	CachedTokens    *int     `json:"cached_tokens"`
-	OutputTokens    *int     `json:"output_tokens"`
-	OutputEstimated bool     `json:"output_estimated"`
-	PromptPerSecond *float64 `json:"prompt_tokens_per_second"`
-	DecodePerSecond *float64 `json:"decode_tokens_per_second"`
-	TTFTMS          *int64   `json:"ttft_ms"`
-	DurationMS      int64    `json:"duration_ms"`
-	ContextTokens   *int     `json:"context_tokens"`
+	StartedAt       string             `json:"started_at"`
+	Model           string             `json:"model"`
+	Route           string             `json:"route"`
+	Stream          bool               `json:"stream"`
+	ColdStart       bool               `json:"cold_start"`
+	Status          int                `json:"status"`
+	Finish          string             `json:"finish"`
+	PromptTokens    *int               `json:"prompt_tokens"`
+	CachedTokens    *int               `json:"cached_tokens"`
+	OutputTokens    *int               `json:"output_tokens"`
+	OutputEstimated bool               `json:"output_estimated"`
+	PromptPerSecond *float64           `json:"prompt_tokens_per_second"`
+	DecodePerSecond *float64           `json:"decode_tokens_per_second"`
+	TTFTMS          *int64             `json:"ttft_ms"`
+	DurationMS      int64              `json:"duration_ms"`
+	ContextTokens   *int               `json:"context_tokens"`
+	Measurements    recordMeasurements `json:"measurements"`
 }
 
 type edgeTotals struct {
-	Since             string  `json:"since"`
-	Requests          int64   `json:"requests"`
-	Failed            int64   `json:"failed"`
-	PromptTokens      int64   `json:"prompt_tokens"`
-	CachedTokens      int64   `json:"cached_tokens"`
-	OutputTokens      int64   `json:"output_tokens"`
-	TimedPromptTokens int64   `json:"timed_prompt_tokens"`
-	PromptMS          float64 `json:"prompt_ms"`
-	TimedOutputTokens int64   `json:"timed_output_tokens"`
-	DecodeMS          float64 `json:"decode_ms"`
+	Since                 string  `json:"since"`
+	Requests              int64   `json:"requests"`
+	Failed                int64   `json:"failed"`
+	PromptTokens          int64   `json:"prompt_tokens"`
+	CachedTokens          int64   `json:"cached_tokens"`
+	OutputTokens          int64   `json:"output_tokens"`
+	EstimatedOutputEvents int64   `json:"estimated_output_events"`
+	TimedPromptTokens     int64   `json:"timed_prompt_tokens"`
+	PromptMS              float64 `json:"prompt_ms"`
+	TimedOutputTokens     int64   `json:"timed_output_tokens"`
+	DecodeMS              float64 `json:"decode_ms"`
 }
 
 // edgeClient reads the control plane. Redirects are refused: the control URL

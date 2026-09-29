@@ -6,13 +6,24 @@ All notable changes are documented here. This project follows Keep a Changelog c
 
 ### Added
 
+- The monitor now publishes a bounded `requests[]` feed that combines measured
+  edge requests and external llama.cpp log requests without treating GPU bursts
+  as requests. Each count or rate carries its source (`runtime-usage`,
+  `runtime-timings`, `server-log`, derived log value, or estimate); absent values
+  remain null. `coverage` reports separately how many detected external sources
+  have per-request measurements and how many have activity only. The page marks
+  estimated rates and explains derived cache counts. When an external model is
+  loaded while admission lacks physical memory, it points to the existing
+  confirmed stop action instead of acting automatically. Stream events counted
+  without runtime usage are kept separate from exact output-token totals.
 - The monitor measures requests of tools that bypass the edge. A llama.cpp
   server - the engine under LM Studio and Bionic, or one started by hand with
   `--log-file` - writes each request's counts to its log, and the monitor now
   reads them: prompt, cached tokens, output, prompt-processing and generation
   speed, time to first token, context in use and the board's energy in the
-  period. The numbers are derived from the counts the server itself logs and
-  match its own `usage` and `timings` exactly; only numbers are read, never text
+  period. Prompt and cache are derived from the counts the server itself logs;
+  they matched its `usage` and `timings` in the measured sample, and only numbers
+  are read, never text
   (ADR 0020, section 9). The requests table now lists the edge's requests and
   these together, each with a "via" line, and the speed, context, cache and
   totals figures follow the newest measured request from either. Servers with no

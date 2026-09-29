@@ -49,6 +49,7 @@ $expectedFiles = @(
     (Join-Path $InstallRoot 'bin\cia-mcp-inference.exe'),
     (Join-Path $InstallRoot 'bin\cia-credential.exe'),
     (Join-Path $InstallRoot 'bin\cia-supervisor.exe'),
+    (Join-Path $InstallRoot 'bin\cia-monitor.exe'),
     (Join-Path $InstallRoot 'bin\cia-manifest.exe'),
     (Join-Path $InstallRoot ("config\llama-swap.{0}.yaml" -f $settings.Name)),
     (Join-Path $InstallRoot ("config\deployment.{0}.json" -f $settings.Name)),

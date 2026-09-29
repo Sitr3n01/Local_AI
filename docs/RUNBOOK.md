@@ -19,9 +19,9 @@ Do not clean or reset the dirty v1 panel file. Preserve it independently before 
 
 Build from tracked source. Never build an elevated process directly into the
 protected `bin` directory. `Build-V2Binaries.ps1` runs the complete Go test
-suite and atomically publishes exactly seven application artifacts to the
+suite and atomically publishes exactly eight application artifacts to the
 user-writable staging directory: Edge, credential helper, supervisor, read-only
-MCP, administrative MCP, inference MCP, and the Windows-GUI tray. Their independently reviewed hashes
+MCP, administrative MCP, inference MCP, monitor, and the Windows-GUI tray. Their independently reviewed hashes
 authorize the later elevated cutover. Run `Test-V2Manifest.ps1`; it requires
 the already installed `cia-manifest.exe` and applies
 `config/models.schema.json` before semantic and artifact checks.
@@ -34,11 +34,11 @@ $version = 'v2-canary-YYYYMMDD.N' # replace with one immutable reviewed release 
 
 The apply result must say `tests_passed: true` and list hashes for
 `cia-edge.exe`, `cia-credential.exe`, `cia-supervisor.exe`, `cia-mcp.exe`,
-`cia-mcp-admin.exe`, `cia-mcp-inference.exe`, and `cia-tray.exe`. Record and independently review
-all seven SHA-256 values. Do not calculate or substitute them inline in a later
+`cia-mcp-admin.exe`, `cia-mcp-inference.exe`, `cia-monitor.exe`, and `cia-tray.exe`. Record and independently review
+all eight SHA-256 values. Do not calculate or substitute them inline in a later
 `-Apply` command: each literal reviewed value is an approval boundary. The
 script uses a private build directory and rolls back all staging publications
-if any of the seven cannot be published and reverified.
+if any of the eight cannot be published and reverified.
 
 Obtain `llama-swap_240_windows_amd64.zip` from the official v240 release and verify it before extraction:
 
@@ -122,7 +122,7 @@ $codexHome = 'C:\Users\Sitr3n\.codex'
 .\scripts\v2\Install-V2Harness.ps1 -Environment Canary -TargetCodexHome $codexHome -Replace
 ```
 
-After independently recording that plan hash and the seven hashes emitted by
+After independently recording that plan hash and the eight hashes emitted by
 `Build-V2Binaries.ps1`, place only the literal reviewed values in the approval
 map. Open an elevated PowerShell, define the map there, and run the first
 command as a non-mutating preview. Run the second command in the same shell
@@ -139,6 +139,7 @@ $canaryApproval = @{
     ExpectedMcpSha256             = '<reviewed 64-hex cia-mcp.exe SHA-256>'
     ExpectedMcpAdminSha256        = '<reviewed 64-hex cia-mcp-admin.exe SHA-256>'
     ExpectedMcpInferenceSha256    = '<reviewed 64-hex cia-mcp-inference.exe SHA-256>'
+    ExpectedMonitorSha256         = '<reviewed 64-hex cia-monitor.exe SHA-256>'
     ExpectedTraySha256            = '<reviewed 64-hex cia-tray.exe SHA-256>'
     Replace                       = $true
 }
@@ -434,6 +435,7 @@ $finalApproval = @{
     ExpectedMcpSha256             = '<reviewed 64-hex cia-mcp.exe SHA-256>'
     ExpectedMcpAdminSha256        = '<reviewed 64-hex cia-mcp-admin.exe SHA-256>'
     ExpectedMcpInferenceSha256    = '<reviewed 64-hex cia-mcp-inference.exe SHA-256>'
+    ExpectedMonitorSha256         = '<reviewed 64-hex cia-monitor.exe SHA-256>'
     ExpectedTraySha256            = '<reviewed 64-hex cia-tray.exe SHA-256>'
     Replace                       = $true
 }

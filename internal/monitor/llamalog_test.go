@@ -111,6 +111,10 @@ func TestRecordFromLogCarriesEverythingThePageShows(t *testing.T) {
 	if *record.TokensPerSecond != 55.91 || *record.PromptTPS != 1679.91 || *record.TTFTMS != 88 || record.DurationMS != 5078 {
 		t.Fatalf("rates = %v %v %v %d", *record.TokensPerSecond, *record.PromptTPS, *record.TTFTMS, record.DurationMS)
 	}
+	if record.Measurements.Prompt != "server-log-derived" || record.Measurements.Cache != "server-log-derived" ||
+		record.Measurements.Output != "server-log" || record.Measurements.DecodeRate != "server-log" {
+		t.Fatalf("log origins = %+v", record.Measurements)
+	}
 }
 
 func writeLog(t *testing.T, path, text string) {
@@ -224,6 +228,9 @@ func TestDiscoveryMetersAProtectedServerFromItsLogAndSaysSo(t *testing.T) {
 	sources := d.discover(context.Background(), gpu)
 	if len(sources) != 1 || sources[0].Metering != "server-log" || sources[0].MeteringNote != "" {
 		t.Fatalf("source = %+v", sources)
+	}
+	if coverage := coverageOf("ok", sources); coverage.ExternalMeasured != 1 || coverage.ExternalActivityOnly != 0 {
+		t.Fatalf("a protected but logged source was marked unmeasured: %+v", coverage)
 	}
 	records := d.loggedRecords()
 	if len(records) != 2 {

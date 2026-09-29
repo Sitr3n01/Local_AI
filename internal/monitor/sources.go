@@ -576,15 +576,20 @@ func recordFromLog(source inferenceSource, request loggedRequest) externalRecord
 	prompt := int64(request.promptTokens())
 	output := int64(request.Output)
 	record.PromptTokens, record.OutputTokens = &prompt, &output
+	record.Measurements.Prompt = "server-log-derived"
+	record.Measurements.Output = "server-log"
 	if cached := request.cachedTokens(); cached >= 0 {
 		value := int64(cached)
 		record.CachedTokens = &value
+		record.Measurements.Cache = "server-log-derived"
 	}
 	if request.PromptTPS > 0 {
 		record.PromptTPS = ptr(request.PromptTPS)
+		record.Measurements.PromptRate = "server-log"
 	}
 	if request.DecodeTPS > 0 {
 		record.TokensPerSecond = ptr(request.DecodeTPS)
+		record.Measurements.DecodeRate = "server-log"
 	}
 	if request.PromptMS > 0 {
 		ttft := int64(request.PromptMS)

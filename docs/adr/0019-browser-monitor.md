@@ -227,13 +227,10 @@ origin- and user-checked for its one mutation, and confirmed outside the page.
   in-flight ADR 0017 work; until the inventory can be extended, startup
   validation of the listen address is the control.
 - `Build-V2Binaries.ps1` builds, tests and stages `cia-monitor.exe` with the
-  other components. Installing it through the release transaction needs more:
-  the monitor must join the approved component set, which adds a mandatory
-  `-ExpectedMonitorSha256` to `Complete-V2Deployment.ps1` and entries in
-  `Deployment.ps1`, `Install-V2Binary.ps1` and `Test-V2Installation.ps1`. That
-  changes the command the operator runs to deploy, so it waits for the
-  operator's decision; until then the monitor runs from a local build or from
-  staging.
+  other components. The release transaction now approves its SHA-256, backs up
+  and installs it, and verifies its presence. An operator-run monitor using the
+  protected binary must be closed before replacement; the installer refuses to
+  replace a running executable. The monitor remains an operator-launched tool.
 - Per-request data appears only after the edge carrying `/api/v1/inference` is
   released. Against an older edge the page says telemetry is unavailable and
   shows everything else, and the model controls work, because the pipe predates

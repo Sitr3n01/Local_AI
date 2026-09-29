@@ -34,6 +34,9 @@ param(
     [string]$ExpectedMcpInferenceSha256,
     [Parameter(Mandatory = $true)]
     [ValidatePattern('^[A-Fa-f0-9]{64}$')]
+    [string]$ExpectedMonitorSha256,
+    [Parameter(Mandatory = $true)]
+    [ValidatePattern('^[A-Fa-f0-9]{64}$')]
     [string]$ExpectedSupervisorSha256,
     [Parameter(Mandatory = $true)]
     [ValidatePattern('^[A-Fa-f0-9]{64}$')]
@@ -62,6 +65,7 @@ Set-StrictMode -Version Latest
     -ExpectedMcpSha256 $ExpectedMcpSha256 `
     -ExpectedMcpAdminSha256 $ExpectedMcpAdminSha256 `
     -ExpectedMcpInferenceSha256 $ExpectedMcpInferenceSha256 `
+    -ExpectedMonitorSha256 $ExpectedMonitorSha256 `
     -ExpectedSupervisorSha256 $ExpectedSupervisorSha256 `
     -ExpectedTraySha256 $ExpectedTraySha256 `
     -Version $Version `

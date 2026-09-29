@@ -156,6 +156,10 @@ func TestInferenceObserverRecordsRuntimeNumbersFromAChatStream(t *testing.T) {
 	intValue(t, "prompt", record.PromptTokens, 120)
 	intValue(t, "cached", record.CachedTokens, 100)
 	intValue(t, "output", record.OutputTokens, 4)
+	if record.Measurements.Prompt != "runtime-usage" || record.Measurements.Cache != "runtime-usage" ||
+		record.Measurements.Output != "runtime-usage" || record.Measurements.DecodeRate != "runtime-timings" {
+		t.Fatalf("measurement origins = %+v", record.Measurements)
+	}
 	if record.OutputEstimated {
 		t.Fatal("the runtime reported usage, so output must not be marked estimated")
 	}
@@ -186,6 +190,10 @@ func TestInferenceObserverReadsLlamaServerTimingsWithoutUsage(t *testing.T) {
 	intValue(t, "prompt", record.PromptTokens, 23)
 	intValue(t, "cached", record.CachedTokens, 0)
 	intValue(t, "output", record.OutputTokens, 24)
+	if record.Measurements.Prompt != "runtime-timings" || record.Measurements.Cache != "runtime-timings" ||
+		record.Measurements.Output != "runtime-timings" || record.Measurements.DecodeRate != "runtime-timings" {
+		t.Fatalf("timing origins = %+v", record.Measurements)
+	}
 	if record.OutputEstimated || record.Finish != "length" {
 		t.Fatalf("estimated=%v finish=%q", record.OutputEstimated, record.Finish)
 	}
@@ -210,6 +218,12 @@ func TestInferenceObserverCountsTokenEventsWhenNoUsageArrives(t *testing.T) {
 	intValue(t, "output", record.OutputTokens, 5)
 	if !record.OutputEstimated {
 		t.Fatal("output counted from token events must be marked estimated")
+	}
+	if record.Measurements.Output != "stream-events-estimate" || record.Measurements.DecodeRate != "wall-clock-estimate" {
+		t.Fatalf("estimated origins = %+v", record.Measurements)
+	}
+	if totals := log.snapshot(gateSnapshot{}).Totals; totals.OutputTokens != 0 || totals.EstimatedOutputEvents != 5 {
+		t.Fatalf("event chunks cannot be added to exact token totals: %+v", totals)
 	}
 	if record.Finish != "length" {
 		t.Fatalf("finish = %q, want length", record.Finish)
