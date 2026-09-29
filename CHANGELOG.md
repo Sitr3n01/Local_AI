@@ -6,6 +6,13 @@ All notable changes are documented here. This project follows Keep a Changelog c
 
 ### Added
 
+- `gemma4-12b-agentic-q4km-256k`: yuxinlu1's agentic fine-tune of Gemma 4 12B
+  (Q4_K_M, Apache-2.0) as a canary candidate at 262144 tokens, pinned by revision
+  and SHA-256. Qualified on 2026-09-29 against the QAT 256k baseline: admissible
+  at 256k, retention 0.96 to 196k and 0.875 at 240k, 27/33 on the quality suites
+  in a third of the time because it reasons far less, but it rewrites literal
+  tool arguments (3 of 3 failures), so `function_calling` stays false. See
+  `docs/reports/GEMMA4-AGENTIC-QUALIFICATION-20260929.md`.
 - `cia-monitor` (`cmd/cia-monitor`, `internal/monitor`): a read-only browser
   monitor in the spirit of Strata's Monitor tab (ADR 0019). One page, refreshed
   every second: the request's phase (queued, loading the model, reading the

@@ -21,6 +21,13 @@
                                                                                                         "output":  8192
                                                                                                     }
                                                                                       },
+                                                      "gemma4-12b-agentic-q4km-256k":  {
+                                                                                           "name":  "Gemma 4 12B Agentic | Q4_K_M | 256k context",
+                                                                                           "limit":  {
+                                                                                                         "context":  262144,
+                                                                                                         "output":  8192
+                                                                                                     }
+                                                                                       },
                                                       "qwen38-27b-deep-32k":  {
                                                                                   "name":  "Qwen 3.8 27B | UD-IQ4_XS | 32k context",
                                                                                   "limit":  {

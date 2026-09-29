@@ -174,9 +174,9 @@
         "structured_output": false
       },
       "resources": {
-        "peak_vram_gib": 10.33,
-        "peak_commit_gib": 15.57,
-        "peak_ram_gib": 10.6
+        "peak_vram_gib": 9.62,
+        "peak_commit_gib": 13.12,
+        "peak_ram_gib": 11.17
       }
     },
     {
