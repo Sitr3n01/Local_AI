@@ -179,6 +179,15 @@ All notable changes are documented here. This project follows Keep a Changelog c
 
 ### Changed
 
+- The roster shown by the monitor, Codex and OpenCode is four models:
+  `ornith15-35b-a3b-fast-128k` and the 128k `gemma4-12b-qat-ud-q4xl` alias
+  (the same GGUF as the 256k entry) are `retired` with no deployments, kept in
+  `config/models.yaml` as provenance. Display names now state the model, its
+  weights quantization and its context window
+  (`Qwen 3.8 27B | UD-Q3_K_XL | 128k context`) instead of role slogans and
+  "candidate". The first manifest entry is the 256k Gemma so the semantic tests,
+  which mutate `models[0]`, keep exercising an active model. Client catalogs
+  were regenerated; an installed edge shows the change after the next release.
 - ADR 0019 supersedes the direction of ADR 0018. `cia-console.exe` and
   `frontend/` are frozen: not developed, not deployed, and not deleted, which
   remains the operator's decision. `cia-tray.exe` stays the only surface that

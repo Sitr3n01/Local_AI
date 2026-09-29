@@ -765,6 +765,11 @@ Capacity `reason` values from `/api/v1/status` (for slowness rather than refusal
 `provider.public_model` is unchanged; these are selectable canary models, and
 switching between them is a llama-swap model switch, not a reconfiguration.
 
+> **2026-09-29:** `ornith15-35b-a3b-fast-128k` and the 128k `gemma4-12b-qat-ud-q4xl`
+> alias are `retired` and belong to no deployment; the roster is now the four
+> models in `config/models.yaml` with `canary` in `deployments`. The Ornith row
+> below is kept as the record of what was measured, not as a model to select.
+
 Three profiles, three different jobs. One configuration cannot serve all three,
 because the thing each optimises for costs the others something measured.
 

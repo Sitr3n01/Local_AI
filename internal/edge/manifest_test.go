@@ -84,11 +84,9 @@ func TestRepositoryManifestExposesCanaryModels(t *testing.T) {
 	// benchmark references can remain elsewhere, but the runtime allowlist is the
 	// current inventory only.
 	want := []string{
-		"gemma4-12b-qat-ud-q4xl",
 		"gemma4-12b-qat-ud-q4xl-256k",
 		"qwen38-27b-deep-32k",
 		"qwen38-27b-agent-128k",
-		"ornith15-35b-a3b-fast-128k",
 		"qwen36-35b-a3b-huge-256k",
 	}
 	if len(models) != len(want) {

@@ -82,50 +82,8 @@
   ],
   "models": [
     {
-      "id": "gemma4-12b-qat-ud-q4xl",
-      "display_name": "Gemma 4 12B QAT UD Q4_K_XL - 128k context",
-      "state": "candidate",
-      "deployments": [
-        "canary"
-      ],
-      "runtime": "unsloth-runtime-candidate",
-      "artifact": {
-        "path": "C:\\IA\\models\\gemma-4-12B-it-qat-GGUF\\gemma-4-12B-it-qat-UD-Q4_K_XL.gguf",
-        "bytes": 6716356800,
-        "sha256": "90FD44E29E0D7CFFEB0FD00DC73CFDAB9ED0B0E95306ECF7821EA634C940C370"
-      },
-      "source": {
-        "repository": "unsloth/gemma-4-12B-it-qat-GGUF",
-        "revision": "980b060c40a8539ac159e0501a3e0f66a6365af3",
-        "filename": "gemma-4-12B-it-qat-UD-Q4_K_XL.gguf",
-        "license": "Apache-2.0"
-      },
-      "context_tokens": 131072,
-      "max_output_tokens": 8192,
-      "cache_type_k": "q4_0",
-      "cache_type_v": "q4_0",
-      "parallel": 1,
-      "batch_size": 2048,
-      "ubatch_size": 512,
-      "gpu_layers": 99,
-      "jinja": true,
-      "reasoning": "auto",
-      "capabilities": {
-        "responses": false,
-        "chat_completions": true,
-        "streaming": true,
-        "function_calling": false,
-        "structured_output": false
-      },
-      "resources": {
-        "peak_vram_gib": 7.8,
-        "peak_commit_gib": 13.49,
-        "peak_ram_gib": 11.703
-      }
-    },
-    {
       "id": "gemma4-12b-qat-ud-q4xl-256k",
-      "display_name": "Gemma 4 12B QAT UD Q4_K_XL - 256k context candidate",
+      "display_name": "Gemma 4 12B QAT | UD-Q4_K_XL | 256k context",
       "state": "candidate",
       "deployments": [
         "canary"
@@ -170,6 +128,46 @@
         "peak_vram_gib": 9.67,
         "peak_commit_gib": 14.91,
         "peak_ram_gib": 9.94
+      }
+    },
+    {
+      "id": "gemma4-12b-qat-ud-q4xl",
+      "display_name": "Gemma 4 12B QAT UD Q4_K_XL - 128k context",
+      "state": "retired",
+      "deployments": [],
+      "runtime": "unsloth-runtime-candidate",
+      "artifact": {
+        "path": "C:\\IA\\models\\gemma-4-12B-it-qat-GGUF\\gemma-4-12B-it-qat-UD-Q4_K_XL.gguf",
+        "bytes": 6716356800,
+        "sha256": "90FD44E29E0D7CFFEB0FD00DC73CFDAB9ED0B0E95306ECF7821EA634C940C370"
+      },
+      "source": {
+        "repository": "unsloth/gemma-4-12B-it-qat-GGUF",
+        "revision": "980b060c40a8539ac159e0501a3e0f66a6365af3",
+        "filename": "gemma-4-12B-it-qat-UD-Q4_K_XL.gguf",
+        "license": "Apache-2.0"
+      },
+      "context_tokens": 131072,
+      "max_output_tokens": 8192,
+      "cache_type_k": "q4_0",
+      "cache_type_v": "q4_0",
+      "parallel": 1,
+      "batch_size": 2048,
+      "ubatch_size": 512,
+      "gpu_layers": 99,
+      "jinja": true,
+      "reasoning": "auto",
+      "capabilities": {
+        "responses": false,
+        "chat_completions": true,
+        "streaming": true,
+        "function_calling": false,
+        "structured_output": false
+      },
+      "resources": {
+        "peak_vram_gib": 7.8,
+        "peak_commit_gib": 13.49,
+        "peak_ram_gib": 11.703
       }
     },
     {
@@ -414,7 +412,7 @@
     },
     {
       "id": "qwen38-27b-deep-32k",
-      "display_name": "Qwen3.8 Deep 32k - IQ4_XS / KV q8_0 - hardest localized tasks",
+      "display_name": "Qwen 3.8 27B | UD-IQ4_XS | 32k context",
       "state": "candidate",
       "deployments": [
         "canary"
@@ -470,7 +468,7 @@
     },
     {
       "id": "qwen38-27b-agent-128k",
-      "display_name": "Qwen3.8 Agent 128k - Q3_K_XL / KV q4_0 - daily agentic coding",
+      "display_name": "Qwen 3.8 27B | UD-Q3_K_XL | 128k context",
       "state": "candidate",
       "deployments": [
         "canary"
@@ -527,10 +525,8 @@
     {
       "id": "ornith15-35b-a3b-fast-128k",
       "display_name": "Ornith 1.5 35B-A3B Fast 128k - IQ2_M / KV q4_0 - low-latency coding agent",
-      "state": "candidate",
-      "deployments": [
-        "canary"
-      ],
+      "state": "retired",
+      "deployments": [],
       "runtime": "amd-rocm-qwen38",
       "artifact": {
         "path": "C:\\IA\\models\\Ornith-1.5-35B-A3B-GGUF\\Ornith-1.5-35B-A3B-IQ2_M.gguf",
@@ -579,7 +575,7 @@
     },
     {
       "id": "qwen36-35b-a3b-huge-256k",
-      "display_name": "Qwen3.6 35B-A3B Huge 256k - UD-Q2_K_XL / KV q4_0 - long-context MoE",
+      "display_name": "Qwen 3.6 35B-A3B | UD-Q2_K_XL | 256k context",
       "state": "candidate",
       "deployments": [
         "canary"
