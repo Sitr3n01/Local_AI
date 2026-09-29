@@ -664,10 +664,17 @@ func (s *Server) writeStatus(w http.ResponseWriter, r *http.Request) {
 	for _, model := range s.cfg.Models {
 		modelCapacity := capacityFrom(model, s.cfg.Models, running, runningErr, memory, metricErr)
 		routerState, active := running[model.ID]
+		// A weights file that is gone or the wrong size outranks a memory
+		// verdict: no amount of headroom serves a model that is not on disk.
+		artifact := checkArtifact(model.ArtifactPath, model.ArtifactBytes)
+		available, reason := modelCapacity.Available, modelCapacity.Reason
+		if refused := artifact.refuse(); refused != "" {
+			available, reason = false, refused
+		}
 		modelStatuses = append(modelStatuses, map[string]any{
-			"id": model.ID, "available": modelCapacity.Available,
+			"id": model.ID, "available": available,
 			"active": active, "process_state": processState(routerState, active),
-			"reason": modelCapacity.Reason, "capacity": modelCapacity,
+			"reason": reason, "capacity": modelCapacity, "artifact": artifact,
 			"runtime": model.Runtime, "context_tokens": model.ContextTokens,
 			"profile": model.Profile,
 			// Reported together on purpose: a checkpoint configuration is only

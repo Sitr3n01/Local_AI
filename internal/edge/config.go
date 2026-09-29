@@ -73,6 +73,11 @@ type Model struct {
 	// OffloadsTensors marks a model that deliberately keeps part of its weights
 	// in system RAM. Such a model cannot be admitted on an unmeasured profile.
 	OffloadsTensors bool `json:"-"`
+	// ArtifactPath and ArtifactBytes locate and size the weights file. They are
+	// used only to say whether the file is still there; the path identifies the
+	// machine, so it is never published.
+	ArtifactPath  string `json:"-"`
+	ArtifactBytes *int64 `json:"-"`
 
 	// Observability only. These are reported through /api/v1/status so an
 	// operator can see which build is actually serving, and are excluded from

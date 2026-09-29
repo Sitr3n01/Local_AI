@@ -56,7 +56,8 @@ type manifestModel struct {
 	CacheTypeK       string   `yaml:"cache_type_k"`
 	CacheTypeV       string   `yaml:"cache_type_v"`
 	Artifact         struct {
-		Path string `yaml:"path"`
+		Path  string `yaml:"path"`
+		Bytes *int64 `yaml:"bytes"`
 	} `yaml:"artifact"`
 	CtxCheckpoints    *int `yaml:"ctx_checkpoints"`
 	CheckpointMinStep *int `yaml:"checkpoint_min_step"`
@@ -180,6 +181,8 @@ func LoadModels(path, environment string) ([]Model, string, error) {
 			DeviceVRAMGiB:   deviceVRAM[strings.TrimSpace(entry.Runtime)],
 			CacheRAMMiB:     entry.CacheRAMMiB,
 			OffloadsTensors: len(entry.TensorOverrides) > 0 || moeOffload.Offloads(),
+			ArtifactPath:    strings.TrimSpace(entry.Artifact.Path),
+			ArtifactBytes:   entry.Artifact.Bytes,
 			Runtime:         runtimes[strings.TrimSpace(entry.Runtime)],
 			ContextTokens:   entry.ContextTokens,
 			Profile: ProfileSummary{
