@@ -51,6 +51,9 @@ Protect local source code, prompts, model artifacts, credentials, and machine in
     after the operator approves it in a native dialog the page cannot reach. The
     page itself is treated as hostile input, as boundary 9 treats the console's.
     There is no path from the monitor to the data plane.
+    Since ADR 0020 the monitor also reads, with GET only, a few fixed routes of
+    other inference tools that listen on loopback (`/api/v0/models`, `/api/ps`,
+    `/props`, `/slots`, `/v1/models`), and the driver's power log.
 
 Loopback is a routing constraint, not sufficient authentication. Other local processes and users are potential attackers.
 
@@ -85,6 +88,9 @@ Loopback is a routing constraint, not sufficient authentication. Other local pro
 | A page on another site reads, frames or drives the monitor | Only `Host: 127.0.0.1:<port>` and `localhost:<port>` are answered, which defeats DNS rebinding; every route but `/api/actions` is `GET`/`HEAD` only; that one requires `POST` with the monitor's exact `Origin`, `Sec-Fetch-Site: same-origin` when sent, a custom header and a JSON body — none of which a cross-site form can produce, and which a cross-site script can send only after a CORS preflight the monitor never answers; `frame-ancestors 'none'` and `X-Frame-Options: DENY` refuse framing | `TestHandlerAnswersOnlyItsOwnHostNames`, `TestHandlerIsReadOnly`, `TestActionAcceptsOnlyThisPagesOwnRequests`, `TestActionRouteIsPostOnly`, `TestHandlerSendsTheSecurityHeadersOnEveryResponse` |
 | Another local account uses the monitor to act with the serving user's pipe access | The pipe's DACL admits only the serving user, so a monitor relaying any loopback caller would be a confused deputy. Before a request is admitted, `GetExtendedTcpTable` names the process holding the client end of the connection and its token's user SID must equal the monitor's; any failure to establish that is a refusal | `TestConnectionOwnerNamesThisProcess` and `TestVerifiedPeerAcceptsThisUsersRealConnection` against the real TCP table; `TestActionRefusesAConnectionFromAnotherUser` |
 | Script in the monitor page — injected, or a browser extension's — requests a model operation | It can ask; it cannot approve. Every request stops at a native `MessageBoxTimeoutW` owned by the monitor that names the environment, operation, model and the model it replaces, defaults to Cancel and expires as not approved after 45 s (ADR 0018 control 1). Only `switch` and `unload` exist, for models the edge lists, one at a time, never while inference holds the gate; failures return codes, never error text | `TestControlSwitchRunsOnlyAfterConfirmation`, `TestControlDeclinedAndExpiredConfirmationsDoNothing`, `TestControlRefusesWhatCannotOrShouldNotRun`, `TestControlReportsFailuresAsCodesOnly` |
+| The monitor's discovery probe reaches a service that treats a GET as a command, or one that is not the user's | Only fixed read-only routes are requested, only with GET, only on loopback, and only on sockets owned by a process of the monitor's own user that is a known inference tool, holds 512 MiB or more of GPU memory, or is the endpoint LM Studio recorded for itself. The edge's ports and model processes, and the monitor's own process, are never probed. No credential is sent; an API that asks for one is reported as protected. Redirects are not followed | `TestDiscoveryDoesNotProbeProcessesItHasNoReasonToAsk`, `TestDiscoveryLeavesTheEdgeAloneWhateverItsPortsAndParents`, `TestDiscoveryReportsAProtectedAPIWithoutTryingToOpenIt`, `TestDiscoveryFollowsNoRedirectsAndBoundsWhatItReads` |
+| A local server answers a probe with hostile or enormous content | Bodies are limited to 1 MiB and discarded beyond it; each answer is decoded into a small fixed shape or ignored; at most sixteen probes a pass, six at a time, 700 ms each; everything reaches the page as text | The oversized-body case above; the parser tests reject other shapes; `TestTheScriptNeverParsesDataAsMarkup` |
+| The monitor reads the memory of another process to learn what it runs | Discovery opens processes only for limited query access to read their image path, never for memory; command lines are not read. What a tool serves is learned from its own API | `queryImagePath` requests `PROCESS_QUERY_LIMITED_INFORMATION` only |
 | Edge-supplied text rendered as markup in the monitor | The page writes every value with `textContent` and DOM nodes. `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` is emitted by the handler, with no inline script or style for it to have to allow | `TestTheScriptNeverParsesDataAsMarkup` fails on any HTML sink in the script; `TestThePageNeedsNothingThePolicyForbids` fails on inline script, inline style or another origin in the page |
 | Prompt or response content reaches the telemetry route | The edge's observer passes upstream bytes through unchanged and keeps only `usage`, `timings`, finish reasons and a token-event count; the edge's status is re-projected by the monitor into typed fields, so an unused field is dropped rather than forwarded | `TestInferenceTelemetryReportsNumbersAndNeverContent`; `TestCollectorPairsTheEdgeWithTheMachine` asserts request IDs, the event log and the router URL never reach the page |
 | Model/runtime tampering | SHA-256, byte size, provenance revision, restricted ACL | `-VerifyHashes` and second-user ACL test |
@@ -169,6 +175,13 @@ egress rules.
   loopback check covers only the three configured ports and `scripts/v2` is
   owned by in-flight work. Startup validation of the listen address is the
   control until the inventory is extended.
+- The monitor's snapshot now names the programs using the GPU and the models
+  other tools have loaded (ADR 0020), and any local process that can reach its
+  loopback port can read it, including processes of other local users. Nothing
+  in it is content or a path - only image names, model names, sizes and
+  counters - but it tells a co-resident user what runs on the GPU and how
+  hard, and how much power it draws. This is the same posture as the
+  edge's `/api/v1/inference`, with wider scope.
 - The monitor's model controls rest on the operator reading the confirmation.
   A subverted page can raise the dialog as often as its one-at-a-time rule
   allows, and an operator who approves without reading hands it a model switch

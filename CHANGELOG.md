@@ -6,6 +6,19 @@ All notable changes are documented here. This project follows Keep a Changelog c
 
 ### Added
 
+- The monitor describes the machine, not only the edge (ADR 0020). New cards
+  report the GPU's power draw, the energy accumulated since the monitor started
+  and its temperatures and clocks, read from AMD's driver library; index 73 of
+  its power-management log was identified by measurement (70 W at the desktop,
+  about 280 W while a model generated). A list shows which processes hold the
+  GPU, whatever program they are. A discovery pass finds other inference tools
+  on loopback - LM Studio / Bionic, Ollama, a stand-alone llama.cpp server and
+  OpenAI-compatible servers - with GET only and no credential, and reports the
+  models they have loaded, their quantization and window, and whether they are
+  working; llama.cpp's slots also give a live token rate. When another tool is
+  using the GPU the page says so (phases `external` and `external_ready`)
+  instead of "Ocioso", and it keeps describing the machine when the edge does
+  not answer. Off AMD hardware the power cards read as unavailable.
 - Evaluated and rejected on 2026-09-29: yuxinlu1's agentic fine-tune of Gemma 4
   12B (Q4_K_M, Apache-2.0) at 262144 tokens. Admissible at 256k, retention 0.96
   to 196k and 0.875 at 240k, 27/33 on the quality suites in a third of the time
