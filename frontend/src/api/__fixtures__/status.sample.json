@@ -244,7 +244,7 @@
             "available": false,
             "capacity": {
                 "admission": "commit-headroom",
-                "model": "ornith15-35b-a3b-fast-128k",
+                "model": "fixture-moe-35b-128k",
                 "model_running": false,
                 "commit_headroom_gib": 6.18,
                 "required_commit_gib": 21.56,
@@ -266,9 +266,9 @@
                 "runtime_capable": false
             },
             "context_tokens": 131072,
-            "id": "ornith15-35b-a3b-fast-128k",
+            "id": "fixture-moe-35b-128k",
             "profile": {
-                "weights": "Ornith-1.5-35B-A3B-IQ2_M",
+                "weights": "Fixture-MoE-35B-A3B-IQ2_M",
                 "cache_type_k": "q4_0",
                 "cache_type_v": "q4_0",
                 "max_output_tokens": 8192,
@@ -384,10 +384,10 @@
             }
         },
         {
-            "id": "ornith15-35b-a3b-fast-128k",
+            "id": "fixture-moe-35b-128k",
             "object": "model",
             "owned_by": "local",
-            "display_name": "Ornith 1.5 35B-A3B Fast 128k - IQ2_M / KV q4_0 - low-latency coding agent",
+            "display_name": "Fixture MoE 35B-A3B | IQ2_M | 128k context",
             "capabilities": {
                 "chat_completions": true,
                 "streaming": true

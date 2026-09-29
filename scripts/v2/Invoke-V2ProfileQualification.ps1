@@ -66,7 +66,7 @@ param(
     [int]$Threads = 8,
     [ValidateRange(-1, 1024)][int]$NCpuMoe = -1,
     [switch]$CpuMoe,
-    # Override the template baked into the GGUF. Ornith-1.5 needs one; see
+    # Override the template baked into the GGUF; see
     # config/chat-templates/README.md.
     [string]$ChatTemplateFile = '',
     [ValidateRange(1, 16)][int]$Parallel = 1,

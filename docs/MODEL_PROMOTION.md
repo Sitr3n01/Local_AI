@@ -159,7 +159,6 @@ runtime — or it measures nothing.
 
 ## Current status
 
-- `local-coding` / Ornith 1.0 9B Q4_K_M: canary candidate. Direct Responses and a function call were observed, but the complete gates and soak remain outstanding.
 - `local-fast` / Qwen 3.5 4B Q4_K_M and the four additional Qwen/Gemma
   quantizations are canary candidates. They are generated independently and
   remain client-gated until their declared contracts pass.

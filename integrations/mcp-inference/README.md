@@ -59,7 +59,7 @@ Formats follow the current official documentation for
 
 ## Known limitations of the pinned executor model
 
-Everything in this section was measured on `local-coding` (Ornith 1.0 9B), the
+Everything in this section was measured on `local-coding`, a 9B model, the
 model this bridge used to pin; that profile left the roster on 2026-08-22. The
 bridge now calls the model pinned at install time — by default the public
 model, the Gemma 4 12B QAT 256k profile since 2026-09-28. The scoping guidance

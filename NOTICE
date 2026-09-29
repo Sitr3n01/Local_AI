@@ -45,8 +45,6 @@ bundled into the shipped `dist/` output:
   packaged by @fontsource-variable/roboto-flex. The font file itself is emitted
   into `dist/assets`.
   https://github.com/google/fonts/tree/main/ofl/robotoflex
-- Ornith 1.0 9B GGUF artifact, model repository license recorded as MIT.
-  https://huggingface.co/deepreinforce-ai/Ornith-1.0-9B-GGUF
 - Qwen 3.5 4B GGUF artifact, model repository license recorded as Apache-2.0.
   https://huggingface.co/unsloth/Qwen3.5-4B-GGUF
 

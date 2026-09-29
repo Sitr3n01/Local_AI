@@ -867,12 +867,10 @@ function New-V2LlamaServerArguments {
     }
 
     if ($IncludeJinja) { $arguments.Add('--jinja') }
-    # An override for a GGUF whose embedded template is wrong for our contract.
-    # Ornith-1.5 ships the upstream Qwen3-Coder template, which raises on
-    # `system -> developer -> user` and so returns HTTP 500 for an ordinary
-    # OpenAI-shaped request; config/chat-templates/ holds the corrected copy
-    # next to the verbatim upstream one it was derived from. Emitted after
-    # --jinja because llama-server only honours a template file in jinja mode.
+    # An override for a GGUF whose embedded template is wrong for our contract;
+    # config/chat-templates/README.md says when and how to add one. Emitted
+    # after --jinja because llama-server only honours a template file in jinja
+    # mode.
     $chatTemplateFile = Get-V2ModelSetting -Model $Model -Name 'chat_template_file'
     if (-not [string]::IsNullOrWhiteSpace($chatTemplateFile)) {
         if (-not $IncludeJinja) {

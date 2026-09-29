@@ -102,7 +102,7 @@ func TestClaudeDesktopModelsDiscoveryUsesDynamicAliasesAndPreservesRealIdentity(
 	models := []Model{
 		{ID: "gemma4-12b-qat-ud-q4xl", Object: "model", OwnedBy: "cia", DisplayName: "Gemma 4 12B QAT UD-Q4XL"},
 		{ID: "qwen38-27b-agent-128k", Object: "model", OwnedBy: "cia", DisplayName: "Qwen3.8 27B Agent 128K"},
-		{ID: "ornith15-35b-a3b-fast-128k", Object: "model", OwnedBy: "cia", DisplayName: "Ornith 1.5 35B A3B Fast 128K"},
+		{ID: "qwen36-35b-a3b-huge-256k", Object: "model", OwnedBy: "cia", DisplayName: "Qwen 3.6 35B A3B 256K"},
 		{ID: "my-future-model", Object: "model", OwnedBy: "cia", DisplayName: "My Future Model"},
 	}
 	server.cfg.Models = models

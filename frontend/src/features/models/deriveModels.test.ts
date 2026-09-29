@@ -98,11 +98,11 @@ describe('deriveModels: capability flags come only from the payload, never an id
 
   it('leaves an unreported capability undefined for a different model whose id also suggests agentic use', () => {
     const data = deriveModels(parse());
-    // ornith15-35b-a3b-fast-128k's id has nothing "agent"-like in it and its
+    // fixture-moe-35b-128k's id has nothing "agent"-like in it and its
     // fixture entry never sends function_calling - included to show the
     // absence is read from the payload, not guessed from either id.
-    const ornith = data.models.find((m) => m.id === 'ornith15-35b-a3b-fast-128k');
-    expect(ornith?.capabilities?.function_calling).toBeUndefined();
+    const moe = data.models.find((m) => m.id === 'fixture-moe-35b-128k');
+    expect(moe?.capabilities?.function_calling).toBeUndefined();
   });
 });
 

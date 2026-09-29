@@ -179,10 +179,12 @@ All notable changes are documented here. This project follows Keep a Changelog c
 
 ### Changed
 
-- The roster shown by the monitor, Codex and OpenCode is four models:
-  `ornith15-35b-a3b-fast-128k` and the 128k `gemma4-12b-qat-ud-q4xl` alias
-  (the same GGUF as the 256k entry) are `retired` with no deployments, kept in
-  `config/models.yaml` as provenance. Display names now state the model, its
+- The roster shown by the monitor, Codex and OpenCode is four models. The
+  Ornith 1.5 35B-A3B profile is removed from `config/models.yaml` together with
+  its chat templates, their CI contract test and its weights; its campaign
+  evidence under `benchmarks/` stays as history. The 128k
+  `gemma4-12b-qat-ud-q4xl` alias (the same GGUF as the 256k entry) is `retired`
+  with no deployments. Display names now state the model, its
   weights quantization and its context window
   (`Qwen 3.8 27B | UD-Q3_K_XL | 128k context`) instead of role slogans and
   "candidate". The first manifest entry is the 256k Gemma so the semantic tests,

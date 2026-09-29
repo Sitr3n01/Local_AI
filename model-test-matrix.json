@@ -148,21 +148,6 @@
       "alias": "gemma4-12b-qat-q4_0-kv-q4-128k"
     },
     {
-      "id": "ornith10-9b-q5km-kv-q8-128k",
-      "display_name": "Ornith 1.0 9B | AMD ROCm | Q5_K_M | kv q8_0 | 128k ctx",
-      "catalog_folder": "03 AMD ROCm - Ornith 1.0 9B",
-      "catalog_filename": "AMD--Ornith-1.0-9B--Q5_K_M--ctx-128k--kv-q8_0.gguf",
-      "family": "Ornith 1.0 9B",
-      "source_model": "deepreinforce-ai/Ornith-1.0-9B",
-      "repo": "deepreinforce-ai/Ornith-1.0-9B-GGUF",
-      "filename": "ornith-1.0-9b-Q5_K_M.gguf",
-      "local_path": "C:\\IA\\models\\Ornith-1.0-9B-GGUF\\ornith-1.0-9b-Q5_K_M.gguf",
-      "context_size": 131072,
-      "cache_type_k": "q8_0",
-      "cache_type_v": "q8_0",
-      "alias": "ornith10-9b-q5km-kv-q8-128k"
-    },
-    {
       "id": "qwen38-27b-iq4xs-sanity",
       "display_name": "Qwen 3.8 27B | AMD ROCm | IQ4_XS | 8k ctx | GDN kernel go/no-go",
       "catalog_folder": "05 AMD ROCm - Qwen 3.8 27B - hybrid GDN",

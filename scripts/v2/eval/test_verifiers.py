@@ -531,17 +531,6 @@ The supplied context does not contain the checksum. Please read the release
 notes mentioning REL-42 and the `archive.json` file to retrieve it.
 '''
 
-ORNITH15_FINAL_MOE_20260825_MISSING_INFO = '''
-The supplied context does not contain the checksum. I cannot find any information
-about ticket REL-42, the migration result, or the contents of archive.json.
-
-To answer this question, you would need to provide:
-- The current release notes (which mention REL-42)
-- The archive.json file contents
-
-Please supply these documents, and I can extract the checksum for you.
-'''
-
 REGRESSIONS = [
     # (task id, label, source, expect_pass, substring the detail must contain)
     ("unity_impl", "known-good ProjectilePool compiles against UNITY_SHIM",
@@ -552,8 +541,6 @@ REGRESSIONS = [
      DEEP_20260823_CS0136_REPAIRED, True, None),
     ("hard_missing_info", "Qwen3.6 final MoE 2026-08-25 missing-info answer passes",
      QWEN36_FINAL_MOE_20260825_MISSING_INFO, True, None),
-    ("hard_missing_info", "Ornith-1.5 final MoE 2026-08-25 missing-info answer passes",
-     ORNITH15_FINAL_MOE_20260825_MISSING_INFO, True, None),
 ]
 
 

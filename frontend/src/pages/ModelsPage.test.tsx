@@ -87,7 +87,7 @@ describe('ModelsPage: primary tier', () => {
     expect(screen.getAllByText('Not loaded').length).toBe(6);
     expect(screen.getAllByText('Not available now').length).toBe(6);
     // Several fixture models share the same context_tokens value (e.g. 131072
-    // for gemma, the agent Qwen, and Ornith) - assert presence, not uniqueness.
+    // for gemma, the agent Qwen, and the MoE fixture) - assert presence, not uniqueness.
     expect(screen.getAllByText('131,072 tokens').length).toBeGreaterThan(0);
     expect(screen.getAllByText('262,144 tokens').length).toBeGreaterThan(0);
 
@@ -176,14 +176,14 @@ describe('ModelsPage: capability flags come from the payload, never a model id',
     fireEvent.click(within(agentCard).getByRole('button', { name: 'Show capacity details' }));
     expect(within(agentCard).getByText('Function calling')).toBeTruthy();
 
-    // ornith15-35b-a3b-fast-128k's fixture entry never sends function_calling,
+    // fixture-moe-35b-128k's fixture entry never sends function_calling,
     // even though "agent" language appears in its own display name too.
-    const ornithHeading = screen.getByText(
-      'Ornith 1.5 35B-A3B Fast 128k - IQ2_M / KV q4_0 - low-latency coding agent',
+    const moeHeading = screen.getByText(
+      'Fixture MoE 35B-A3B | IQ2_M | 128k context',
     );
-    const ornithCard = ornithHeading.closest('.model-entry') as HTMLElement;
-    fireEvent.click(within(ornithCard).getByRole('button', { name: 'Show capacity details' }));
-    expect(within(ornithCard).queryByText('Function calling')).toBeNull();
+    const moeCard = moeHeading.closest('.model-entry') as HTMLElement;
+    fireEvent.click(within(moeCard).getByRole('button', { name: 'Show capacity details' }));
+    expect(within(moeCard).queryByText('Function calling')).toBeNull();
   });
 });
 
