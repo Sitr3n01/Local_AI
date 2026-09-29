@@ -22,6 +22,9 @@ param(
     [string]$ExpectedEdgeSha256,
     [Parameter(Mandatory = $true)]
     [ValidatePattern('^[A-Fa-f0-9]{64}$')]
+    [string]$ExpectedCredentialSha256,
+    [Parameter(Mandatory = $true)]
+    [ValidatePattern('^[A-Fa-f0-9]{64}$')]
     [string]$ExpectedMcpSha256,
     [Parameter(Mandatory = $true)]
     [ValidatePattern('^[A-Fa-f0-9]{64}$')]
@@ -55,6 +58,7 @@ Set-StrictMode -Version Latest
     -TargetCodexHome $TargetCodexHome `
     -ExpectedHarnessPlanSha256 $ExpectedHarnessPlanSha256 `
     -ExpectedEdgeSha256 $ExpectedEdgeSha256 `
+	-ExpectedCredentialSha256 $ExpectedCredentialSha256 `
     -ExpectedMcpSha256 $ExpectedMcpSha256 `
     -ExpectedMcpAdminSha256 $ExpectedMcpAdminSha256 `
     -ExpectedMcpInferenceSha256 $ExpectedMcpInferenceSha256 `
