@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"runtime"
+	"sort"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -188,8 +189,9 @@ type Collector struct {
 	history struct {
 		tokens, gpu, vram, shared, cpu, ram, commit, disk, power, temp series
 	}
-	bursts burstTracker
-	energy struct {
+	bursts   burstTracker
+	powerLog []timedPower
+	energy   struct {
 		wh       float64
 		observed time.Duration
 		at       time.Time
@@ -416,7 +418,7 @@ func (c *Collector) tick(ctx context.Context) {
 		Machine:          c.machine,
 		Energy:           c.energyView(),
 		Sources:          sources,
-		ExternalActivity: c.bursts.records(),
+		ExternalActivity: c.externalActivity(),
 		History: historyView{
 			TokensPerSecond:    c.history.tokens.ordered(),
 			GPUUtil:            c.history.gpu.ordered(),
@@ -437,6 +439,7 @@ func (c *Collector) tick(ctx context.Context) {
 
 func (c *Collector) record(current activity, sample hardwareSample, now time.Time) {
 	c.history.power.push(sample.PowerW)
+	c.logPower(sample.PowerW, now)
 	c.history.temp.push(sample.GPUTempC)
 	c.integrateEnergy(sample.PowerW, now)
 	c.history.tokens.push(generationRate(current))
@@ -646,4 +649,88 @@ func externalOf(source *inferenceSource) externalView {
 		view.Model = source.Models[0].ID
 	}
 	return view
+}
+
+// timedPower is one reading of the board's power with the time it was taken.
+type timedPower struct {
+	at    time.Time
+	watts float64
+}
+
+// powerLogLength is thirty minutes of one-second readings: long enough to give
+// energy to a request read from a server log a little after it happened.
+const powerLogLength = 1800
+
+func (c *Collector) logPower(power *float64, now time.Time) {
+	if power == nil {
+		return
+	}
+	c.powerLog = append(c.powerLog, timedPower{at: now, watts: *power})
+	if len(c.powerLog) > powerLogLength {
+		c.powerLog = c.powerLog[len(c.powerLog)-powerLogLength:]
+	}
+}
+
+// energyDuring integrates the readings that fall inside a request's interval. It
+// is the whole board's energy in that time, and says nothing if no reading falls
+// in it.
+func (c *Collector) energyDuring(start, end time.Time) (wh, peak float64, ok bool) {
+	for _, reading := range c.powerLog {
+		if reading.at.Before(start) || reading.at.After(end) {
+			continue
+		}
+		ok = true
+		wh += reading.watts * sampleInterval.Hours()
+		if reading.watts > peak {
+			peak = reading.watts
+		}
+	}
+	return wh, peak, ok
+}
+
+// externalActivity is what the page lists as other tools' activity: the requests
+// read from server logs, which carry exact numbers, and the GPU-only estimates
+// for tools that leave no log. An estimate that overlaps a logged request of the
+// same source is the same request and is dropped.
+func (c *Collector) externalActivity() []externalRecord {
+	logged := c.sources.loggedRecords()
+	estimates := c.bursts.records()
+	merged := make([]externalRecord, 0, len(logged)+len(estimates))
+	for _, record := range logged {
+		if record.EnergyWh == nil {
+			start := record.startTime()
+			if wh, peak, ok := c.energyDuring(start, start.Add(time.Duration(record.DurationMS)*time.Millisecond)); ok {
+				record.EnergyWh, record.PeakPowerW = ptr(wh), ptr(peak)
+			}
+		}
+		merged = append(merged, record)
+	}
+	for _, estimate := range estimates {
+		if !overlapsLogged(estimate, logged) {
+			merged = append(merged, estimate)
+		}
+	}
+	sort.SliceStable(merged, func(i, j int) bool { return merged[i].startTime().After(merged[j].startTime()) })
+	if len(merged) > maxBursts {
+		merged = merged[:maxBursts]
+	}
+	return merged
+}
+
+const overlapSlack = 3 * time.Second
+
+func overlapsLogged(estimate externalRecord, logged []externalRecord) bool {
+	start := estimate.startTime()
+	end := start.Add(time.Duration(estimate.DurationMS) * time.Millisecond)
+	for _, record := range logged {
+		if record.SourceID != estimate.SourceID {
+			continue
+		}
+		recordStart := record.startTime()
+		recordEnd := recordStart.Add(time.Duration(record.DurationMS) * time.Millisecond)
+		if start.Before(recordEnd.Add(overlapSlack)) && end.After(recordStart.Add(-overlapSlack)) {
+			return true
+		}
+	}
+	return false
 }

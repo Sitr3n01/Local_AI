@@ -658,6 +658,18 @@ body[data-monitor="down"] .page {
   text-overflow: ellipsis;
 }
 
+.requests .model-name,
+.requests .via {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.requests .via {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
 .requests .dim {
   color: var(--ink-muted);
 }

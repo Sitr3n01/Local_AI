@@ -22,6 +22,9 @@ type launchInfo struct {
 	Context   *int64
 	Parallel  *int64
 	GPULayers *int64
+	// LogFile is where the server was told to write its log. It is a path the
+	// monitor opens to read timings and is never sent anywhere.
+	LogFile string
 }
 
 // launchFlags maps each flag the monitor reads to the field it fills. Nothing
@@ -33,6 +36,7 @@ var launchFlags = map[string]string{
 	"-c": "context", "--ctx-size": "context",
 	"-np": "parallel", "--parallel": "parallel",
 	"-ngl": "gpu-layers", "--n-gpu-layers": "gpu-layers", "--gpu-layers": "gpu-layers",
+	"-lf": "log-file", "--log-file": "log-file",
 }
 
 // parseLaunchArguments reads the allowlisted flags of a llama.cpp-style command
@@ -49,6 +53,8 @@ func parseLaunchArguments(args []string) launchInfo {
 			info.File = fileName(value)
 		case "alias":
 			info.Alias = strings.TrimSuffix(fileName(value), ".gguf")
+		case "log-file":
+			info.LogFile = strings.TrimSpace(value)
 		case "context", "parallel", "gpu-layers":
 			number, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
 			if err != nil || number < 0 || number > 1<<40 {

@@ -31,6 +31,29 @@ type externalRecord struct {
 	EnergyWh        *float64 `json:"energy_wh"`
 	TokensPerSecond *float64 `json:"tokens_per_second"`
 	Basis           string   `json:"basis,omitempty"`
+
+	// Measured says how the numbers were obtained: "server-log" when the
+	// server's own timing lines gave them, and empty when the record is only an
+	// observation of the GPU. The fields below exist only for the first.
+	Measured      string   `json:"measured,omitempty"`
+	PromptTokens  *int64   `json:"prompt_tokens"`
+	CachedTokens  *int64   `json:"cached_tokens"`
+	OutputTokens  *int64   `json:"output_tokens"`
+	PromptTPS     *float64 `json:"prompt_tokens_per_second"`
+	TTFTMS        *int64   `json:"ttft_ms"`
+	PromptMS      *float64 `json:"prompt_ms"`
+	DecodeMS      *float64 `json:"decode_ms"`
+	ContextTokens *int64   `json:"context_tokens"`
+	Truncated     bool     `json:"truncated,omitempty"`
+}
+
+// startTime parses StartedAt; a record that has none sorts as the oldest.
+func (r externalRecord) startTime() time.Time {
+	parsed, err := time.Parse(time.RFC3339Nano, r.StartedAt)
+	if err != nil {
+		return time.Time{}
+	}
+	return parsed
 }
 
 type burst struct {
@@ -65,7 +88,9 @@ func (t *burstTracker) observe(now time.Time, sources []inferenceSource, power *
 	t.last = now
 
 	for _, source := range sources {
-		if source.Activity != activityGenerating {
+		// A source whose server log is being read gets exact records from it;
+		// an estimate from the GPU beside them would be the same request twice.
+		if source.Activity != activityGenerating || source.Metering != "" {
 			continue
 		}
 		current := t.open[source.ID]

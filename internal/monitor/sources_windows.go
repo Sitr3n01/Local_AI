@@ -96,6 +96,27 @@ func loopbackReachable(bound netip.Addr) (netip.Addr, bool) {
 
 func (h *windowsHost) launchInfo(pid uint32) (launchInfo, bool) { return readLaunchInfo(pid) }
 
+// serverLog finds where a llama.cpp server behind a tool writes its log: the file
+// its own arguments name, else the newest log in the folder LM Studio and Bionic
+// write theirs to.
+func (h *windowsHost) serverLog(tool string, launch launchInfo) string {
+	if launch.LogFile != "" && filepath.IsAbs(launch.LogFile) && regularFile(launch.LogFile) {
+		return launch.LogFile
+	}
+	if tool != toolLMStudio || h.home == "" {
+		return ""
+	}
+	for _, folder := range []string{
+		filepath.Join(h.home, ".lmstudio", "apps", "bionic", "server-logs"),
+		filepath.Join(h.home, ".lmstudio", "server-logs"),
+	} {
+		if path := latestServerLog(folder); path != "" {
+			return path
+		}
+	}
+	return ""
+}
+
 func (h *windowsHost) memory(pid uint32) (float64, bool) {
 	counters, ok := processMemory(pid)
 	if !ok {

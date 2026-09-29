@@ -218,6 +218,8 @@ type fakeHost struct {
 	launch  map[uint32]launchInfo
 	ram     map[uint32]float64
 	started map[uint32]time.Time
+	// logs answers serverLog by tool name.
+	logs map[string]string
 }
 
 func (h *fakeHost) processes() map[uint32]procEntry { return h.table }
@@ -540,4 +542,11 @@ func (h *fakeHost) memory(pid uint32) (float64, bool) {
 func (h *fakeHost) startTime(pid uint32) (time.Time, bool) {
 	started, ok := h.started[pid]
 	return started, ok
+}
+
+func (h *fakeHost) serverLog(tool string, launch launchInfo) string {
+	if launch.LogFile != "" {
+		return launch.LogFile
+	}
+	return h.logs[tool]
 }

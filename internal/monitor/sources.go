@@ -97,6 +97,11 @@ type inferenceSource struct {
 	// sends this source's id, and the monitor resolves the process itself.
 	Stoppable  bool   `json:"stoppable"`
 	StopTarget string `json:"stop_target,omitempty"`
+	// Metering says where this source's per-request numbers come from: "server-log"
+	// when its server's own log is being read, and empty when there is nothing
+	// but the GPU to go on. MeteringNote says why, for the page.
+	Metering     string `json:"metering,omitempty"`
+	MeteringNote string `json:"metering_note,omitempty"`
 
 	tool    string
 	stopPID uint32
@@ -143,6 +148,9 @@ type hostView interface {
 	launchInfo(pid uint32) (launchInfo, bool)
 	memory(pid uint32) (workingSetBytes float64, ok bool)
 	startTime(pid uint32) (time.Time, bool)
+	// serverLog is the log file of the llama.cpp server behind a tool, or "": the
+	// one its launch arguments name, else the one the tool is known to write.
+	serverLog(tool string, launch launchInfo) string
 }
 
 // tcpListener is a listening socket reachable through loopback, with the
@@ -165,7 +173,27 @@ type discoverer struct {
 
 	// Owned by the discovery goroutine.
 	previous map[string]slotObservation
+	probed   map[string]cachedProbe
+	tailers  map[string]*logTailer
+
+	// records are the requests read from server logs, newest first.
+	recordsMu sync.Mutex
+	records   []externalRecord
 }
+
+// cachedProbe remembers an answer that will not change by being asked again
+// every two seconds: a server that wants a key, or that is none of the kinds.
+// Asking each time made such a server log a rejected request every two seconds.
+type cachedProbe struct {
+	result probeResult
+	at     time.Time
+}
+
+const (
+	protectedProbeTTL = 60 * time.Second
+	unknownProbeTTL   = 30 * time.Second
+	maxLoggedRecords  = 40
+)
 
 type slotObservation struct {
 	at      time.Time
@@ -198,7 +226,22 @@ func newDiscoverer(host hostView, skipPorts []uint16, selfPID uint32) *discovere
 		selfPID:   selfPID,
 		now:       time.Now,
 		previous:  make(map[string]slotObservation),
+		probed:    make(map[string]cachedProbe),
+		tailers:   make(map[string]*logTailer),
 	}
+}
+
+// loggedRecords is what the server logs have said so far, newest first; the
+// caller must not modify it.
+func (d *discoverer) loggedRecords() []externalRecord {
+	if d == nil {
+		return nil
+	}
+	d.recordsMu.Lock()
+	defer d.recordsMu.Unlock()
+	out := make([]externalRecord, len(d.records))
+	copy(out, d.records)
+	return out
 }
 
 // snapshot is the latest result; the caller must not modify it.
@@ -323,7 +366,13 @@ func (d *discoverer) discover(ctx context.Context, gpu []gpuProcess) []inference
 	results := make([]probeResult, len(tasks))
 	var wait sync.WaitGroup
 	gate := make(chan struct{}, maxProbeParallel)
+	now := d.now()
 	for index := range tasks {
+		key := fmt.Sprintf("%d:%d", tasks[index].listener.PID, tasks[index].listener.Port)
+		if cached, ok := d.probed[key]; ok && d.probeStillValid(cached, now) {
+			results[index] = cached.result
+			continue
+		}
 		wait.Add(1)
 		gate <- struct{}{}
 		go func(index int) {
@@ -333,6 +382,22 @@ func (d *discoverer) discover(ctx context.Context, gpu []gpuProcess) []inference
 		}(index)
 	}
 	wait.Wait()
+	for index := range tasks {
+		key := fmt.Sprintf("%d:%d", tasks[index].listener.PID, tasks[index].listener.Port)
+		if result := results[index]; result.protected || result.kind == "" {
+			if _, ok := d.probed[key]; !ok || !d.probeStillValid(d.probed[key], now) {
+				d.probed[key] = cachedProbe{result: result, at: now}
+			}
+		} else {
+			delete(d.probed, key)
+		}
+	}
+	// A cache entry for a server that is gone would only grow.
+	for key := range d.probed {
+		if now.Sub(d.probed[key].at) > 10*time.Minute {
+			delete(d.probed, key)
+		}
+	}
 
 	var sources []inferenceSource
 	covered := make(map[uint32]struct{})
@@ -455,6 +520,97 @@ func withoutManaged(gpu []gpuProcess, procs map[uint32]procEntry) []gpuProcess {
 	return kept
 }
 
+// meter reads the server's own log for this source, when one can be found, and
+// records the requests it finished. It sets Metering when the log turns out to
+// carry timing lines, and otherwise says why there are no per-request numbers.
+func (d *discoverer) meter(source *inferenceSource, launch launchInfo) {
+	path := d.host.serverLog(source.tool, launch)
+	if path == "" {
+		source.MeteringNote = noMeteringNote(source.tool)
+		return
+	}
+	tailer := d.tailers[path]
+	if tailer == nil {
+		tailer = newLogTailer(path, time.Local)
+		d.tailers[path] = tailer
+	}
+	requests, err := tailer.poll()
+	if err != nil {
+		source.MeteringNote = "O log do servidor não pôde ser lido agora."
+		return
+	}
+	for _, request := range requests {
+		d.addRecord(recordFromLog(*source, request))
+	}
+	if tailer.parser.seenTiming {
+		source.Metering = "server-log"
+		return
+	}
+	source.MeteringNote = "O log do servidor ainda não registrou nenhuma requisição; os números aparecem na primeira."
+}
+
+func (d *discoverer) addRecord(record externalRecord) {
+	d.recordsMu.Lock()
+	defer d.recordsMu.Unlock()
+	d.records = append([]externalRecord{record}, d.records...)
+	sort.SliceStable(d.records, func(i, j int) bool { return d.records[i].startTime().After(d.records[j].startTime()) })
+	if len(d.records) > maxLoggedRecords {
+		d.records = d.records[:maxLoggedRecords]
+	}
+}
+
+// recordFromLog turns a finished request into what the page shows.
+func recordFromLog(source inferenceSource, request loggedRequest) externalRecord {
+	record := externalRecord{
+		SourceID:   source.ID,
+		Label:      source.Label,
+		StartedAt:  request.At.UTC().Format(time.RFC3339Nano),
+		DurationMS: int64(request.TotalMS),
+		Measured:   "server-log",
+		Basis:      "log",
+		Truncated:  request.Truncated,
+	}
+	if len(source.Models) > 0 {
+		record.Model = source.Models[0].ID
+	}
+	prompt := int64(request.promptTokens())
+	output := int64(request.Output)
+	record.PromptTokens, record.OutputTokens = &prompt, &output
+	if cached := request.cachedTokens(); cached >= 0 {
+		value := int64(cached)
+		record.CachedTokens = &value
+	}
+	if request.PromptTPS > 0 {
+		record.PromptTPS = ptr(request.PromptTPS)
+	}
+	if request.DecodeTPS > 0 {
+		record.TokensPerSecond = ptr(request.DecodeTPS)
+	}
+	if request.PromptMS > 0 {
+		ttft := int64(request.PromptMS)
+		record.TTFTMS, record.PromptMS = &ttft, ptr(request.PromptMS)
+	}
+	if request.DecodeMS > 0 {
+		record.DecodeMS = ptr(request.DecodeMS)
+	}
+	if request.ContextAtEnd != nil {
+		context := int64(*request.ContextAtEnd)
+		record.ContextTokens = &context
+	}
+	return record
+}
+
+func noMeteringNote(tool string) string {
+	switch tool {
+	case toolOllama:
+		return "O Ollama não expõe contagem de tokens por requisição. Aponte a ferramenta para o edge para medir."
+	case toolLMStudio:
+		return "Não foi encontrado o log do servidor do LM Studio / Bionic; sem ele só a atividade da GPU é observada."
+	default:
+		return "Esta ferramenta não expõe contagem de tokens por requisição; só a atividade da GPU é observada. Aponte-a para o edge para medir."
+	}
+}
+
 // launchNote says where a model name came from when the tool's API would not
 // say. It also states what is not kept, because the line it was read from is
 // where such tools put their keys.
@@ -471,21 +627,28 @@ func (d *discoverer) describeProcess(source *inferenceSource, procs map[uint32]p
 		source.StopTarget = describeTarget(target)
 		source.stopPID, source.stopExe = target.PID, target.Name
 	}
-	if len(source.Models) == 0 {
-		for _, pid := range []uint32{holder, source.PID} {
-			info, ok := d.host.launchInfo(pid)
-			if !ok {
-				continue
-			}
+	var launch launchInfo
+	for _, pid := range []uint32{holder, source.PID} {
+		info, ok := d.host.launchInfo(pid)
+		if !ok {
+			continue
+		}
+		if launch.File == "" && launch.Alias == "" {
+			launch = info
+		}
+		if launch.LogFile == "" {
+			launch.LogFile = info.LogFile
+		}
+		if len(source.Models) == 0 {
 			if model, ok := info.model(); ok {
 				source.Models = []sourceModel{model}
 				if source.Status != sourceOK {
 					source.Note = launchNote
 				}
-				break
 			}
 		}
 	}
+	d.meter(source, launch)
 	if bytes, ok := d.host.memory(holder); ok && bytes > 0 {
 		source.RAMBytes = ptr(bytes)
 	}
@@ -595,6 +758,19 @@ func (d *discoverer) slotRate(id string, slots *slotState) *float64 {
 }
 
 // ---------------------------------------------------------------- probing
+
+// probeStillValid reports whether a remembered answer may be reused: only
+// answers that are refusals or "not a server I know" are, and only for a while.
+func (d *discoverer) probeStillValid(entry cachedProbe, now time.Time) bool {
+	age := now.Sub(entry.at)
+	switch {
+	case entry.result.protected:
+		return age < protectedProbeTTL
+	case entry.result.kind == "":
+		return age < unknownProbeTTL
+	}
+	return false
+}
 
 func (d *discoverer) probe(ctx context.Context, addr netip.Addr, port uint16) probeResult {
 	base := "http://" + net.JoinHostPort(loopbackName(addr), fmt.Sprint(port))

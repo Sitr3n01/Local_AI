@@ -766,38 +766,38 @@
     var telemetry = snap.edge.telemetry;
     var capacity = status ? status.capacity : null;
 
-    // Speed: live while tokens arrive, otherwise the last finished request.
+    // Speed: live while tokens arrive, otherwise the last finished request of
+    // whatever served it - the edge, or another tool whose server log was read.
     var speedCard = card('speed');
-    var recent = inference && Array.isArray(inference.recent) ? inference.recent : [];
+    var measured = measuredRequests(snap, inference);
+    var lastMeasured = measured.length > 0 ? measured[0] : null;
     var externalTool = activity.phase === 'external' ? activity.external : null;
-    if (externalTool) {
-      // Another tool: its rate exists only if its server reports slots. Saying
-      // so is better than a dash that looks like a fault.
-      if (isNum(externalTool.tokens_per_second)) {
-        setText('speed-value', rate(externalTool.tokens_per_second));
-        setTag('speed-tag', 'ao vivo', 'accent');
-        setText('speed-sub', externalTool.label + ' · informado pelo servidor');
-      } else {
-        setText('speed-value', DASH);
-        setTag('speed-tag', 'externa', 'muted');
-        setText('speed-sub', externalTool.label + ' não informa a velocidade; aponte a ferramenta para o edge para medir por requisição');
-      }
+    if (externalTool && isNum(externalTool.tokens_per_second)) {
+      setText('speed-value', rate(externalTool.tokens_per_second));
+      setTag('speed-tag', 'ao vivo', 'accent');
+      setText('speed-sub', externalTool.label + ' · informado pelo servidor');
     } else if (activity.phase === 'generating' && live) {
       setText('speed-value', rate(live.tokens_per_second));
       setTag('speed-tag', 'ao vivo', 'accent');
       setText('speed-sub', int(live.output_tokens) + ' tokens · 1º em ' + duration(live.ttft_ms));
-    } else if (recent.length > 0) {
-      var last = recent[0];
-      setText('speed-value', rate(last.decode_tokens_per_second));
-      setTag('speed-tag', 'última', 'muted');
-      setText('speed-sub', 'leitura ' + rate(last.prompt_tokens_per_second) + ' tok/s · ' + clock(last.started_at));
+    } else if (lastMeasured && isNum(lastMeasured.decodeRate)) {
+      setText('speed-value', rate(lastMeasured.decodeRate));
+      setTag('speed-tag', externalTool ? 'última · gerando' : 'última', 'muted');
+      setText('speed-sub', 'leitura ' + rate(lastMeasured.promptRate) + ' tok/s · ' +
+        (lastMeasured.origin === 'external' ? lastMeasured.label + ' · ' : '') + clock(lastMeasured.record.started_at));
+    } else if (externalTool) {
+      // Another tool whose server gives no numbers: saying so is better than a
+      // dash that looks like a fault.
+      setText('speed-value', DASH);
+      setTag('speed-tag', 'externa', 'muted');
+      setText('speed-sub', externalTool.label + ' não informa a velocidade; aponte a ferramenta para o edge para medir por requisição');
     } else {
       setText('speed-value', DASH);
       setTag('speed-tag', '', null);
       setText('speed-sub', telemetry === 'unavailable' ? 'telemetria indisponível neste edge' :
         edgeDown(snap) ? 'edge offline' : 'nenhuma requisição ainda');
     }
-    speedCard.setAttribute('data-stale', edgeDown(snap) && !externalTool ? 'true' : 'false');
+    speedCard.setAttribute('data-stale', edgeDown(snap) && !externalTool && !lastMeasured ? 'true' : 'false');
     drawSpark('speed', history.tokens_per_second, Math.max(10, seriesMax(history.tokens_per_second) * 1.15));
 
     // GPU
@@ -967,13 +967,61 @@
     setText(prefix + '-figure', figure);
   }
 
+  var ROUTES = { '/v1/responses': 'Responses', '/v1/chat/completions': 'Chat', '/v1/messages': 'Messages' };
+
+  function routeLabel(route) {
+    return ROUTES[route] || route || '';
+  }
+
+  // externalWindow is the context window a tool loaded its model with, which is
+  // the yardstick for a request its server log described.
+  function externalWindow(snap, record) {
+    var source = sourceById(snap, record.source_id);
+    var model = source && source.models && source.models[0] ? source.models[0] : null;
+    return model && isNum(model.context_loaded) ? model.context_loaded : null;
+  }
+
+  // measuredRequests lists the requests the page can show numbers for, newest
+  // first, whichever way they were measured: by the edge, which serves them, or
+  // from the log of another tool's llama.cpp server. The two look the same to
+  // the cards below.
+  function measuredRequests(snap, inference) {
+    var list = [];
+    var recent = inference && Array.isArray(inference.recent) ? inference.recent : [];
+    recent.forEach(function (record) {
+      list.push({
+        at: parseTime(record.started_at), origin: 'edge', label: 'cia-edge', model: record.model,
+        prompt: record.prompt_tokens, cached: record.cached_tokens, output: record.output_tokens,
+        promptRate: record.prompt_tokens_per_second, decodeRate: record.decode_tokens_per_second,
+        window: record.context_tokens, record: record
+      });
+    });
+    var external = Array.isArray(snap.external_activity) ? snap.external_activity : [];
+    external.forEach(function (record) {
+      if (record.measured !== 'server-log') {
+        return;
+      }
+      list.push({
+        at: parseTime(record.started_at), origin: 'external', label: record.label, model: record.model,
+        prompt: record.prompt_tokens, cached: record.cached_tokens, output: record.output_tokens,
+        promptRate: record.prompt_tokens_per_second, decodeRate: record.tokens_per_second,
+        window: externalWindow(snap, record),
+        record: record
+      });
+    });
+    list.sort(function (a, b) {
+      return (b.at ? b.at.getTime() : 0) - (a.at ? a.at.getTime() : 0);
+    });
+    return list;
+  }
+
   function renderContext(snap, inference) {
     var status = snap.edge.status;
-    var recent = inference && Array.isArray(inference.recent) ? inference.recent : [];
-    var record = null;
-    for (var index = 0; index < recent.length; index++) {
-      if (isNum(recent[index].prompt_tokens)) {
-        record = recent[index];
+    var latest = null;
+    var measured = measuredRequests(snap, inference);
+    for (var index = 0; index < measured.length; index++) {
+      if (isNum(measured[index].prompt)) {
+        latest = measured[index];
         break;
       }
     }
@@ -981,14 +1029,14 @@
     var tick = $('gauge-tick');
     // Without a figure the arc is hidden, not drawn at zero: a round cap on an
     // empty dash would still paint a dot that reads as "0%".
-    gauge.setAttribute('visibility', record ? 'visible' : 'hidden');
+    gauge.setAttribute('visibility', latest ? 'visible' : 'hidden');
     var externalModel = null;
-    if (!record && snap.activity && snap.activity.external) {
+    if (!latest && snap.activity && snap.activity.external) {
       var externalSource = sourceById(snap, snap.activity.external.source_id);
       externalModel = externalSource && externalSource.models && externalSource.models[0] && isNum(externalSource.models[0].context_loaded) ?
         { label: externalSource.label, model: externalSource.models[0] } : null;
     }
-    if (!record && externalModel) {
+    if (!latest && externalModel) {
       // A tool that reports the window it loaded, without per-request usage:
       // the size is known, the occupancy is not.
       gauge.style.strokeDasharray = '0 314.2';
@@ -1001,7 +1049,7 @@
       show('bar-compact', false);
       return;
     }
-    if (!record) {
+    if (!latest) {
       gauge.style.strokeDasharray = '0 314.2';
       setText('gauge-number', DASH);
       setText('gauge-label', snap.edge.telemetry === 'unavailable' ? 'sem telemetria' : 'sem requisições');
@@ -1013,18 +1061,19 @@
       return;
     }
 
-    var output = isNum(record.output_tokens) ? record.output_tokens : 0;
-    var used = record.prompt_tokens + output;
-    var contextWindow = isNum(record.context_tokens) && record.context_tokens > 0 ? record.context_tokens : null;
+    var output = isNum(latest.output) ? latest.output : 0;
+    var used = latest.prompt + output;
+    var contextWindow = isNum(latest.window) && latest.window > 0 ? latest.window : null;
     var fill = contextWindow ? used / contextWindow : null;
     var tone = fill === null ? 'accent' : fill >= 0.9 ? 'danger' : fill >= 0.75 ? 'warn' : 'accent';
     setTone(gauge, tone);
     gauge.style.strokeDasharray = fill === null ? '0 314.2' : (235.6 * Math.min(fill, 1)).toFixed(2) + ' 314.2';
     setText('gauge-number', fill === null ? DASH : nf0.format(Math.round(fill * 100)));
     setText('gauge-label', tokens(used) + (contextWindow ? ' de ' + tokens(contextWindow) : '') + ' tokens');
-    setText('context-hint', 'última requisição · ' + clock(record.started_at));
+    setText('context-hint', (latest.origin === 'external' ? latest.label + ' · ' : '') + 'última requisição · ' + clock(latest.record.started_at));
 
-    var entry = modelStatus(status, record.model);
+    // The compaction point and the output ceiling are the edge's to know.
+    var entry = latest.origin === 'edge' ? modelStatus(status, latest.model) : null;
     var threshold = entry && entry.profile && isNum(entry.profile.compact_threshold_tokens) ? entry.profile.compact_threshold_tokens : null;
     if (threshold && contextWindow && threshold < contextWindow) {
       var points = gaugeTickPoints(threshold / contextWindow);
@@ -1037,13 +1086,13 @@
       tick.setAttribute('visibility', 'hidden');
     }
 
-    var cached = isNum(record.cached_tokens) ? record.cached_tokens : null;
-    var cacheRatio = cached !== null && record.prompt_tokens > 0 ? cached / record.prompt_tokens : null;
-    setBar('bar-cache', cacheRatio, cached === null ? DASH : tokens(cached) + ' de ' + tokens(record.prompt_tokens) + ' · ' + percent(cacheRatio));
+    var cached = isNum(latest.cached) ? latest.cached : null;
+    var cacheRatio = cached !== null && latest.prompt > 0 ? cached / latest.prompt : null;
+    setBar('bar-cache', cacheRatio, cached === null ? DASH : tokens(cached) + ' de ' + tokens(latest.prompt) + ' · ' + percent(cacheRatio));
 
-    var ceiling = outputCeiling(status, record.model);
+    var ceiling = latest.origin === 'edge' ? outputCeiling(status, latest.model) : null;
     setBar('bar-output', ceiling ? output / ceiling : null,
-      isNum(record.output_tokens) ? tokens(output) + (ceiling ? ' de ' + tokens(ceiling) : '') + (record.output_estimated ? ' (estimado)' : '') : DASH,
+      isNum(latest.output) ? tokens(output) + (ceiling ? ' de ' + tokens(ceiling) : '') + (latest.record.output_estimated ? ' (estimado)' : '') : DASH,
       ceiling && output >= ceiling ? 'warn' : 'info');
 
     if (threshold) {
@@ -1075,8 +1124,15 @@
     return node('span', { className: 'badge', text: finish.text, tone: finish.tone });
   }
 
+  function modelCell(name, via, title) {
+    return node('td', { className: 'model-cell', title: title }, [
+      node('span', { className: 'model-name', text: name }),
+      node('span', { className: 'via', text: via })
+    ]);
+  }
+
   function edgeRow(status, record) {
-    var modelCell = node('td', { className: 'model-cell', title: record.model }, [displayName(status, record.model)]);
+    var cell = modelCell(displayName(status, record.model), 'cia-edge' + (record.route ? ' · ' + routeLabel(record.route) : ''), record.model);
     var statusCell = node('td', { className: 'status-cell' }, [finishBadge(record)]);
     if (record.cold_start) {
       statusCell.appendChild(node('span', { className: 'badge', text: 'frio', tone: 'info', title: 'Esta requisição esperou o modelo carregar' }));
@@ -1087,7 +1143,7 @@
     }
     return node('tr', {}, [
       node('td', { className: 'dim', text: clock(record.started_at) }),
-      modelCell,
+      cell,
       statusCell,
       node('td', { className: 'n', text: int(record.prompt_tokens) }),
       node('td', { className: 'n dim', text: int(record.cached_tokens) }),
@@ -1097,9 +1153,11 @@
     ]);
   }
 
-  // externalRow is a stretch of activity in a tool the edge never sees. It has
-  // no prompt or token counts, and says what the monitor did observe.
+  // externalRow is a stretch of activity in a tool the edge never sees. When the
+  // tool's own server log described it, it carries the same numbers as an
+  // edge request; when only the GPU did, it carries what the GPU showed.
   function externalRow(record) {
+    var logged = record.measured === 'server-log';
     var details = [];
     if (isNum(record.peak_gpu_util)) {
       details.push('pico de GPU ' + int(record.peak_gpu_util) + '%');
@@ -1110,25 +1168,74 @@
     if (isNum(record.energy_wh)) {
       details.push('energia da placa no período: ' + energyText(record.energy_wh));
     }
-    var title = record.label + (record.basis === 'gpu' ? ' · atividade inferida pelo uso da GPU' : ' · atividade informada pelo servidor') +
-      (details.length ? ' · ' + details.join(' · ') : '');
+    if (isNum(record.ttft_ms)) {
+      details.push('1º token em ' + duration(record.ttft_ms));
+    }
+    if (isNum(record.prompt_tokens_per_second)) {
+      details.push('leitura ' + rate(record.prompt_tokens_per_second) + ' tok/s');
+    }
+    var how = logged ? 'medido no log do servidor' : 'estimado pelo uso da GPU';
+    var title = record.label + ' · ' + how + (details.length ? ' · ' + details.join(' · ') : '');
+    var badge = node('span', {
+      className: 'badge',
+      text: record.truncated ? 'limite' : 'externa',
+      tone: record.truncated ? 'warn' : logged ? 'accent' : 'info',
+      title: title
+    });
     return node('tr', {}, [
       node('td', { className: 'dim', text: clock(record.started_at) }),
-      node('td', { className: 'model-cell', title: title }, [record.label + (record.model ? ' · ' + record.model : '')]),
-      node('td', { className: 'status-cell' }, [node('span', { className: 'badge', text: 'externa', tone: 'info', title: title })]),
-      node('td', { className: 'n dim', text: DASH }),
-      node('td', { className: 'n dim', text: DASH }),
-      node('td', { className: 'n dim', text: DASH }),
-      node('td', { className: 'n', text: isNum(record.tokens_per_second) ? rate(record.tokens_per_second) : DASH }),
+      modelCell(record.model || record.label, record.label + ' · ' + how, title),
+      node('td', { className: 'status-cell' }, [badge]),
+      node('td', { className: 'n' + (logged ? '' : ' dim'), text: logged ? int(record.prompt_tokens) : DASH }),
+      node('td', { className: 'n dim', text: isNum(record.cached_tokens) ? int(record.cached_tokens) : DASH }),
+      node('td', { className: 'n' + (logged ? '' : ' dim'), text: logged ? int(record.output_tokens) : DASH }),
+      node('td', { className: 'n' + (isNum(record.tokens_per_second) ? '' : ' dim'), text: isNum(record.tokens_per_second) ? rate(record.tokens_per_second) : DASH }),
       node('td', { className: 'n dim', text: duration(record.duration_ms), title: title })
     ]);
+  }
+
+  // combinedTotals adds what other tools' logs described to the edge's own
+  // totals, so the strip under the table counts every request the page shows.
+  function combinedTotals(totals, logged) {
+    if (!totals && logged.length === 0) {
+      return null;
+    }
+    var sum = totals ? {
+      requests: totals.requests, failed: totals.failed, prompt_tokens: totals.prompt_tokens, cached_tokens: totals.cached_tokens,
+      output_tokens: totals.output_tokens, timed_prompt_tokens: totals.timed_prompt_tokens, prompt_ms: totals.prompt_ms,
+      timed_output_tokens: totals.timed_output_tokens, decode_ms: totals.decode_ms, since: totals.since
+    } : {
+      requests: 0, failed: 0, prompt_tokens: 0, cached_tokens: 0, output_tokens: 0, timed_prompt_tokens: 0, prompt_ms: 0,
+      timed_output_tokens: 0, decode_ms: 0, since: null
+    };
+    logged.forEach(function (record) {
+      var prompt = isNum(record.prompt_tokens) ? record.prompt_tokens : 0;
+      var cached = isNum(record.cached_tokens) ? record.cached_tokens : 0;
+      var output = isNum(record.output_tokens) ? record.output_tokens : 0;
+      sum.requests += 1;
+      sum.prompt_tokens += prompt;
+      sum.cached_tokens += cached;
+      sum.output_tokens += output;
+      if (isNum(record.prompt_ms) && record.prompt_ms > 0) {
+        sum.timed_prompt_tokens += Math.max(prompt - cached, 0);
+        sum.prompt_ms += record.prompt_ms;
+      }
+      if (isNum(record.decode_ms) && record.decode_ms > 0) {
+        sum.timed_output_tokens += output;
+        sum.decode_ms += record.decode_ms;
+      }
+    });
+    return sum;
   }
 
   function renderRequests(snap, inference, stale) {
     var status = snap.edge.status;
     var recent = inference && Array.isArray(inference.recent) ? inference.recent.slice(0, 12) : [];
     var external = Array.isArray(snap.external_activity) ? snap.external_activity.slice(0, 12) : [];
-    var totals = inference ? inference.totals : null;
+    var loggedExternal = (Array.isArray(snap.external_activity) ? snap.external_activity : []).filter(function (record) {
+      return record.measured === 'server-log';
+    });
+    var totals = combinedTotals(inference ? inference.totals : null, loggedExternal);
 
     var key = (stale ? 's' : 'f') + recent.length + '|' + (recent.length ? recent[0].started_at + recent[0].duration_ms : '') +
       '|' + external.length + '|' + (external.length ? external[0].started_at + external[0].duration_ms : '') +
@@ -1151,10 +1258,17 @@
     show('requests-empty', empty);
     setText('requests-empty', snap.edge.telemetry === 'unavailable' ?
       'Este edge ainda não publica telemetria por requisição.' :
-      'Nenhuma requisição desde que o edge iniciou. A atividade de outras ferramentas aparece aqui como "externa".');
+      'Nenhuma requisição ainda. As de outras ferramentas aparecem aqui como "externa", com tokens e cache quando o log do servidor delas é lido.');
 
     if (totals) {
-      setText('requests-hint', 'desde ' + dateTime(totals.since));
+      var hints = [];
+      if (inference && inference.totals) {
+        hints.push('edge desde ' + dateTime(inference.totals.since));
+      }
+      if (loggedExternal.length > 0) {
+        hints.push('+' + loggedExternal.length + ' de outras ferramentas');
+      }
+      setText('requests-hint', hints.join(' · '));
       setText('total-requests', int(totals.requests));
       setText('total-failed', int(totals.failed));
       setTone($('total-failed'), totals.failed > 0 ? 'danger' : null);
@@ -1249,6 +1363,11 @@
     if (source.note) {
       children.push(node('p', { className: 'source-note', text: source.note }));
     }
+    if (source.metering === 'server-log') {
+      children.push(node('p', { className: 'source-note', text: 'Requisições medidas no log do servidor: aparecem na tabela com tokens, cache e velocidade.' }));
+    } else if (source.metering_note) {
+      children.push(node('p', { className: 'source-note', text: source.metering_note }));
+    }
     var usage = [];
     if (isNum(source.vram_dedicated_mib)) {
       usage.push('VRAM ' + gibFromMiB(source.vram_dedicated_mib) + ' GiB');
@@ -1291,7 +1410,7 @@
       return [source.id, source.status, source.activity, source.activity_basis, isNum(source.tokens_per_second) ? Math.round(source.tokens_per_second) : null,
         isNum(source.vram_dedicated_mib) ? Math.round(source.vram_dedicated_mib / 64) : null, isNum(source.gpu_util) ? Math.round(source.gpu_util / 5) : null,
         isNum(source.ram_bytes) ? Math.round(source.ram_bytes / 67108864) : null, source.started_at ? Math.floor(Date.now() / 60000) : null,
-        source.stoppable, source.note,
+        source.stoppable, source.note, source.metering, source.metering_note,
         (source.models || []).map(function (model) { return [model.id, model.context_loaded, model.quantization, model.slots]; })];
     }));
     var stop = stopOptions(snap);
@@ -1500,7 +1619,7 @@
       return source.status !== 'ok' || (source.models || []).length > 0 || (source.library || []).length > 0;
     });
     var key = JSON.stringify(sources.map(function (source) {
-      return [source.id, source.status, source.activity, source.stoppable, source.note,
+      return [source.id, source.status, source.activity, source.stoppable, source.note, source.metering, source.metering_note,
         (source.models || []).map(function (m) { return [m.id, m.context_loaded, m.slots]; }),
         (source.library || []).map(function (m) { return m.id; })];
     }));

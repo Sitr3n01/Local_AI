@@ -33,6 +33,16 @@ func TestParseLaunchArgumentsKeepsOnlyTheAllowlistedFlags(t *testing.T) {
 	}
 }
 
+func TestParseLaunchArgumentsReadsTheLogFileTheServerWasToldToWrite(t *testing.T) {
+	info := parseLaunchArguments([]string{"llama-server", "-m", "a.gguf", "--log-file", `D:\logs\server.log`, "--api-key", testAPIKey})
+	if info.LogFile != `D:\logs\server.log` {
+		t.Fatalf("log file = %q", info.LogFile)
+	}
+	if got := parseLaunchArguments([]string{"llama-server", "-lf=/var/log/llama.log"}).LogFile; got != "/var/log/llama.log" {
+		t.Fatalf("short form = %q", got)
+	}
+}
+
 func TestParseLaunchArgumentsAcceptsBothFlagForms(t *testing.T) {
 	info := parseLaunchArguments([]string{"llama-server", "-m=D:/models/big-Q6_K.gguf", "--alias=my model", "-c=4096", "--parallel=1", "-ngl=0"})
 	if info.File != "big-Q6_K.gguf" || info.Alias != "my model" || info.Context == nil || *info.Context != 4096 ||
