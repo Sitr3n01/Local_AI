@@ -75,7 +75,10 @@ type snapshot struct {
 	Machine     machineInfo       `json:"machine"`
 	Energy      energyView        `json:"energy"`
 	Sources     []inferenceSource `json:"sources"`
-	History     historyView       `json:"history"`
+	// ExternalActivity is what other tools did while the monitor watched, newest
+	// first (bursts.go).
+	ExternalActivity []externalRecord `json:"external_activity"`
+	History          historyView      `json:"history"`
 }
 
 // energyView is the electricity the GPU has drawn since the monitor started,
@@ -185,6 +188,7 @@ type Collector struct {
 	history struct {
 		tokens, gpu, vram, shared, cpu, ram, commit, disk, power, temp series
 	}
+	bursts burstTracker
 	energy struct {
 		wh       float64
 		observed time.Duration
@@ -207,6 +211,9 @@ func NewCollector(options Options) *Collector {
 	collector := newCollector(options, newHardwareSampler(), time.Now)
 	collector.control = newController(options, collector)
 	collector.sources = newDiscoverer(newHostView(), edgePorts(options), uint32(os.Getpid()))
+	collector.control.sources = collector.sources.snapshot
+	collector.control.terminator = newTerminator()
+	collector.control.selfPID = uint32(os.Getpid())
 	return collector
 }
 
@@ -388,6 +395,7 @@ func (c *Collector) tick(ctx context.Context) {
 		sample.GPUProcesses = []gpuProcess{}
 	}
 
+	c.bursts.observe(now, sources, sample.PowerW)
 	current := deriveActivity(view.Reachable, status, inference, sources)
 	c.record(current, sample, now)
 
@@ -401,13 +409,14 @@ func (c *Collector) tick(ctx context.Context) {
 			DataURL:     urlString(c.options.DataURL),
 			ControlURL:  urlString(c.options.ControlURL),
 		},
-		Activity: current,
-		Control:  c.control.view(),
-		Edge:     view,
-		Hardware: sample,
-		Machine:  c.machine,
-		Energy:   c.energyView(),
-		Sources:  sources,
+		Activity:         current,
+		Control:          c.control.view(),
+		Edge:             view,
+		Hardware:         sample,
+		Machine:          c.machine,
+		Energy:           c.energyView(),
+		Sources:          sources,
+		ExternalActivity: c.bursts.records(),
 		History: historyView{
 			TokensPerSecond:    c.history.tokens.ordered(),
 			GPUUtil:            c.history.gpu.ordered(),

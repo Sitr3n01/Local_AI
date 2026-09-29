@@ -473,6 +473,13 @@
     if (isNum(model.vram_mib)) {
       parts.push(gibFromMiB(model.vram_mib) + ' GiB na VRAM');
     }
+    if (isNum(model.slots) && model.slots > 1) {
+      parts.push(model.slots + ' slots');
+    }
+    if (isNum(model.gpu_layers) && model.gpu_layers > 0) {
+      // Tools pass a huge number to mean "every layer".
+      parts.push(model.gpu_layers >= 999 ? 'todas as camadas na GPU' : model.gpu_layers + ' camadas na GPU');
+    }
     return parts.join(' · ');
   }
 
@@ -1068,43 +1075,83 @@
     return node('span', { className: 'badge', text: finish.text, tone: finish.tone });
   }
 
+  function edgeRow(status, record) {
+    var modelCell = node('td', { className: 'model-cell', title: record.model }, [displayName(status, record.model)]);
+    var statusCell = node('td', { className: 'status-cell' }, [finishBadge(record)]);
+    if (record.cold_start) {
+      statusCell.appendChild(node('span', { className: 'badge', text: 'frio', tone: 'info', title: 'Esta requisição esperou o modelo carregar' }));
+    }
+    var outputCell = node('td', { className: 'n' }, [int(record.output_tokens)]);
+    if (record.output_estimated) {
+      outputCell.insertBefore(node('span', { className: 'estimate', text: '≈', title: 'Contado pelos eventos de token: o runtime não informou o uso' }), outputCell.firstChild);
+    }
+    return node('tr', {}, [
+      node('td', { className: 'dim', text: clock(record.started_at) }),
+      modelCell,
+      statusCell,
+      node('td', { className: 'n', text: int(record.prompt_tokens) }),
+      node('td', { className: 'n dim', text: int(record.cached_tokens) }),
+      outputCell,
+      node('td', { className: 'n', text: rate(record.decode_tokens_per_second) }),
+      node('td', { className: 'n dim', text: duration(record.duration_ms) })
+    ]);
+  }
+
+  // externalRow is a stretch of activity in a tool the edge never sees. It has
+  // no prompt or token counts, and says what the monitor did observe.
+  function externalRow(record) {
+    var details = [];
+    if (isNum(record.peak_gpu_util)) {
+      details.push('pico de GPU ' + int(record.peak_gpu_util) + '%');
+    }
+    if (isNum(record.peak_power_w)) {
+      details.push('pico de ' + int(record.peak_power_w) + ' W');
+    }
+    if (isNum(record.energy_wh)) {
+      details.push('energia da placa no período: ' + energyText(record.energy_wh));
+    }
+    var title = record.label + (record.basis === 'gpu' ? ' · atividade inferida pelo uso da GPU' : ' · atividade informada pelo servidor') +
+      (details.length ? ' · ' + details.join(' · ') : '');
+    return node('tr', {}, [
+      node('td', { className: 'dim', text: clock(record.started_at) }),
+      node('td', { className: 'model-cell', title: title }, [record.label + (record.model ? ' · ' + record.model : '')]),
+      node('td', { className: 'status-cell' }, [node('span', { className: 'badge', text: 'externa', tone: 'info', title: title })]),
+      node('td', { className: 'n dim', text: DASH }),
+      node('td', { className: 'n dim', text: DASH }),
+      node('td', { className: 'n dim', text: DASH }),
+      node('td', { className: 'n', text: isNum(record.tokens_per_second) ? rate(record.tokens_per_second) : DASH }),
+      node('td', { className: 'n dim', text: duration(record.duration_ms), title: title })
+    ]);
+  }
+
   function renderRequests(snap, inference, stale) {
     var status = snap.edge.status;
     var recent = inference && Array.isArray(inference.recent) ? inference.recent.slice(0, 12) : [];
+    var external = Array.isArray(snap.external_activity) ? snap.external_activity.slice(0, 12) : [];
     var totals = inference ? inference.totals : null;
 
     var key = (stale ? 's' : 'f') + recent.length + '|' + (recent.length ? recent[0].started_at + recent[0].duration_ms : '') +
+      '|' + external.length + '|' + (external.length ? external[0].started_at + external[0].duration_ms : '') +
       '|' + (status ? modelStatuses(status).length : 0);
     if (key !== app.requestsKey) {
       app.requestsKey = key;
       var body = $('requests-body');
-      var rows = recent.map(function (record) {
-        var modelCell = node('td', { className: 'model-cell', title: record.model }, [displayName(status, record.model)]);
-        var statusCell = node('td', { className: 'status-cell' }, [finishBadge(record)]);
-        if (record.cold_start) {
-          statusCell.appendChild(node('span', { className: 'badge', text: 'frio', tone: 'info', title: 'Esta requisição esperou o modelo carregar' }));
-        }
-        var outputCell = node('td', { className: 'n' }, [int(record.output_tokens)]);
-        if (record.output_estimated) {
-          outputCell.insertBefore(node('span', { className: 'estimate', text: '≈', title: 'Contado pelos eventos de token: o runtime não informou o uso' }), outputCell.firstChild);
-        }
-        return node('tr', {}, [
-          node('td', { className: 'dim', text: clock(record.started_at) }),
-          modelCell,
-          statusCell,
-          node('td', { className: 'n', text: int(record.prompt_tokens) }),
-          node('td', { className: 'n dim', text: int(record.cached_tokens) }),
-          outputCell,
-          node('td', { className: 'n', text: rate(record.decode_tokens_per_second) }),
-          node('td', { className: 'n dim', text: duration(record.duration_ms) })
-        ]);
+      var entries = recent.map(function (record) {
+        return { at: parseTime(record.started_at), row: edgeRow(status, record) };
+      }).concat(external.map(function (record) {
+        return { at: parseTime(record.started_at), row: externalRow(record) };
+      }));
+      entries.sort(function (a, b) {
+        return (b.at ? b.at.getTime() : 0) - (a.at ? a.at.getTime() : 0);
       });
-      body.replaceChildren.apply(body, rows);
+      body.replaceChildren.apply(body, entries.slice(0, 12).map(function (entry) { return entry.row; }));
       body.parentNode.setAttribute('data-stale', stale ? 'true' : 'false');
     }
-    show('requests-empty', recent.length === 0);
+    var empty = recent.length === 0 && external.length === 0;
+    show('requests-empty', empty);
     setText('requests-empty', snap.edge.telemetry === 'unavailable' ?
-      'Este edge ainda não publica telemetria por requisição.' : 'Nenhuma requisição desde que o edge iniciou.');
+      'Este edge ainda não publica telemetria por requisição.' :
+      'Nenhuma requisição desde que o edge iniciou. A atividade de outras ferramentas aparece aqui como "externa".');
 
     if (totals) {
       setText('requests-hint', 'desde ' + dateTime(totals.since));
@@ -1117,7 +1164,7 @@
       setText('total-prompt-rate', totals.prompt_ms > 0 ? rate(totals.timed_prompt_tokens / (totals.prompt_ms / 1000)) + ' tok/s' : DASH);
       setText('total-decode-rate', totals.decode_ms > 0 ? rate(totals.timed_output_tokens / (totals.decode_ms / 1000)) + ' tok/s' : DASH);
     } else {
-      setText('requests-hint', '');
+      setText('requests-hint', external.length > 0 ? 'inclui atividade de outras ferramentas' : '');
       ['total-requests', 'total-failed', 'total-prompt', 'total-cached', 'total-output', 'total-prompt-rate', 'total-decode-rate'].forEach(function (id) {
         setText(id, DASH);
       });
@@ -1159,8 +1206,14 @@
     return node('li', {}, line);
   }
 
+  function stopOptions(snap) {
+    var control = snap.control || {};
+    var operation = currentOperation(snap);
+    return { available: !!control.stop_available, busy: app.actionInFlight || operationPending(operation) };
+  }
+
   function sourceCard(source, options) {
-    options = options || {};
+    options = typeof options === 'object' && options ? options : {};
     var generating = source.activity === 'generating';
     var statusBadge = SOURCE_STATUS[source.status] || null;
     var head = [
@@ -1200,14 +1253,34 @@
     if (isNum(source.vram_dedicated_mib)) {
       usage.push('VRAM ' + gibFromMiB(source.vram_dedicated_mib) + ' GiB');
     }
+    if (isNum(source.ram_bytes)) {
+      usage.push('RAM ' + gib(source.ram_bytes) + ' GiB');
+    }
     if (isNum(source.gpu_util)) {
       usage.push('GPU ' + int(source.gpu_util) + '%');
     }
     if (isNum(source.tokens_per_second)) {
       usage.push(rate(source.tokens_per_second) + ' tok/s');
     }
+    if (source.started_at) {
+      usage.push('processo iniciado ' + ago(source.started_at, Date.now()));
+    }
     if (usage.length > 0) {
       children.push(node('p', { className: 'source-usage', text: usage.join(' · ') }));
+    }
+    if (options.stop && options.stop.available && source.stoppable) {
+      var stopButton = node('button', {
+        className: 'button source-stop',
+        data: { variant: 'danger', source: source.id },
+        title: options.stop.busy ? 'Já há uma operação em andamento.' :
+          'Encerra ' + source.stop_target + ' e libera a memória do modelo. O Windows pede a sua confirmação.'
+      }, [svgIcon('i-stop'), 'Encerrar processo do modelo']);
+      stopButton.type = 'button';
+      stopButton.disabled = !!options.stop.busy;
+      stopButton.addEventListener('click', function () {
+        requestAction('stop_source', '', source.id);
+      });
+      children.push(node('div', { className: 'source-actions' }, [stopButton]));
     }
     return node('div', { className: 'source', data: { active: generating ? 'true' : 'false' } }, children);
   }
@@ -1217,12 +1290,18 @@
     var key = JSON.stringify(sources.map(function (source) {
       return [source.id, source.status, source.activity, source.activity_basis, isNum(source.tokens_per_second) ? Math.round(source.tokens_per_second) : null,
         isNum(source.vram_dedicated_mib) ? Math.round(source.vram_dedicated_mib / 64) : null, isNum(source.gpu_util) ? Math.round(source.gpu_util / 5) : null,
-        (source.models || []).map(function (model) { return [model.id, model.context_loaded, model.quantization]; })];
+        isNum(source.ram_bytes) ? Math.round(source.ram_bytes / 67108864) : null, source.started_at ? Math.floor(Date.now() / 60000) : null,
+        source.stoppable, source.note,
+        (source.models || []).map(function (model) { return [model.id, model.context_loaded, model.quantization, model.slots]; })];
     }));
+    var stop = stopOptions(snap);
+    key += JSON.stringify(stop);
     var list = $('source-list');
     if (list.getAttribute('data-key') !== key) {
       list.setAttribute('data-key', key);
-      list.replaceChildren.apply(list, sources.map(sourceCard));
+      list.replaceChildren.apply(list, sources.map(function (source) {
+        return sourceCard(source, { stop: stop });
+      }));
     }
     show('sources-empty', sources.length === 0);
     show(list, sources.length > 0);
@@ -1421,14 +1500,17 @@
       return source.status !== 'ok' || (source.models || []).length > 0 || (source.library || []).length > 0;
     });
     var key = JSON.stringify(sources.map(function (source) {
-      return [source.id, source.status, source.activity, (source.models || []).map(function (m) { return [m.id, m.context_loaded]; }),
+      return [source.id, source.status, source.activity, source.stoppable, source.note,
+        (source.models || []).map(function (m) { return [m.id, m.context_loaded, m.slots]; }),
         (source.library || []).map(function (m) { return m.id; })];
     }));
+    var stop = stopOptions(snap);
+    key += JSON.stringify(stop);
     var list = $('other-models');
     if (list.getAttribute('data-key') !== key) {
       list.setAttribute('data-key', key);
       list.replaceChildren.apply(list, sources.map(function (source) {
-        return sourceCard(source, { library: true });
+        return sourceCard(source, { library: true, stop: stop });
       }));
     }
     show(list, sources.length > 0);
@@ -1459,7 +1541,15 @@
     controls_unavailable: 'Os controles de modelo estão indisponíveis.',
     cross_origin: 'Pedido recusado: só esta página pode controlar modelos.',
     peer_not_allowed: 'Pedido recusado: só o navegador do usuário que roda o servidor pode controlar modelos.',
-    monitor_unreachable: 'O monitor não respondeu ao pedido.'
+    monitor_unreachable: 'O monitor não respondeu ao pedido.',
+    unknown_source: 'Essa ferramenta não está mais na lista; aguarde a próxima leitura.',
+    invalid_source: 'Pedido inválido.',
+    nothing_to_stop: 'Não há um processo de modelo para encerrar nessa ferramenta.',
+    process_gone: 'O processo já tinha terminado.',
+    process_changed: 'O processo mudou desde que a página o mostrou; nada foi encerrado.',
+    not_permitted: 'O Windows não permite encerrar esse processo.',
+    terminate_failed: 'O Windows recusou encerrar o processo.',
+    terminate_timeout: 'O processo não terminou a tempo.'
   };
 
   var CONTROL_REASONS = {
@@ -1589,7 +1679,8 @@
       text = actionError(app.localError.code);
       tone = 'danger';
     } else if (operation) {
-      var name = displayName(status, operation.model);
+      var isStop = operation.action === 'stop_source';
+      var name = isStop ? operation.target : displayName(status, operation.model);
       var finished = parseTime(operation.finished_at);
       var generated = parseTime(snap.generated_at);
       var recent = !finished || !generated || generated.getTime() - finished.getTime() < RECENT_RESULT_MS;
@@ -1600,13 +1691,13 @@
           busy = true;
           break;
         case 'running':
-          text = (operation.action === 'unload' ? 'Descarregando ' : 'Carregando ') + name + '…';
+          text = isStop ? 'Encerrando ' + name + '…' : (operation.action === 'unload' ? 'Descarregando ' : 'Carregando ') + name + '…';
           tone = 'info';
           busy = true;
           break;
         case 'succeeded':
           if (recent) {
-            text = name + (operation.action === 'unload' ? ' descarregado.' : ' carregado.');
+            text = isStop ? name + ' encerrado: o modelo foi descarregado.' : name + (operation.action === 'unload' ? ' descarregado.' : ' carregado.');
             tone = 'accent';
           }
           break;
@@ -1637,6 +1728,19 @@
     setTone(line, tone);
     line.setAttribute('data-busy', busy ? 'true' : 'false');
     show(line, text !== '');
+
+    // A stop is started from a source card far below this line, so the same
+    // message is shown next to the cards.
+    var stopContext = (operation && operation.action === 'stop_source') ||
+      !!(app.localError && app.localError.stop && now - app.localError.at < RECENT_RESULT_MS);
+    ['sources-status', 'other-status'].forEach(function (id) {
+      var element = $(id);
+      var shown = stopContext && text !== '';
+      setText(element, shown ? text : '');
+      setTone(element, shown ? tone : null);
+      element.setAttribute('data-busy', shown && busy ? 'true' : 'false');
+      show(element, shown);
+    });
   }
 
   function renderControls(snap) {
@@ -1681,8 +1785,8 @@
     renderControlStatus(snap, operation);
   }
 
-  function requestAction(action, model) {
-    if (app.actionInFlight || !model) {
+  function requestAction(action, model, source) {
+    if (app.actionInFlight || (!model && !source)) {
       return;
     }
     app.actionInFlight = true;
@@ -1693,17 +1797,17 @@
       cache: 'no-store',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'X-CIA-Monitor-Action': '1', Accept: 'application/json' },
-      body: JSON.stringify({ action: action, model: model })
+      body: JSON.stringify(source ? { action: action, source: source } : { action: action, model: model })
     }).then(function (response) {
       return response.json().catch(function () { return {}; }).then(function (body) {
         if (response.ok && body.operation) {
           app.localOperation = body.operation;
         } else {
-          app.localError = { code: body.error || 'http_' + response.status, at: Date.now() };
+          app.localError = { code: body.error || 'http_' + response.status, at: Date.now(), stop: !!source };
         }
       });
     }).catch(function () {
-      app.localError = { code: 'monitor_unreachable', at: Date.now() };
+      app.localError = { code: 'monitor_unreachable', at: Date.now(), stop: !!source };
     }).then(function () {
       app.actionInFlight = false;
       renderControls(app.snapshot);

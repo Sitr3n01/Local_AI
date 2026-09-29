@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 )
 
 // windowsHost answers discovery's questions from the kernel: the process table,
@@ -92,3 +93,15 @@ func loopbackReachable(bound netip.Addr) (netip.Addr, bool) {
 	}
 	return netip.Addr{}, false
 }
+
+func (h *windowsHost) launchInfo(pid uint32) (launchInfo, bool) { return readLaunchInfo(pid) }
+
+func (h *windowsHost) memory(pid uint32) (float64, bool) {
+	counters, ok := processMemory(pid)
+	if !ok {
+		return 0, false
+	}
+	return float64(counters.WorkingSetSize), true
+}
+
+func (h *windowsHost) startTime(pid uint32) (time.Time, bool) { return processStart(pid) }

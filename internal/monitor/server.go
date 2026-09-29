@@ -156,6 +156,7 @@ func (h *handler) serveAction(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Action string `json:"action"`
 		Model  string `json:"model"`
+		Source string `json:"source"`
 	}
 	decoder := json.NewDecoder(io.LimitReader(r.Body, maxActionBody))
 	decoder.DisallowUnknownFields()
@@ -163,7 +164,22 @@ func (h *handler) serveAction(w http.ResponseWriter, r *http.Request) {
 		actionFailure(w, http.StatusBadRequest, "invalid_request")
 		return
 	}
-	operation, failure := h.collector.control.start(request.Action, request.Model)
+	var operation operationView
+	var failure *actionError
+	if request.Action == actionStopSource {
+		// A stop names a discovered source and never a model or a process.
+		if request.Model != "" {
+			actionFailure(w, http.StatusBadRequest, "invalid_request")
+			return
+		}
+		operation, failure = h.collector.control.startStop(request.Source)
+	} else {
+		if request.Source != "" {
+			actionFailure(w, http.StatusBadRequest, "invalid_request")
+			return
+		}
+		operation, failure = h.collector.control.start(request.Action, request.Model)
+	}
 	if failure != nil {
 		actionFailure(w, failure.Status, failure.Code)
 		return

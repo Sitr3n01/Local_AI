@@ -187,6 +187,7 @@
     <div class="zones">
       <article class="card sources-card">
         <header class="card-head"><svg class="icon"><use href="#i-cube"/></svg><h2>Fontes de inferência</h2><span class="card-hint" id="sources-hint"></span></header>
+        <p class="control-status" id="sources-status" role="status" hidden></p>
         <div class="source-list" id="source-list"></div>
         <p class="empty" id="sources-empty">Nenhuma outra ferramenta está usando um modelo neste PC. O painel reconhece LM Studio / Bionic, Ollama, llama.cpp e servidores compatíveis com OpenAI que rodem nesta máquina.</p>
       </article>
@@ -279,6 +280,7 @@
       <h2>Em outras ferramentas</h2>
       <p>Modelos que outras ferramentas deste PC têm carregados ou instalados. O painel os lê da própria API de cada uma; ele não os carrega.</p>
     </div>
+    <p class="control-status" id="other-status" role="status" hidden></p>
     <div class="source-list" id="other-models"></div>
     <p class="empty" id="other-models-empty">Nenhuma outra ferramenta com modelos foi encontrada neste PC.</p>
   </section>

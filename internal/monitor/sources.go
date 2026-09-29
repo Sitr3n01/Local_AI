@@ -86,9 +86,21 @@ type inferenceSource struct {
 	TokensPerSecond  *float64 `json:"tokens_per_second"`
 	VRAMDedicatedMiB *float64 `json:"vram_dedicated_mib"`
 	GPUUtil          *float64 `json:"gpu_util"`
-	Note             string   `json:"note,omitempty"`
+	// RAMBytes is the working set of the process that holds the model, and
+	// StartedAt when that process began, which for a model server is close to
+	// when the model was loaded.
+	RAMBytes  *float64 `json:"ram_bytes"`
+	StartedAt string   `json:"started_at,omitempty"`
+	Note      string   `json:"note,omitempty"`
+	// Stoppable says the page may offer to end the process that holds the model;
+	// StopTarget names it for the button. The page never sends a process: it
+	// sends this source's id, and the monitor resolves the process itself.
+	Stoppable  bool   `json:"stoppable"`
+	StopTarget string `json:"stop_target,omitempty"`
 
-	tool string
+	tool    string
+	stopPID uint32
+	stopExe string
 }
 
 type sourceModel struct {
@@ -101,6 +113,10 @@ type sourceModel struct {
 	ContextMax    *int64   `json:"context_max"`
 	SizeBytes     *int64   `json:"size_bytes"`
 	VRAMMiB       *float64 `json:"vram_mib"`
+	// Slots and GPULayers come from a server's launch arguments, where its API
+	// is not readable.
+	Slots     *int64 `json:"slots"`
+	GPULayers *int64 `json:"gpu_layers"`
 	// Loaded is nil when the API lists models without saying which are loaded.
 	Loaded *bool `json:"loaded"`
 }
@@ -122,6 +138,11 @@ type hostView interface {
 	sameUser(pid uint32) bool
 	// lmStudioState is the endpoint LM Studio's daemon recorded for itself.
 	lmStudioState() (port uint16, pid uint32, ok bool)
+	// launchInfo is the allowlisted part of a process's launch arguments (see
+	// launch.go); memory its working set; startTime when it began.
+	launchInfo(pid uint32) (launchInfo, bool)
+	memory(pid uint32) (workingSetBytes float64, ok bool)
+	startTime(pid uint32) (time.Time, bool)
 }
 
 // tcpListener is a listening socket reachable through loopback, with the
@@ -234,6 +255,10 @@ type probeResult struct {
 func (d *discoverer) discover(ctx context.Context, gpu []gpuProcess) []inferenceSource {
 	procs := d.host.processes()
 	lmPort, lmPID, lmKnown := d.host.lmStudioState()
+	// The edge reports its own model processes in full. Left in, they would be
+	// added to a stand-alone server's memory and could be picked as the process
+	// to end.
+	gpu = withoutManaged(gpu, procs)
 
 	gpuByPID := make(map[uint32]gpuProcess, len(gpu))
 	for _, process := range gpu {
@@ -343,6 +368,7 @@ func (d *discoverer) discover(ctx context.Context, gpu []gpuProcess) []inference
 			source.Note = protectedHint(source.tool)
 		}
 		d.applyActivity(&source, result.slots, gpu)
+		d.describeProcess(&source, procs, gpu)
 		sources = append(sources, source)
 		coveredTool[source.tool] = struct{}{}
 	}
@@ -352,9 +378,6 @@ func (d *discoverer) discover(ctx context.Context, gpu []gpuProcess) []inference
 	// to nothing.
 	for tool, group := range groupByTool(gpu) {
 		if _, has := coveredTool[tool]; has || group.vram < sourceMinVRAMMiB || tool == "" {
-			continue
-		}
-		if managedGroup(procs, group.pids) {
 			continue
 		}
 		source := inferenceSource{
@@ -370,6 +393,7 @@ func (d *discoverer) discover(ctx context.Context, gpu []gpuProcess) []inference
 			Note:    noAPIHint(tool),
 		}
 		d.applyActivity(&source, nil, gpu)
+		d.describeProcess(&source, procs, gpu)
 		sources = append(sources, source)
 	}
 
@@ -420,13 +444,54 @@ func groupByTool(gpu []gpuProcess) map[string]toolGroup {
 	return groups
 }
 
-func managedGroup(procs map[uint32]procEntry, pids []uint32) bool {
-	for _, pid := range pids {
-		if managedByEdge(procs, pid) {
-			return true
+// withoutManaged drops the GPU processes that descend from the edge.
+func withoutManaged(gpu []gpuProcess, procs map[uint32]procEntry) []gpuProcess {
+	kept := make([]gpuProcess, 0, len(gpu))
+	for _, process := range gpu {
+		if !managedByEdge(procs, process.PID) {
+			kept = append(kept, process)
 		}
 	}
-	return false
+	return kept
+}
+
+// launchNote says where a model name came from when the tool's API would not
+// say. It also states what is not kept, because the line it was read from is
+// where such tools put their keys.
+const launchNote = "O modelo vem da linha de comando do processo: o monitor guarda só o nome, o contexto e os slots e descarta o resto, chave de API inclusive. Ligue o servidor local da ferramenta para ver mais."
+
+// describeProcess adds what can be learned about the process that holds the
+// model without asking its API: which model its launch arguments name, how
+// much memory it uses, when it started, and whether it may be ended.
+func (d *discoverer) describeProcess(source *inferenceSource, procs map[uint32]procEntry, gpu []gpuProcess) {
+	holder := source.PID
+	if target, ok := stopTarget(*source, gpu, procs, d.selfPID); ok {
+		holder = target.PID
+		source.Stoppable = true
+		source.StopTarget = describeTarget(target)
+		source.stopPID, source.stopExe = target.PID, target.Name
+	}
+	if len(source.Models) == 0 {
+		for _, pid := range []uint32{holder, source.PID} {
+			info, ok := d.host.launchInfo(pid)
+			if !ok {
+				continue
+			}
+			if model, ok := info.model(); ok {
+				source.Models = []sourceModel{model}
+				if source.Status != sourceOK {
+					source.Note = launchNote
+				}
+				break
+			}
+		}
+	}
+	if bytes, ok := d.host.memory(holder); ok && bytes > 0 {
+		source.RAMBytes = ptr(bytes)
+	}
+	if started, ok := d.host.startTime(holder); ok {
+		source.StartedAt = started.UTC().Format(time.RFC3339)
+	}
 }
 
 // protectedHint explains an API that wants a credential. LM Studio and Bionic

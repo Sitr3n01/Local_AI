@@ -81,6 +81,15 @@ func (a dialogApprover) approve(request approvalRequest) approval {
 }
 
 func approvalText(request approvalRequest, timeout time.Duration) string {
+	if request.Action == actionStopSource {
+		return fmt.Sprintf("O monitor do IA Local (%s) pede para:\r\n\r\n"+
+			"    Encerrar o processo %s\r\n    (%s%s)\r\n\r\n"+
+			"Isso descarrega o modelo que essa ferramenta carregou e interrompe qualquer geração em andamento. "+
+			"A ferramenta pode recarregá-lo depois ou mostrar um erro.\r\n\r\n"+
+			"Esta ação NÃO passa pelo cia-edge: o monitor encerra o processo diretamente, com as permissões do seu usuário. Permitir?\r\n"+
+			"Sem resposta em %d s, nada é feito.",
+			request.Environment, request.Target, request.DisplayName, request.Detail, int(timeout.Seconds()))
+	}
 	var action, consequence string
 	switch request.Action {
 	case actionUnload:

@@ -3,8 +3,10 @@ package monitor
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -30,6 +32,10 @@ import (
 const (
 	actionSwitch = adminpipe.OperationSwitch
 	actionUnload = adminpipe.OperationUnload
+	// actionStopSource ends the process that holds a model another tool loaded.
+	// It does not travel over the pipe: those models are not the edge's, and the
+	// edge cannot unload them (see terminate.go).
+	actionStopSource = "stop_source"
 
 	// operationTimeout bounds the pipe exchange. A switch returns only once the
 	// new model has loaded, and the largest profiles take minutes to map.
@@ -69,6 +75,10 @@ type approvalRequest struct {
 	Model       string
 	DisplayName string
 	Replaces    string
+	// Target and Detail describe the process a stop would end: its name and pid,
+	// and what it holds. DisplayName is then the tool's name.
+	Target string
+	Detail string
 }
 
 type approver interface {
@@ -83,6 +93,7 @@ type operationView struct {
 	ID          string `json:"id"`
 	Action      string `json:"action"`
 	Model       string `json:"model"`
+	Target      string `json:"target,omitempty"`
 	State       string `json:"state"`
 	Error       string `json:"error,omitempty"`
 	RequestedAt string `json:"requested_at"`
@@ -90,9 +101,13 @@ type operationView struct {
 }
 
 type controlView struct {
-	Available bool           `json:"available"`
-	Reason    string         `json:"reason,omitempty"`
-	Operation *operationView `json:"operation,omitempty"`
+	Available bool   `json:"available"`
+	Reason    string `json:"reason,omitempty"`
+	// StopAvailable is whether the page may offer to end another tool's model
+	// process. It does not depend on the edge, and follows the same switch that
+	// turns every control off.
+	StopAvailable bool           `json:"stop_available"`
+	Operation     *operationView `json:"operation,omitempty"`
 }
 
 // actionError is a refusal made before anything was attempted. Code is one of
@@ -112,6 +127,12 @@ type controller struct {
 	now         func() time.Time
 	log         func(event string, fields map[string]any)
 
+	// Ending another tool's process: the sources discovery found, the means of
+	// ending one, and the monitor's own pid, which is never a target.
+	sources    func() []inferenceSource
+	terminator processTerminator
+	selfPID    uint32
+
 	mu      sync.Mutex
 	nextID  uint64
 	pending bool
@@ -124,7 +145,11 @@ func (c *controller) view() controlView {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	out := controlView{Available: c.reason == "", Reason: c.reason}
+	out := controlView{
+		Available:     c.reason == "",
+		Reason:        c.reason,
+		StopAvailable: c.reason != "disabled" && c.terminator != nil && c.sources != nil,
+	}
 	if c.current != nil {
 		operation := *c.current
 		out.Operation = &operation
@@ -225,7 +250,7 @@ func (c *controller) setState(operation *operationView, state string) {
 	operation.State = state
 	view := *operation
 	c.mu.Unlock()
-	c.log("operation", map[string]any{"id": view.ID, "action": view.Action, "model": view.Model, "state": state})
+	c.log("operation", operationFields(view, ""))
 }
 
 func (c *controller) finish(operation *operationView, state, code string) {
@@ -236,14 +261,130 @@ func (c *controller) finish(operation *operationView, state, code string) {
 	c.pending = false
 	view := *operation
 	c.mu.Unlock()
-	fields := map[string]any{"id": view.ID, "action": view.Action, "model": view.Model, "state": state}
-	if code != "" {
-		fields["error"] = code
-	}
-	c.log("operation", fields)
+	c.log("operation", operationFields(view, code))
 	if c.refresh != nil {
 		// The page should see the new model at once, not at the next poll.
 		c.refresh()
+	}
+}
+
+// operationFields are the metadata an operation's log line carries. The target
+// of a stop is a program name and a pid; nothing about the process's arguments
+// or memory is ever logged.
+func operationFields(view operationView, code string) map[string]any {
+	fields := map[string]any{"id": view.ID, "action": view.Action, "model": view.Model, "state": view.State}
+	if view.Target != "" {
+		fields["target"] = view.Target
+	}
+	if code != "" {
+		fields["error"] = code
+	}
+	return fields
+}
+
+var safeSourceID = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
+
+// startStop begins ending the process that holds one of the discovered sources'
+// model. The page names the source; everything else is decided here, from the
+// monitor's own last look at the machine.
+func (c *controller) startStop(sourceID string) (operationView, *actionError) {
+	if c == nil || c.reason == "disabled" || c.terminator == nil || c.sources == nil {
+		return operationView{}, &actionError{Status: 503, Code: "controls_unavailable"}
+	}
+	if !safeSourceID.MatchString(sourceID) {
+		return operationView{}, &actionError{Status: 400, Code: "invalid_source"}
+	}
+	var source *inferenceSource
+	for _, candidate := range c.sources() {
+		if candidate.ID == sourceID {
+			found := candidate
+			source = &found
+			break
+		}
+	}
+	if source == nil {
+		return operationView{}, &actionError{Status: 404, Code: "unknown_source"}
+	}
+	if !source.Stoppable || source.stopPID == 0 {
+		return operationView{}, &actionError{Status: 409, Code: "nothing_to_stop"}
+	}
+	identity, err := c.terminator.identify(source.stopPID)
+	switch {
+	case errors.Is(err, errProcessGone):
+		return operationView{}, &actionError{Status: 409, Code: "process_gone"}
+	case err != nil:
+		return operationView{}, &actionError{Status: 403, Code: "not_permitted"}
+	case !strings.EqualFold(identity.Exe, source.stopExe):
+		// The pid is now some other program than the one the page was showing.
+		return operationView{}, &actionError{Status: 409, Code: "process_changed"}
+	case !endable(identity.Exe, identity.PID, c.selfPID):
+		return operationView{}, &actionError{Status: 403, Code: "not_permitted"}
+	}
+
+	c.mu.Lock()
+	if c.pending {
+		c.mu.Unlock()
+		return operationView{}, &actionError{Status: 409, Code: "operation_in_progress"}
+	}
+	c.pending = true
+	c.nextID++
+	operation := &operationView{
+		ID:          "op-" + strconv.FormatUint(c.nextID, 10),
+		Action:      actionStopSource,
+		Target:      source.Label + " · " + source.StopTarget,
+		State:       stateAwaitingConfirmation,
+		RequestedAt: c.now().UTC().Format(time.RFC3339Nano),
+	}
+	c.current = operation
+	view := *operation
+	c.mu.Unlock()
+
+	c.log("operation", operationFields(view, ""))
+	detail := ""
+	if source.VRAMDedicatedMiB != nil {
+		detail = ", " + strings.Replace(fmt.Sprintf("%.1f", *source.VRAMDedicatedMiB/1024), ".", ",", 1) + " GiB de VRAM"
+	}
+	go c.runStop(operation, approvalRequest{
+		Environment: c.environment,
+		Action:      actionStopSource,
+		DisplayName: source.Label,
+		Target:      source.StopTarget,
+		Detail:      detail,
+	}, identity)
+	return view, nil
+}
+
+func (c *controller) runStop(operation *operationView, request approvalRequest, target processIdentity) {
+	switch c.approver.approve(request) {
+	case approvalGranted:
+	case approvalExpired:
+		c.finish(operation, stateExpired, "")
+		return
+	default:
+		c.finish(operation, stateDeclined, "")
+		return
+	}
+	c.setState(operation, stateRunning)
+	if err := c.terminator.terminate(target); err != nil {
+		c.finish(operation, stateFailed, terminateCode(err))
+		return
+	}
+	c.finish(operation, stateSucceeded, "")
+}
+
+// terminateCode reduces a failure to a code the page can translate.
+func terminateCode(err error) string {
+	switch {
+	case errors.Is(err, errProcessGone):
+		return "process_gone"
+	case errors.Is(err, errProcessChanged):
+		return "process_changed"
+	case errors.Is(err, errNotPermitted):
+		return "not_permitted"
+	case errors.Is(err, errTerminateSlow):
+		return "terminate_timeout"
+	default:
+		return "terminate_failed"
 	}
 }
 

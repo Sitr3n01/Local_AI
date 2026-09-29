@@ -213,6 +213,11 @@ type fakeHost struct {
 	foreign map[uint32]bool
 	lmPort  uint16
 	lmPID   uint32
+	// launch, ram and started answer the questions about a process's launch
+	// arguments, memory and start time; a process absent from them has none.
+	launch  map[uint32]launchInfo
+	ram     map[uint32]float64
+	started map[uint32]time.Time
 }
 
 func (h *fakeHost) processes() map[uint32]procEntry { return h.table }
@@ -520,4 +525,19 @@ func TestDiscoveryWithoutAHostFindsNothing(t *testing.T) {
 	if got := newDiscoverer(nil, nil, 1); got.host != nil {
 		t.Fatal("expected a nil host to be kept nil")
 	}
+}
+
+func (h *fakeHost) launchInfo(pid uint32) (launchInfo, bool) {
+	info, ok := h.launch[pid]
+	return info, ok
+}
+
+func (h *fakeHost) memory(pid uint32) (float64, bool) {
+	bytes, ok := h.ram[pid]
+	return bytes, ok
+}
+
+func (h *fakeHost) startTime(pid uint32) (time.Time, bool) {
+	started, ok := h.started[pid]
+	return started, ok
 }
