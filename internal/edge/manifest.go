@@ -40,6 +40,7 @@ type manifestRuntime struct {
 
 type manifestModel struct {
 	ID               string   `yaml:"id"`
+	DisplayName      string   `yaml:"display_name"`
 	State            string   `yaml:"state"`
 	Status           string   `yaml:"status"`
 	Enabled          *bool    `yaml:"enabled"`
@@ -73,6 +74,7 @@ type manifestModel struct {
 		PeakVRAMGiB   *float64 `yaml:"peak_vram_gib"`
 		PeakRAMGiB    *float64 `yaml:"peak_ram_gib"`
 	} `yaml:"resources"`
+	Capabilities Capabilities `yaml:"capabilities"`
 }
 
 // weightsName reduces a GGUF path to the filename an operator recognises. The
@@ -168,6 +170,8 @@ func LoadModels(path, environment string) ([]Model, string, error) {
 			ID:              id,
 			Object:          "model",
 			OwnedBy:         ownedBy,
+			DisplayName:     strings.TrimSpace(entry.DisplayName),
+			Capabilities:    entry.Capabilities,
 			State:           state,
 			Deployments:     append([]string(nil), entry.Deployments...),
 			PeakCommitGiB:   entry.Resources.PeakCommitGiB,
