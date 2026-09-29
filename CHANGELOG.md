@@ -179,6 +179,13 @@ All notable changes are documented here. This project follows Keep a Changelog c
 
 ### Changed
 
+- The v1 Python stack is removed: `control/` (the HTTP panel), `mcp/` (the
+  Python MCP server and its client registrations) and the scripts that started
+  or registered them (`local-llama-tray`, `start-local-llama-panel`,
+  `install-`/`uninstall-local-llama-startup`, `register-unsloth-mcp`). It was
+  already stopped, its Startup shortcut disabled and no client registered it;
+  `cia-tray`, `cia-monitor` and `cia-mcp` replace it. The profile benchmark
+  scripts and `model-test-matrix.json` stay: they are independent of the panel.
 - The roster shown by the monitor, Codex and OpenCode is four models. The
   Ornith 1.5 35B-A3B profile is removed from `config/models.yaml` together with
   its chat templates, their CI contract test and its weights; its campaign
