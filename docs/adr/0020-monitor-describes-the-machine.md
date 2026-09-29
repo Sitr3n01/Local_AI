@@ -149,13 +149,61 @@ board's, desktop baseline included) and, for a server that reports slots, the
 mean token rate. These appear in the requests table marked "externa". They are
 not requests: there is no prompt and no token count.
 
+### 9. Requests of a server that has its own log are read from that log
+
+Section 8 gave up on numbers for a tool the monitor cannot see inside. The
+llama.cpp server is what LM Studio and Bionic run underneath, and it writes each
+request's counts to its log whatever the front end is, so the numbers exist; the
+monitor only has to read them.
+
+- **Where.** Bionic and LM Studio write the server's output under
+  `~\.lmstudio\apps\bionic\server-logs` (or `~\.lmstudio\server-logs`), one file
+  a day; a llama-server started by hand names its own with `--log-file`, which
+  the launch arguments of section 6 already carry. The newest file is followed.
+- **What is kept.** Four kinds of line are recognised - a slot taking a task, the
+  slot choosing how much of its cache to reuse, the prompt and generation timings,
+  and the slot's release with its token count - and only their numbers are read.
+  A line that is anything else, which is where a server at high verbosity may
+  write prompt or response text, is dropped by the same pass that reads the
+  others, unread. No text from the log reaches the snapshot, the page or a file.
+- **Derivation, not scraping of a summary.** The server never prints "cached
+  tokens", so the prompt is derived: tokens held when the slot was released, plus
+  one, minus what was generated, is the whole prompt, and what was not evaluated
+  is what came from the cache. Run against a standalone server, this matched the
+  server's own `usage` and `timings` for every request, cached and cold. Speeds
+  are the server's own figures.
+- **Time.** Bionic's lines carry a wall-clock stamp. A server's own `--log-file`
+  does not, so a request is dated by when it was read minus its duration, and what
+  the file already held when the monitor arrived is not reported at all rather
+  than given today's date.
+- **Following.** The tailer reads the last MiB on its first look, then what was
+  appended, holds back a half-written line, and starts again on rotation or
+  truncation. A server whose log cannot be found or read is left as it was.
+- **One table.** These requests join the edge's in one table, oldest last, with a
+  "via" line that says which tool served each and whether the figures were
+  measured at the edge or in a server log. The speed, context and cache figures
+  above the table follow the newest measured request from either. A source that
+  is metered this way gets no GPU-only estimate for the same period, and an
+  estimate that overlaps a logged request of the same source is dropped.
+- **Probing.** Reading a protected server's log means the page no longer needs
+  its API, so a refusal is remembered - 60 s for a 401/403, 30 s for anything
+  else unusable - instead of being repeated every pass. Bionic's log had filled
+  with a 401 every two seconds; a success is never cached.
+- **What it does not cover.** A server whose front end is not llama.cpp keeps
+  section 8: Ollama, and any OpenAI-compatible server that writes no per-request
+  log, show activity, GPU and energy, with a note that says so and that pointing
+  the tool at the edge gives the full view. llama.cpp writes these lines at its
+  default logging level, so a server started with logging turned down or off is
+  in this group too, and the source card says no timing lines were seen.
+
 ## Consequences
 
-- **Per-request numbers stay exclusive to traffic through the edge.** LM Studio
-  and Ollama do not expose live token rates or request lists, so for them the
-  page shows the model, its window and the GPU, and says the speed is not
-  reported. Pointing the tool at the edge's OpenAI-compatible URL is what buys
-  the full view, and the Connection tab shows that URL.
+- **Exact per-request numbers come from the edge, or from a llama.cpp server's
+  own log (section 9).** Ollama and other servers that expose no live token rates
+  and write no request log show the model, its window, the GPU and the energy,
+  and say the speed is not reported. Pointing the tool at the edge's
+  OpenAI-compatible URL is what buys the full view, and the Connection tab shows
+  that URL.
 - **LM Studio's API must be on.** If the local server is off, the tool is still
   listed from its GPU use, without the model.
 - **The snapshot discloses more.** Any local process that can read the monitor's

@@ -6,6 +6,21 @@ All notable changes are documented here. This project follows Keep a Changelog c
 
 ### Added
 
+- The monitor measures requests of tools that bypass the edge. A llama.cpp
+  server - the engine under LM Studio and Bionic, or one started by hand with
+  `--log-file` - writes each request's counts to its log, and the monitor now
+  reads them: prompt, cached tokens, output, prompt-processing and generation
+  speed, time to first token, context in use and the board's energy in the
+  period. The numbers are derived from the counts the server itself logs and
+  match its own `usage` and `timings` exactly; only numbers are read, never text
+  (ADR 0020, section 9). The requests table now lists the edge's requests and
+  these together, each with a "via" line, and the speed, context, cache and
+  totals figures follow the newest measured request from either. Servers with no
+  request log (Ollama and others) still show activity, GPU and energy, with a
+  note that says why there are no counts.
+- A protected server's refusal is remembered (60 s for 401/403, 30 s otherwise)
+  instead of being asked again every two seconds, which had filled Bionic's own
+  log with a 401 per pass.
 - The monitor shows more of what other tools do and can unload their models. For
   LM Studio / Bionic's own llama-server, whose API is behind a key of its own,
   the model, quantization, window and slots come from the process's launch
