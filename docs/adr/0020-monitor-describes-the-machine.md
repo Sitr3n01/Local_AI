@@ -97,6 +97,58 @@ status. The Modelos tab also lists, from each tool's own API, what other tools
 hold: loaded models and, for LM Studio / Bionic (`/api/v0/models` lists every
 downloaded model) and Ollama (`/api/tags`), the installed library.
 
+### 6. A protected server's model is read from its launch arguments
+
+LM Studio and Bionic start their model process with an HTTP API behind a key of
+their own, so the probes of section 3 are answered with a refusal and the page
+knew nothing about the model. The launch arguments still name it.
+
+The first version of this record rejected reading command lines on the ground
+that it requires opening a process for memory reads. That was wrong:
+`NtQueryInformationProcess` with `ProcessCommandLineInformation` (Windows 8.1
+and later) needs only `PROCESS_QUERY_LIMITED_INFORMATION`, the same access the
+monitor already uses for a process's image path, and the kernel copies the string
+out.
+
+What makes it acceptable is what is done with the line, because it is also where
+such a tool puts its key. It is decomposed and reduced inside one function to an
+allowlist (`--model`/`-m`, `--alias`, `--ctx-size`/`-c`, `--parallel`/`-np`,
+`--n-gpu-layers`/`-ngl`), the file to its base name, and only that struct leaves.
+The raw line is never stored, logged, sent to the page or used to call the API;
+the key is not read into any field. It is used only for a source with no model
+from an API, and shown with a note that says where the name came from. The
+monitor also reports the working set and start time of the process holding the
+model.
+
+### 7. Ending the process that holds another tool's model
+
+The edge cannot unload a model it did not load, and the monitor holds no
+credential for the tool that did. So the page can ask the monitor to end the
+process that holds it, with the same guards as the edge's own actions: the same
+origin and peer checks, one operation at a time, and a native confirmation that
+defaults to Cancel and expires. Beyond them:
+
+- the page names a source and never a process: the monitor resolves the
+  process from its own last discovery, which is the process holding the most
+  dedicated GPU memory among the source's, and never one that descends from the
+  edge;
+- just before the dialog it re-identifies the process (same user, same program
+  name) and again through the handle it ends, where it also compares the
+  creation time, so a pid reused by another program is not ended;
+- a fixed list of system, desktop and deployment programs, the monitor's own pid
+  and pids up to 4 are never ended;
+- the dialog says that the action does not go through the edge and what will
+  happen to the tool; it follows `-admin-pipe off`, which removes every control.
+
+### 8. Other tools' activity is written down
+
+A tool the monitor cannot see inside leaves no request record, so the monitor
+records what it did see: a stretch of time in which a source was working, its
+peak GPU use and board power, the board's energy in that period (the whole
+board's, desktop baseline included) and, for a server that reports slots, the
+mean token rate. These appear in the requests table marked "externa". They are
+not requests: there is no prompt and no token count.
+
 ## Consequences
 
 - **Per-request numbers stay exclusive to traffic through the edge.** LM Studio

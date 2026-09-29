@@ -6,6 +6,18 @@ All notable changes are documented here. This project follows Keep a Changelog c
 
 ### Added
 
+- The monitor shows more of what other tools do and can unload their models. For
+  LM Studio / Bionic's own llama-server, whose API is behind a key of its own,
+  the model, quantization, window and slots come from the process's launch
+  arguments (an allowlist of six flags; the rest of the line, key included, is
+  never kept or used), beside its RAM, its start time and the GPU it holds.
+  Stretches of activity of tools the edge cannot see - duration, peak GPU and
+  power, the board's energy in the period - are listed in the requests table as
+  "externa". A "Encerrar processo do modelo" button on each source ends the
+  process that holds its model after a native confirmation that defaults to
+  Cancel; the page names a source and never a pid, the process is re-identified
+  by name and creation time before it is ended, and a fixed list of system,
+  desktop and deployment programs is never ended (ADR 0020, sections 6 to 8).
 - The models list follows the disk and the tools, not only the manifest. The
   edge's `/api/v1/status` now reports, for each model, `artifact.present` and
   `artifact.size_matches` - from the weights file's metadata, never its path -
