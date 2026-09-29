@@ -366,13 +366,33 @@ body[data-monitor="down"] .page {
   opacity: 0.45;
 }
 
-/* ---------------------------------------------------------------- monitor row */
+/* ---------------------------------------------------------------- zones */
 
-.monitor-row {
+/* The four lower cards share one twelve-column grid, so their column edges line
+   up from the sources row to the requests row and the cards of a row are the
+   same height. */
+.zones {
   display: grid;
-  grid-template-columns: minmax(260px, 1fr) minmax(0, 2.4fr);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: var(--space-4);
-  align-items: start;
+  align-items: stretch;
+}
+
+.zones > .sources-card {
+  grid-column: span 5;
+}
+
+.zones > .processes-card {
+  grid-column: span 4;
+}
+
+.zones > .context-card {
+  grid-column: span 3;
+  align-content: start;
+}
+
+.zones > .requests-card {
+  grid-column: 1 / -1;
 }
 
 /* Ten cards fill a four-column grid as 4 + 4 + 2 only if the last two are
@@ -385,11 +405,16 @@ body[data-monitor="down"] .page {
   }
 }
 
-.sources-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: var(--space-4);
-  align-items: start;
+/* From the width at which the page widens, ten cards are two rows of five. */
+@media (min-width: 1600px) {
+  .metrics {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .metrics .metric:nth-child(9),
+  .metrics .metric:nth-child(10) {
+    grid-column: span 1;
+  }
 }
 
 .sources-card .card-head,
@@ -400,6 +425,7 @@ body[data-monitor="down"] .page {
 .source-list {
   display: grid;
   gap: var(--space-3);
+  align-content: start;
 }
 
 .source {
@@ -463,6 +489,11 @@ body[data-monitor="down"] .page {
 .source-models .detail {
   color: var(--ink-muted);
   font-size: var(--text-sm);
+}
+
+.processes td {
+  padding-top: 7px;
+  padding-bottom: 7px;
 }
 
 .processes .process-name {
@@ -851,10 +882,19 @@ body[data-monitor="down"] .page {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .monitor-row,
-  .sources-row,
   .connection-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .zones {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .zones > .sources-card,
+  .zones > .processes-card,
+  .zones > .context-card,
+  .zones > .requests-card {
+    grid-column: auto;
   }
 
   .context-card {

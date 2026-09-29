@@ -69,6 +69,21 @@
   --ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
+/* A 16:9 desktop gives the page far more room than a laptop does, and the cards
+   are laid out to use it: the content widens in two steps, and the metric grid
+   takes five columns from the first of them (app.css). */
+@media (min-width: 1600px) {
+  :root {
+    --page-width: 1560px;
+  }
+}
+
+@media (min-width: 2200px) {
+  :root {
+    --page-width: 1800px;
+  }
+}
+
 :root[data-theme="dark"] {
   color-scheme: dark;
 

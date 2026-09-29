@@ -138,7 +138,7 @@ const (
 	// is doing measurable work. The desktop's many small clients stay out.
 	gpuProcessMinMiB  = 100.0
 	gpuProcessMinUtil = 3.0
-	gpuProcessLimit   = 10
+	gpuProcessLimit   = 8
 )
 
 // buildGPUProcesses joins the two per-process counters with the process table.
