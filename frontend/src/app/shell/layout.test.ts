@@ -113,6 +113,13 @@ describe('design-system token layering', () => {
     'app/shell/AppShell.css',
     'app/shell/NavRail.css',
     'app/shell/TopBar.css',
+    // Sprint 10's new stylesheets, listed the moment they were written
+    // rather than after the next drift: `pages/page.css` carries the shared
+    // page grammar, and Notice/StatGroup are the two components that
+    // replaced the hand-rolled status bands and stat tiles.
+    'pages/page.css',
+    'design-system/components/Notice/Notice.css',
+    'design-system/components/StatGroup/StatGroup.css',
     'pages/OverviewPage.css',
     'pages/ModelsPage.css',
     'pages/ActivityPage.css',

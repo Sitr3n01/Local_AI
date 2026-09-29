@@ -1,4 +1,5 @@
 import type { Status } from '../../api/schemas/status';
+import { deriveActiveModel, describeActiveModel } from './activeModel';
 import { explainReason, type ReasonExplanation } from './reasonExplanations';
 
 export interface OverviewData {
@@ -8,6 +9,12 @@ export interface OverviewData {
   totalModelCount: number;
   /** `null` means "no model is currently loaded" (`active_model === ""`). */
   activeModelLabel: string | null;
+  /**
+   * The quiet second line under that name - weights and context window.
+   * `null` both when no model is loaded and when the payload reported
+   * neither fact for the one that is. See `activeModel.ts`.
+   */
+  activeModelDetail: string | null;
   gate: {
     active: number;
     queued: number;
@@ -32,17 +39,18 @@ export function deriveOverview(status: Status): OverviewData {
   const availableModelCount = status.model_statuses.filter((model) => model.available).length;
   const totalModelCount = status.model_statuses.length;
 
-  const activeModelLabel =
-    status.active_model === ''
-      ? null
-      : (status.models.find((model) => model.id === status.active_model)?.display_name ?? status.active_model);
+  // One lookup for "the active model", shared with the app shell's header -
+  // see activeModel.ts. This used to be an inline `models.find(...)` here,
+  // which was fine while Overview was the only screen asking the question.
+  const activeModel = deriveActiveModel(status);
 
   return {
     ready: status.ready,
     readiness: explainReason(status.capacity),
     availableModelCount,
     totalModelCount,
-    activeModelLabel,
+    activeModelLabel: activeModel?.displayName ?? null,
+    activeModelDetail: activeModel === null ? null : describeActiveModel(activeModel),
     gate: {
       active: status.gate.active,
       queued: status.gate.queued,

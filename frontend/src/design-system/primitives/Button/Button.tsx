@@ -3,7 +3,20 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { IconSpinner } from '../icons';
 import './Button.css';
 
-export type ButtonVariant = 'primary' | 'secondary';
+/**
+ * `ghost` is the tertiary tier, added in Sprint 10: no permanent border and
+ * no permanent fill, so it costs the layout nothing at rest, and a tonal
+ * hover/pressed state so it is unmistakably a control once reached. It is
+ * for actions that were being given a box they had not earned - disclosure
+ * toggles, the rail's collapse control, small secondary affordances beside
+ * a heavier action.
+ *
+ * It is NOT for anything consequential. Every model-lifecycle and
+ * maintenance operation in this console stays `primary`, and a recovery
+ * action ("Retry") stays `secondary`: a control that changes the provider's
+ * state must look like one before it is hovered.
+ */
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 export type ButtonSize = 'md' | 'sm';
 
 export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> {

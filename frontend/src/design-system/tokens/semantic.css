@@ -1,8 +1,7 @@
 /*
  * Semantic tokens - Layer 2 of 3.
  *
- * This is the ONLY layer components may reference. Every name below is
- * fixed by the design brief - no additions, no renames. Component tokens
+ * This is the ONLY layer components may reference. Component tokens
  * (Layer 3) are defined next to the one component that needs them, not
  * here.
  *
@@ -22,35 +21,64 @@
  * No component in src/design-system/primitives, src/features, or src/pages
  * may branch on theme - light/dark is resolved once, here.
  *
+ * The colour vocabulary is closed: the seventeen `--color-bg/text/border/
+ * action/status/accent-*` names below are fixed, and no eighteenth is
+ * added. Sprint 10 (visual foundation) made two additions *outside* that
+ * closed set, both documented at their definitions below:
+ *
+ *   - three `--color-state-*` interaction tints, which are not new colours
+ *     at all: each is a percentage of `--color-text-primary` over
+ *     transparent, so they resolve per theme automatically and always
+ *     move *away* from the ground they sit on (darker in light, lighter in
+ *     dark). Before them, tonal hover reached for `--color-bg-surface-subtle`,
+ *     which is darker than its neighbours in both themes - so in dark mode
+ *     every hover read as a pressed state.
+ *   - two type roles (`--text-section-*`, `--text-caption-*`), which fill
+ *     the two gaps that were pushing headings into the uppercase label
+ *     role. See the typography block for the reasoning.
+ *
  * Contrast ratios below are WCAG 2.2 relative-luminance ratios, computed
- * (not eyeballed) against all four backgrounds in the theme via a bisection
- * script; "hardest ground" is whichever of canvas/surface/surface-subtle/
- * surface-raised gives the lowest ratio for that foreground colour.
+ * (not eyeballed) against all four backgrounds in the theme; "hardest
+ * ground" is whichever of canvas/surface/surface-subtle/surface-raised
+ * gives the lowest ratio for that foreground colour. Every figure was
+ * re-measured after the Sprint 10 ground compression - see foundation.css.
  */
 
 :root {
-  /* ---- Backgrounds ---- */
-  --color-bg-canvas: var(--palette-neutral-50); /* #F7F7F9 */
-  --color-bg-surface: var(--palette-neutral-25); /* #FCFCFD */
-  --color-bg-surface-subtle: var(--palette-neutral-100); /* #F0F1F4 - hardest ground */
-  --color-bg-surface-raised: var(--palette-neutral-0); /* #FEFEFE */
+  /* ---- Backgrounds ----
+   * Four grounds, deliberately close together (see foundation.css). The
+   * usage rule that goes with them, and the one Sprint 10 exists to
+   * correct:
+   *
+   *   canvas  - the continuous ground almost everything sits directly on.
+   *   surface - the sidebar, and the rare region that genuinely has to be
+   *             told apart from the canvas. NOT the default wrapper for a
+   *             page section.
+   *   subtle  - a quiet tonal grouping *inside* a region.
+   *   raised  - only what physically floats: tooltip, popover, menu, modal.
+   *             Nothing that sits in the page flow belongs here. */
+  --color-bg-canvas: var(--palette-neutral-50); /* #F7F7F4 */
+  --color-bg-surface: var(--palette-neutral-25); /* #FBFBF8 */
+  --color-bg-surface-subtle: var(--palette-neutral-100); /* #F1F1ED - hardest ground */
+  --color-bg-surface-raised: var(--palette-neutral-0); /* #FEFEFC */
 
   /* ---- Text ---- (all >=4.5:1 against every background above) */
-  --color-text-primary: var(--palette-neutral-900); /* #1C1F27 - 14.59-16.34:1 */
-  --color-text-secondary: var(--palette-neutral-650); /* #495062 - 7.13-7.99:1 */
-  --color-text-muted: var(--palette-neutral-550); /* #636D86 - 4.55-5.13:1 */
+  --color-text-primary: var(--palette-neutral-900); /* #1D1F24 - 14.56-16.33:1 */
+  --color-text-secondary: var(--palette-neutral-650); /* #4C4F56 - 7.24-8.12:1 */
+  --color-text-muted: var(--palette-neutral-550); /* #686C74 - 4.65-5.22:1 */
 
   /* ---- Borders ----
    * border-subtle is intentionally decorative (hairline dividers whose
    * absence loses no information - WCAG 1.4.11 doesn't apply). default and
-   * strong are load-bearing UI boundaries (input outlines, card edges) and
-   * both clear >=3:1 against every one of the four backgrounds. */
-  --color-border-subtle: var(--palette-neutral-200); /* #E2E4E9 - decorative */
-  --color-border-default: var(--palette-neutral-400); /* #818AA2 - 3.05-3.42:1 */
-  --color-border-strong: var(--palette-neutral-500); /* #626C85 - 4.64-5.20:1 */
+   * strong are load-bearing UI boundaries (input outlines, the few real
+   * panel edges left) and both clear >=3:1 against every one of the four
+   * backgrounds. */
+  --color-border-subtle: var(--palette-neutral-200); /* #E6E6E1 - decorative */
+  --color-border-default: var(--palette-neutral-400); /* #888A90 - 3.05-3.42:1 */
+  --color-border-strong: var(--palette-neutral-500); /* #686B73 - 4.71-5.28:1 */
 
   /* ---- Action ---- */
-  --color-action-primary: var(--palette-blue-600); /* #2964E5 - 4.55-5.14:1 as text/icon */
+  --color-action-primary: var(--palette-blue-600); /* #2964E5 - 4.58-5.14:1 as text/icon */
   --color-action-primary-hover: var(--palette-blue-700); /* #174BBC - darker: more emphasis */
 
   /* ---- Status ---- (each >=4.5:1 against every background) */
@@ -62,6 +90,23 @@
   /* ---- Identity accent ---- */
   --color-accent-ai: var(--palette-violet-600); /* #8149E9 - never substitutes a status colour */
 
+  /* ---- Interaction tints (Sprint 10) ----
+   * Defined once, in `:root` only, and deliberately NOT repeated in the two
+   * dark blocks: each is a percentage of `--color-text-primary`, which the
+   * dark blocks already redefine, so these re-resolve per theme on their
+   * own. Composited over whatever ground the element happens to sit on,
+   * they always increase local contrast - in light they darken, in dark
+   * they lighten - which is exactly what a hover/pressed tint has to do and
+   * what a fixed background token cannot do in both themes at once.
+   *
+   * They are tints, not state *indicators*: nothing in this console relies
+   * on one of these alone to say that a control is selected. See
+   * NavRail.css for the selected-destination treatment, where the tint is
+   * one of four channels. */
+  --color-state-hover: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
+  --color-state-pressed: color-mix(in srgb, var(--color-text-primary) 11%, transparent);
+  --color-state-selected: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+
   /* ---- Semantic spacing aliases ---- */
   --space-xs: var(--space-4);
   --space-sm: var(--space-8);
@@ -70,10 +115,15 @@
   --space-xl: var(--space-32);
   --space-2xl: var(--space-48);
 
-  /* ---- Semantic radius aliases ---- */
+  /* ---- Semantic radius aliases ----
+   * `--radius-surface` was 20px, which is a card radius: at that curvature a
+   * region reads as a physical tile whether or not it has a border, which
+   * worked against Sprint 10's whole direction. 14px still reads as a
+   * deliberate shape on the few regions that remain bounded, without
+   * announcing itself as a card. */
   --radius-control: var(--radius-sm); /* Button, IconButton, TextField */
-  --radius-surface: var(--radius-lg); /* Surface panels */
-  --radius-overlay: var(--radius-md); /* Tooltip bubbles */
+  --radius-surface: var(--radius-md); /* the regions that genuinely stay bounded */
+  --radius-overlay: var(--radius-md); /* Tooltip bubbles and anything else that floats */
 
   /* ---- Semantic motion aliases ---- */
   --motion-duration-fast: var(--duration-fast);
@@ -83,26 +133,53 @@
   --motion-easing-decelerate: var(--easing-decelerate);
   --motion-easing-accelerate: var(--easing-accelerate);
 
-  /* ---- Semantic typography roles ---- */
+  /* ---- Semantic typography roles ----
+   * Seven roles, and the distance between them is the point. Before Sprint
+   * 10 there were five usable ones and the gap between `title` (18) and
+   * `body` (14) was filled by `label` - 12px, uppercase, tracked - so every
+   * section heading in the console shouted a technical abbreviation's
+   * treatment at ordinary prose ("ACTIVE MODEL", "CAPABILITIES",
+   * "MAINTENANCE"). Two roles were added to close that gap:
+   *
+   *   section - 16px semibold, sentence case. The default heading for a
+   *             region of a page. This is what replaced the uppercase
+   *             labels.
+   *   caption - 13px medium, sentence case, normally rendered muted. The
+   *             quiet name *above* a value, and the quiet note *below* one.
+   *
+   * `label` survives unchanged and is now reserved for what its treatment
+   * actually suits: short technical metadata rendered in caps (VRAM, GPU,
+   * PID, CTX, API) and small control text. If a heading reads as a phrase,
+   * it is a `section`, not a `label`. */
   --text-display-size: var(--font-size-32);
   --text-display-weight: var(--font-weight-semibold);
   --text-display-line-height: var(--line-height-tight);
-  --text-display-tracking: var(--tracking-normal);
+  --text-display-tracking: var(--tracking-tight);
 
   --text-headline-size: var(--font-size-24);
   --text-headline-weight: var(--font-weight-semibold);
   --text-headline-line-height: var(--line-height-snug);
-  --text-headline-tracking: var(--tracking-normal);
+  --text-headline-tracking: var(--tracking-tight);
 
   --text-title-size: var(--font-size-18);
   --text-title-weight: var(--font-weight-semibold);
   --text-title-line-height: var(--line-height-normal);
   --text-title-tracking: var(--tracking-normal);
 
+  --text-section-size: var(--font-size-16);
+  --text-section-weight: var(--font-weight-semibold);
+  --text-section-line-height: var(--line-height-snug);
+  --text-section-tracking: var(--tracking-normal);
+
   --text-body-size: var(--font-size-14);
   --text-body-weight: var(--font-weight-regular);
   --text-body-line-height: var(--line-height-relaxed);
   --text-body-tracking: var(--tracking-normal);
+
+  --text-caption-size: var(--font-size-13);
+  --text-caption-weight: var(--font-weight-medium);
+  --text-caption-line-height: var(--line-height-normal);
+  --text-caption-tracking: var(--tracking-normal);
 
   --text-label-size: var(--font-size-12);
   --text-label-weight: var(--font-weight-medium);
@@ -124,18 +201,18 @@
 /* Dark: OS/browser preference, unless explicitly overridden to light. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --color-bg-canvas: var(--palette-neutral-950); /* #1B1E25 */
-    --color-bg-surface: var(--palette-neutral-850); /* #262A33 */
-    --color-bg-surface-subtle: var(--palette-neutral-900-dark); /* #21242C */
-    --color-bg-surface-raised: var(--palette-neutral-800); /* #313642 - hardest ground */
+    --color-bg-canvas: var(--palette-neutral-950); /* #1A1B1E */
+    --color-bg-surface: var(--palette-neutral-850); /* #232428 */
+    --color-bg-surface-subtle: var(--palette-neutral-900-dark); /* #1F2023 */
+    --color-bg-surface-raised: var(--palette-neutral-800); /* #2C2E33 - hardest ground */
 
-    --color-text-primary: var(--palette-neutral-50-dark); /* #F3F4F7 - 10.99-15.17:1 */
-    --color-text-secondary: var(--palette-neutral-300); /* #C2C7D2 - 7.14-9.84:1 */
-    --color-text-muted: var(--palette-neutral-450); /* #979FB2 - 4.55-6.29:1 */
+    --color-text-primary: var(--palette-neutral-50-dark); /* #F2F3F4 - 12.23-15.50:1 */
+    --color-text-secondary: var(--palette-neutral-300); /* #C7C8CC - 8.13-10.30:1 */
+    --color-text-muted: var(--palette-neutral-450); /* #9A9CA3 - 4.95-6.28:1 */
 
-    --color-border-subtle: var(--palette-neutral-750); /* #3B414F - decorative */
-    --color-border-default: var(--palette-neutral-600); /* #758099 - 3.05-4.21:1 */
-    --color-border-strong: var(--palette-neutral-500-dark); /* #97A0B3 - 4.60-6.35:1 */
+    --color-border-subtle: var(--palette-neutral-750); /* #34363C - decorative */
+    --color-border-default: var(--palette-neutral-600); /* #7A7C84 - 3.26-4.14:1 */
+    --color-border-strong: var(--palette-neutral-500-dark); /* #9B9DA5 - 5.02-6.36:1 */
 
     --color-action-primary: var(--palette-blue-300); /* #7D9EE6 - lighter: dark grounds need a lifted accent */
     --color-action-primary-hover: var(--palette-blue-200); /* #A2BAED - lighter: more emphasis on dark */

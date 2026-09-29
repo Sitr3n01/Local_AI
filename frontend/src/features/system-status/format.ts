@@ -25,3 +25,17 @@ export function formatMib(value: number | null): string {
   if (value === null) return 'not measured';
   return `${(Math.round(value * 10) / 10).toFixed(1)} MiB`;
 }
+
+/**
+ * `131072` -> `"131,072 tokens"`.
+ *
+ * Deliberately a second implementation of the same idea as
+ * `src/features/models/format.ts`'s `formatContextTokens`, rather than an
+ * import across feature boundaries - the same call this codebase already
+ * makes for the maintenance state and the gate counters. The two are three
+ * lines each and answer to different screens; a shared one would be a
+ * cross-feature dependency bought for nothing.
+ */
+export function formatTokenCount(tokens: number): string {
+  return `${new Intl.NumberFormat('en-US').format(tokens)} tokens`;
+}

@@ -1,16 +1,11 @@
 import { Button, IconAlertCircle, IconCheck, Skeleton, Surface } from '../design-system/primitives';
+import { Notice, StatGroup } from '../design-system/components';
 import { useOverviewViewModel } from '../features/system-status/useOverviewViewModel';
 import type { OverviewData } from '../features/system-status/deriveOverview';
+import './page.css';
 import './OverviewPage.css';
 import { maintenanceLabel } from '../features/maintenanceState';
 
-/**
- * Known `maintenance.state` values from the Sprint 3 brief, each with an
- * operator-facing label and a description of what the state means for the
- * controls on this screen. Exact-match lookup, same discipline as the
- * `reason` lookup in `src/features/system-status/reasonExplanations.ts` -
- * an unrecognised state falls back to showing the raw string.
- */
 /**
  * Overview's own one-line description per maintenance state. The LABEL is
  * not here: it comes from `maintenanceLabel` in
@@ -19,6 +14,10 @@ import { maintenanceLabel } from '../features/maintenanceState';
  * "Drained" there. The descriptions stay page-local on purpose - this one is
  * a health summary, Activity's sits beside the drain counters, and one
  * sentence cannot serve both without reading as a non-sequitur somewhere.
+ *
+ * Exact-match lookup, same discipline as the `reason` lookup in
+ * `src/features/system-status/reasonExplanations.ts` - an unrecognised state
+ * falls back to showing the raw string.
  */
 const MAINTENANCE_DESCRIPTIONS: Record<string, string> = {
   running: 'Serving normally.',
@@ -27,24 +26,38 @@ const MAINTENANCE_DESCRIPTIONS: Record<string, string> = {
   maintenance: 'Not serving. The provider has been deliberately taken offline for maintenance.',
 };
 
-function ReadinessSection({ data, noModels }: { data: OverviewData; noModels: boolean }) {
+/**
+ * The screen's headline: can this provider serve right now.
+ *
+ * This is the whole reason Overview exists, and until Sprint 10 it was a
+ * bordered panel carrying an 18px heading - the same visual weight as the
+ * three supporting figures beside it, so nothing on the screen claimed to
+ * be the answer. It is now a display-sized statement on the open canvas
+ * with no container at all, and the two sentences under it are ordinary
+ * prose at a readable measure.
+ *
+ * The verdict is never carried by colour: the glyph is a shape (a check or
+ * an alert ring), the sentence says it in words, and only the glyph takes a
+ * status colour. The failure explanation stays in full-strength foreground
+ * rather than being tinted red, because it is the thing to be *read*, not a
+ * thing to be alarmed by.
+ */
+function ReadinessStatement({ data, noModels }: { data: OverviewData; noModels: boolean }) {
   const { ready, readiness, availableModelCount, totalModelCount } = data;
 
   return (
-    <Surface
-      level={ready ? 'base' : 'subtle'}
-      bordered
-      rounded
-      className={`overview-section overview-readiness${ready ? '' : ' overview-readiness--not-ready'}`}
-    >
-      <div className="overview-readiness__header">
+    <section className="overview-readiness" aria-labelledby="overview-readiness-heading">
+      <h2
+        id="overview-readiness-heading"
+        className={`overview-readiness__statement${ready ? '' : ' overview-readiness__statement--not-ready'}`}
+      >
         {ready ? (
-          <IconCheck className="overview-readiness__icon overview-readiness__icon--ready" />
+          <IconCheck className="overview-readiness__icon" />
         ) : (
-          <IconAlertCircle className="overview-readiness__icon overview-readiness__icon--not-ready" />
+          <IconAlertCircle className="overview-readiness__icon" />
         )}
-        <h2 className="overview-readiness__title">{ready ? 'Ready to serve' : 'Not ready to serve'}</h2>
-      </div>
+        {ready ? 'Ready to serve' : 'Not ready to serve'}
+      </h2>
 
       {!ready && (
         <p className="overview-readiness__explanation">
@@ -57,47 +70,67 @@ function ReadinessSection({ data, noModels }: { data: OverviewData; noModels: bo
           ? 'No models are deployed on this provider yet.'
           : `${availableModelCount} of ${totalModelCount} configured models are available right now.`}
       </p>
-    </Surface>
+    </section>
   );
 }
 
-function ActiveModelSection({ activeModelLabel }: { activeModelLabel: string | null }) {
-  return (
-    <Surface level="base" bordered rounded className="overview-section">
-      <h2 className="overview-section__title">Active model</h2>
-      <p className="overview-section__value">{activeModelLabel ?? 'None loaded'}</p>
-    </Surface>
-  );
-}
-
-function GateSection({ gate }: { gate: OverviewData['gate'] }) {
-  return (
-    <Surface level="base" bordered rounded className="overview-section">
-      <h2 className="overview-section__title">Admission gate</h2>
-      <p className="overview-section__value overview-section__value--mono">
-        {gate.active} / {gate.maxActive} active · {gate.queued} / {gate.maxQueue} queued
-      </p>
-    </Surface>
-  );
-}
-
-function MaintenanceSection({ maintenance }: { maintenance: OverviewData['maintenance'] }) {
-  const description = MAINTENANCE_DESCRIPTIONS[maintenance.state];
-  const isAbnormal = maintenance.state !== 'running';
+/**
+ * The second tier: what is loaded, and the two operational figures that
+ * decide whether anything can be done about it.
+ *
+ * One hairline above it is the only structural line on this screen. Inside,
+ * nothing is boxed: the model's name is simply the largest type in the
+ * block, and the gate and maintenance figures are a `StatGroup` - captions
+ * over values, grouped by proximity. They used to be two more bordered
+ * panels in a three-column grid, which is how a two-fact summary became a
+ * dashboard.
+ */
+function OverviewDetail({ data }: { data: OverviewData }) {
+  const { activeModelLabel, activeModelDetail, gate, maintenance } = data;
+  const maintenanceDescription = MAINTENANCE_DESCRIPTIONS[maintenance.state];
 
   return (
-    <Surface
-      level={isAbnormal ? 'subtle' : 'base'}
-      bordered
-      rounded
-      className={`overview-section${isAbnormal ? ' overview-section--maintenance-abnormal' : ''}`}
-    >
-      <h2 className="overview-section__title">Maintenance state</h2>
-      <p className="overview-section__value">{maintenanceLabel(maintenance.state)}</p>
-      <p className="overview-section__hint">
-        {description ?? `Unrecognized maintenance state reported by the provider: ${maintenance.state}`}
-      </p>
-    </Surface>
+    <div className="overview-detail page-flow page-section--ruled">
+      <section className="page-section" aria-labelledby="overview-model-heading">
+        <h2 id="overview-model-heading" className="page-section__title">
+          Active model
+        </h2>
+        <div className="overview-detail__model">
+          <p
+            className={`overview-detail__model-name${activeModelLabel === null ? ' overview-detail__model-name--none' : ''}`}
+          >
+            {activeModelLabel ?? 'None loaded'}
+          </p>
+          {activeModelDetail !== null && <p className="overview-detail__model-detail">{activeModelDetail}</p>}
+        </div>
+      </section>
+
+      {/* Its own labelled region rather than more content under "Active
+          model": these two figures are about the provider's willingness to
+          take work, not about the model, and one heading standing over both
+          would have named the section after only half of what it contains. */}
+      <section className="page-section" aria-labelledby="overview-admission-heading">
+        <h2 id="overview-admission-heading" className="page-section__title">
+          Admission and maintenance
+        </h2>
+        <StatGroup
+          items={[
+            {
+              label: 'Admission gate',
+              value: `${gate.active} / ${gate.maxActive} active · ${gate.queued} / ${gate.maxQueue} queued`,
+              mono: true,
+            },
+            {
+              label: 'Maintenance state',
+              value: maintenanceLabel(maintenance.state),
+              hint:
+                maintenanceDescription ??
+                `Unrecognized maintenance state reported by the provider: ${maintenance.state}`,
+            },
+          ]}
+        />
+      </section>
+    </div>
   );
 }
 
@@ -107,38 +140,34 @@ function OverviewSkeleton() {
       <span className="ds-visually-hidden" role="status">
         Loading system overview…
       </span>
-      {[0, 1, 2, 3].map((key) => (
-        <Surface key={key} level="base" bordered rounded className="overview-section">
-          <Skeleton variant="text" lines={2} />
-        </Surface>
-      ))}
+      {/* Shaped like what is coming: one display-sized statement, a line of
+          prose under it, then the detail block. Four identical stacked
+          rectangles would promise four panels that no longer exist. */}
+      <div className="overview-skeleton">
+        <Skeleton variant="text" className="overview-skeleton__statement" />
+        <Skeleton variant="text" lines={2} />
+        <Skeleton variant="text" className="overview-skeleton__detail" />
+      </div>
     </div>
   );
 }
 
-function OverviewError({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <Surface level="subtle" bordered rounded className="overview-section overview-error" role="alert">
-      <p className="overview-error__message">{message}</p>
-      <Button variant="secondary" onClick={onRetry}>
-        Retry
-      </Button>
-    </Surface>
-  );
-}
-
 /**
- * Screen 1: the primary tier. Answers, at a glance, "can the provider serve
- * right now, and if not, why" - see `useOverviewViewModel` for the data
- * derivation this renders. Kept calm and narrow (~800-960px of readable
- * content) rather than filled with cards, per the Sprint 3 brief.
+ * Screen 1: the home of the console. Answers, at a glance, "can the provider
+ * serve right now, and if not, why" - see `useOverviewViewModel` for the
+ * data derivation this renders.
+ *
+ * Sprint 10 rebuilt it as an editorial page rather than a summary
+ * dashboard: one large verdict, the prose that explains it, and a quiet
+ * detail block behind a single hairline. Every one of the four bordered
+ * panels it used to be made of is gone, and no fact went with them.
  */
 export function OverviewPage() {
   const vm = useOverviewViewModel();
 
   return (
     <Surface as="main" level="canvas" className="overview-page" aria-labelledby="overview-heading">
-      <h1 id="overview-heading" className="overview-page__title">
+      <h1 id="overview-heading" className="page-heading">
         Overview
       </h1>
 
@@ -146,16 +175,24 @@ export function OverviewPage() {
 
       {vm.state === 'error' && (
         <div className="overview-page__body app-shell__sparse-state">
-          <OverviewError message={vm.message} onRetry={vm.retry} />
+          <Notice
+            tone="danger"
+            role="alert"
+            action={
+              <Button variant="secondary" onClick={vm.retry}>
+                Retry
+              </Button>
+            }
+          >
+            {vm.message}
+          </Notice>
         </div>
       )}
 
       {(vm.state === 'empty' || vm.state === 'populated') && (
-        <div className="overview-page__body overview-page__body--summary">
-          <ReadinessSection data={vm.data} noModels={vm.state === 'empty'} />
-          <ActiveModelSection activeModelLabel={vm.data.activeModelLabel} />
-          <GateSection gate={vm.data.gate} />
-          <MaintenanceSection maintenance={vm.data.maintenance} />
+        <div className="overview-page__body page-flow">
+          <ReadinessStatement data={vm.data} noModels={vm.state === 'empty'} />
+          <OverviewDetail data={vm.data} />
         </div>
       )}
     </Surface>

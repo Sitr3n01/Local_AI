@@ -1,8 +1,9 @@
 import { Button, IconAlertCircle, IconCheck, Skeleton, Surface } from '../design-system/primitives';
-import { FieldList } from '../design-system/components';
+import { FieldList, Notice } from '../design-system/components';
 import { useSystemViewModel } from '../features/system-status/useSystemViewModel';
 import type { SystemData } from '../features/system-status/deriveSystem';
 import { formatUptime } from '../features/system-status/format';
+import './page.css';
 import './SystemPage.css';
 
 function yesNo(value: boolean): string {
@@ -11,12 +12,13 @@ function yesNo(value: boolean): string {
 
 function DeploymentSection({ deployment }: { deployment: SystemData['deployment'] }) {
   return (
-    <Surface as="section" level="base" bordered rounded className="system-section" aria-labelledby="deployment-heading">
-      <h2 id="deployment-heading" className="system-section__title">
+    <section className="page-section" aria-labelledby="deployment-heading">
+      <h2 id="deployment-heading" className="page-section__title">
         Deployment &amp; release
       </h2>
       {deployment ? (
         <FieldList
+          className="system-fields"
           fields={[
             { label: 'Environment', value: deployment.environment },
             { label: 'Release', value: deployment.release, mono: true },
@@ -32,25 +34,32 @@ function DeploymentSection({ deployment }: { deployment: SystemData['deployment'
           ]}
         />
       ) : (
-        <p className="system-section__empty">No deployment recorded yet on this machine.</p>
+        <p className="page-empty">No deployment recorded yet on this machine.</p>
       )}
-    </Surface>
+    </section>
   );
 }
 
+/**
+ * One block per runtime, separated by a hairline. The blocks are not
+ * bordered and not padded into panels: this is a reference table with
+ * repeating groups, and the group boundary needs exactly one line to be
+ * unambiguous.
+ */
 function RuntimesSection({ runtimes }: { runtimes: SystemData['runtimes'] }) {
   return (
-    <Surface as="section" level="base" bordered rounded className="system-section" aria-labelledby="runtimes-heading">
-      <h2 id="runtimes-heading" className="system-section__title">
+    <section className="page-section page-section--ruled" aria-labelledby="runtimes-heading">
+      <h2 id="runtimes-heading" className="page-section__title">
         Runtimes
       </h2>
       {runtimes.length === 0 ? (
-        <p className="system-section__empty">No runtime information reported.</p>
+        <p className="page-empty">No runtime information reported.</p>
       ) : (
         <div className="system-runtimes">
           {runtimes.map((runtime) => (
             <div key={runtime.id} className="system-runtimes__item">
               <FieldList
+                className="system-fields"
                 fields={[
                   { label: 'ID', value: runtime.id, mono: true },
                   { label: 'State', value: runtime.state },
@@ -65,44 +74,42 @@ function RuntimesSection({ runtimes }: { runtimes: SystemData['runtimes'] }) {
           ))}
         </div>
       )}
-    </Surface>
+    </section>
   );
 }
 
-function UpstreamSection({ upstream }: { upstream: SystemData['upstream'] }) {
+/**
+ * cia-edge itself: the upstream it proxies to, whether that upstream can be
+ * reached, and how long this process has been up.
+ *
+ * Uptime used to be a section of its own holding exactly one figure, which
+ * on a screen made of label/value lists meant a heading, a hairline and
+ * `--space-2xl` of air spent on a single number. It is a row here, beside
+ * the two other facts about the same running process.
+ */
+function ServiceSection({ upstream, uptimeSeconds }: { upstream: SystemData['upstream']; uptimeSeconds: number }) {
   return (
-    <Surface as="section" level="base" bordered rounded className="system-section" aria-labelledby="upstream-heading">
-      <h2 id="upstream-heading" className="system-section__title">
-        Upstream
+    <section className="page-section page-section--ruled" aria-labelledby="service-heading">
+      <h2 id="service-heading" className="page-section__title">
+        Service
       </h2>
       <FieldList
+        className="system-fields"
         fields={[
           { label: 'URL', value: upstream.url, mono: true },
           {
             label: 'Reachable',
             value: (
-              <span className={`system-reachability${upstream.reachable ? '' : ' system-reachability--down'}`}>
+              <span className={`page-status${upstream.reachable ? ' page-status--positive' : ' page-status--negative'}`}>
                 {upstream.reachable ? <IconCheck /> : <IconAlertCircle />}
                 {upstream.reachable ? 'Reachable' : 'Unreachable'}
               </span>
             ),
           },
+          { label: 'Uptime', value: `${formatUptime(uptimeSeconds)} (${uptimeSeconds}s)`, mono: true },
         ]}
       />
-    </Surface>
-  );
-}
-
-function UptimeSection({ uptimeSeconds }: { uptimeSeconds: number }) {
-  return (
-    <Surface as="section" level="base" bordered rounded className="system-section" aria-labelledby="uptime-heading">
-      <h2 id="uptime-heading" className="system-section__title">
-        Uptime
-      </h2>
-      <p className="system-section__value system-section__value--mono">
-        {formatUptime(uptimeSeconds)} ({uptimeSeconds}s)
-      </p>
-    </Surface>
+    </section>
   );
 }
 
@@ -112,31 +119,30 @@ function SystemSkeleton() {
       <span className="ds-visually-hidden" role="status">
         Loading system detail…
       </span>
-      {[0, 1, 2, 3].map((key) => (
-        <Surface key={key} level="base" bordered rounded className="system-section">
-          <Skeleton variant="text" lines={3} />
-        </Surface>
-      ))}
+      <div className="system-skeleton">
+        {[0, 1, 2].map((key) => (
+          <div key={key} className="system-skeleton__section">
+            <Skeleton variant="text" className="system-skeleton__heading" />
+            <Skeleton variant="text" lines={3} />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
-function SystemError({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <Surface level="subtle" bordered rounded className="system-section system-error" role="alert">
-      <p className="system-error__message">{message}</p>
-      <Button variant="secondary" onClick={onRetry}>
-        Retry
-      </Button>
-    </Surface>
-  );
-}
-
 /**
- * Screen 2: the "what machine is this" tier. Denser and deliberately
- * unexpressive - see `useSystemViewModel` for the derivation this renders.
- * Every column of digits/ids/hashes uses monospace with tabular-nums
- * (inherited globally from reset.css for `code`/`pre`).
+ * Screen 2: the "what machine is this" tier. The densest screen in the
+ * console and deliberately the least expressive - see `useSystemViewModel`
+ * for the derivation it renders. Every column of digits/ids/hashes uses
+ * monospace with tabular-nums (inherited globally from reset.css for
+ * `code`/`pre`).
+ *
+ * Sprint 10 kept the density and removed the panels: four bordered
+ * `Surface` sections became three flat ones separated by hairlines, on a
+ * tighter vertical rhythm than any other screen. That tightness is this
+ * page's personality - a reference page earns its density, where Overview
+ * earns its air.
  *
  * As of Sprint 6, gate counters, GPU memory, and the recent-events feed
  * live on the Activity screen instead (`src/pages/ActivityPage.tsx`) -
@@ -149,15 +155,31 @@ export function SystemPage() {
 
   return (
     <Surface as="main" level="canvas" className="system-page" aria-labelledby="system-heading">
-      <h1 id="system-heading" className="system-page__title">
-        System
-      </h1>
+      <div className="system-page__header">
+        <h1 id="system-heading" className="page-heading">
+          System
+        </h1>
+        <p className="page-lead">
+          What machine this is: the release installed on it, the runtimes it can start, and the service this
+          console is talking to.
+        </p>
+      </div>
 
       {vm.state === 'loading' && <SystemSkeleton />}
 
       {vm.state === 'error' && (
         <div className="system-page__body app-shell__sparse-state">
-          <SystemError message={vm.message} onRetry={vm.retry} />
+          <Notice
+            tone="danger"
+            role="alert"
+            action={
+              <Button variant="secondary" onClick={vm.retry}>
+                Retry
+              </Button>
+            }
+          >
+            {vm.message}
+          </Notice>
         </div>
       )}
 
@@ -165,8 +187,7 @@ export function SystemPage() {
         <div className="system-page__body">
           <DeploymentSection deployment={vm.data.deployment} />
           <RuntimesSection runtimes={vm.data.runtimes} />
-          <UpstreamSection upstream={vm.data.upstream} />
-          <UptimeSection uptimeSeconds={vm.data.uptimeSeconds} />
+          <ServiceSection upstream={vm.data.upstream} uptimeSeconds={vm.data.uptimeSeconds} />
         </div>
       )}
     </Surface>

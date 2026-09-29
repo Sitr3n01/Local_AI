@@ -3,6 +3,7 @@ import { type DestinationId } from './shell/navigation';
 import { useHashDestination } from './shell/useHashDestination';
 import { useHealthSummary } from '../features/system-status/useHealthSummary';
 import { useDeploymentIdentity } from '../features/system-status/useDeploymentIdentity';
+import { useActiveModel } from '../features/system-status/useActiveModel';
 import { useLiveAnnouncement } from '../features/system-status/useLiveAnnouncement';
 import { OverviewPage } from '../pages/OverviewPage';
 import { SystemPage } from '../pages/SystemPage';
@@ -40,6 +41,7 @@ export function App() {
   const [destination, setDestination] = useHashDestination();
   const health = useHealthSummary();
   const environment = useDeploymentIdentity();
+  const activeModel = useActiveModel();
   const announcement = useLiveAnnouncement();
 
   return (
@@ -48,6 +50,7 @@ export function App() {
       onNavigate={setDestination}
       health={health}
       environment={environment}
+      activeModel={activeModel}
       announcement={announcement}
     >
       {renderDestination(destination)}

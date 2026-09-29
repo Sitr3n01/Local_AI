@@ -38,6 +38,23 @@ export interface ActivityEvents {
    * doc comment.
    */
   entries: RecentEvent[];
+  /**
+   * The newest few entries, newest first - what the Activity screen shows
+   * without asking, above the full log.
+   *
+   * Sorted here rather than taken off either end of `entries`. cia-edge
+   * appends in arrival order and shifts on overflow
+   * (internal/edge/events.go's eventStore), so `entries.slice(-6).reverse()`
+   * would give the same answer today - but nothing in the wire contract
+   * promises that ordering, "newest first" is the ordering a log endpoint
+   * naturally drifts toward, and a screen captioned "latest" that silently
+   * shows the *oldest* six is a worse failure than a screen that shows
+   * nothing. Same reasoning as `windowSpanMs`'s min/max below.
+   *
+   * Entries whose timestamp does not parse keep their payload order and go
+   * last: an unreadable clock is not evidence of being recent.
+   */
+  recent: RecentEvent[];
   total: number;
   /** Count of `entries` whose `status` is >= 400. */
   errorCount: number;
@@ -187,6 +204,35 @@ function parseTimeMs(time: string): number | null {
   return Number.isNaN(ms) ? null : ms;
 }
 
+/**
+ * How many entries the always-visible "latest requests" list carries.
+ *
+ * Six, because the point of that list is a sense of *recency and rhythm* -
+ * is this provider busy, is it erroring, when did it last do anything - and
+ * that is legible in a handful of lines. The full window stays one
+ * disclosure away, complete and untruncated.
+ */
+const RECENT_EVENT_LIMIT = 6;
+
+/**
+ * Newest first, with a stable tie-break on payload order so two events
+ * recorded in the same millisecond never swap places between renders.
+ * Unparseable timestamps sort last, also in payload order.
+ */
+function sortNewestFirst(entries: RecentEvent[]): RecentEvent[] {
+  return entries
+    .map((entry, index) => ({ entry, index, ms: parseTimeMs(entry.time) }))
+    .sort((a, b) => {
+      if (a.ms === null || b.ms === null) {
+        if (a.ms === b.ms) return a.index - b.index;
+        return a.ms === null ? 1 : -1;
+      }
+      if (a.ms !== b.ms) return b.ms - a.ms;
+      return a.index - b.index;
+    })
+    .map((item) => item.entry);
+}
+
 function deriveEvents(entries: RecentEvent[]): ActivityEvents {
   const total = entries.length;
   const errorCount = entries.filter((entry) => entry.status >= 400).length;
@@ -227,7 +273,7 @@ function deriveEvents(entries: RecentEvent[]): ActivityEvents {
     windowSpanMs = parsed >= 2 && earliest !== null && latest !== null ? latest - earliest : null;
   }
 
-  return { entries, total, errorCount, slowestMs, windowSpanMs };
+  return { entries, recent: sortNewestFirst(entries).slice(0, RECENT_EVENT_LIMIT), total, errorCount, slowestMs, windowSpanMs };
 }
 
 /**

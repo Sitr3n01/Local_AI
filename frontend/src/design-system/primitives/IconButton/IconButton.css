@@ -50,6 +50,31 @@
   color: var(--color-action-primary);
 }
 
+/* ---- Ghost: the tertiary tier (Sprint 10), matching Button's ----
+ * Same tints as `.ds-button--ghost`, for the same reason: `--color-state-*`
+ * composites over whichever ground the control sits on, so this one rule is
+ * correct on the canvas, on the sidebar, and in both themes. */
+.ds-icon-button--ghost {
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  border-color: transparent;
+}
+
+.ds-icon-button--ghost:hover:not(:disabled) {
+  background-color: var(--color-state-hover);
+  color: var(--color-text-primary);
+}
+
+.ds-icon-button--ghost:active:not(:disabled) {
+  background-color: var(--color-state-pressed);
+  color: var(--color-text-primary);
+}
+
+.ds-icon-button--ghost.ds-icon-button--selected {
+  background-color: var(--color-state-selected);
+  color: var(--color-text-primary);
+}
+
 .ds-icon-button--primary {
   background-color: var(--color-action-primary);
   color: var(--color-bg-canvas);

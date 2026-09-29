@@ -8,13 +8,14 @@ import {
   Skeleton,
   Surface,
 } from '../design-system/primitives';
-import { FieldList, ResourceMeter } from '../design-system/components';
+import { FieldList, Notice, ResourceMeter } from '../design-system/components';
 import { loadModel, switchModel, unloadModel } from '../api/commands/models';
 import { useModelsViewModel } from '../features/models/useModelsViewModel';
 import { useModelAction } from '../features/models/useModelAction';
 import type { ModelActionKind, ModelCardData } from '../features/models/deriveModels';
 import { formatContextTokens, formatReclaimableGib } from '../features/models/format';
 import { assertNever } from '../lib/assertNever';
+import './page.css';
 import './ModelsPage.css';
 
 function yesNo(value: boolean): string {
@@ -50,10 +51,10 @@ const ACTION_CAPTION: Record<ModelActionKind, string> = {
  * is *specific to this model* or the generic non-authorization statement.
  *
  * The distinction drives presentation. The generic sentence is identical on
- * every enabled card, so rendering it visibly under each button repeated one
- * paragraph six times on a six-model provider - twelve lines of the same
- * text on one screen, which reads as noise and trains the operator to skip
- * exactly the sentence that matters. It is stated once above the list
+ * every enabled entry, so rendering it visibly under each button repeated
+ * one paragraph six times on a six-model provider - twelve lines of the
+ * same text on one screen, which reads as noise and trains the operator to
+ * skip exactly the sentence that matters. It is stated once above the list
  * instead, and kept per-button for assistive technology, where there is no
  * "once above the list" and each control must carry its own description.
  *
@@ -65,7 +66,7 @@ const ACTION_CAPTION: Record<ModelActionKind, string> = {
  * never carries the capacity verdict in full - that sentence is what the
  * secondary tier behind "Show capacity details" is for, per the Sprint 4
  * brief. The full reason stays one click away: the gate-busy sentence in the
- * page-level banner above the list, the capacity sentence in
+ * page-level notice above the list, the capacity sentence in
  * `model.reason.sentence` once expanded - the same value
  * `model.action.disabledReason` holds for the `'capacity'` cause, so the two
  * can never drift apart.
@@ -75,7 +76,7 @@ function actionCaption(model: ModelCardData): { text: string; specific: boolean 
     return { text: ACTION_CAPTION[model.action.kind], specific: false };
   }
   if (model.action.disabledCause === 'gate-busy') {
-    return { text: 'Refused while the admission gate is busy right now - see the banner above.', specific: true };
+    return { text: 'Refused while the admission gate is busy right now - see the notice above.', specific: true };
   }
   return {
     text: 'Not offered right now because this model cannot be admitted - see "Show capacity details" below for why.',
@@ -108,7 +109,10 @@ function ModelActionButton({ model }: { model: ModelCardData }) {
   const isPending = outcome.status === 'pending';
 
   return (
-    <div className="model-card__action">
+    <div className="model-entry__action">
+      {/* Stays `primary`. Ghost exists now and this is exactly what it is
+          not for: every one of these three verbs changes what the provider
+          is running. */}
       <Button
         variant="primary"
         size="sm"
@@ -119,25 +123,18 @@ function ModelActionButton({ model }: { model: ModelCardData }) {
       >
         {ACTION_LABEL[model.action.kind]}
       </Button>
-      <p
-        id={captionId}
-        className={
-          caption.specific ? 'model-card__action-caption' : 'ds-visually-hidden'
-        }
-      >
+      <p id={captionId} className={caption.specific ? 'model-entry__action-caption' : 'ds-visually-hidden'}>
         {caption.text}
       </p>
       {outcome.status === 'no-native-host' && (
-        <p className="model-card__action-outcome model-card__action-outcome--no-native-host" role="alert">
-          <IconAlertCircle />
+        <Notice tone="warning" role="alert" className="model-entry__outcome model-entry__outcome--no-native-host">
           {outcome.message}
-        </p>
+        </Notice>
       )}
       {outcome.status === 'error' && (
-        <p className="model-card__action-outcome model-card__action-outcome--error" role="alert">
-          <IconAlertCircle />
+        <Notice tone="danger" role="alert" className="model-entry__outcome model-entry__outcome--error">
           The request could not be completed: {outcome.message}
-        </p>
+        </Notice>
       )}
     </div>
   );
@@ -151,17 +148,23 @@ interface DisclosureToggleProps {
   controlsId: string;
 }
 
+/**
+ * `ghost`, as of Sprint 10. A disclosure is the least consequential control
+ * on an entry, and it used to be the only outlined box on one - the widest,
+ * heaviest element on the screen advertising the least important thing an
+ * operator could do.
+ */
 function DisclosureToggle({ open, onToggle, labelWhenClosed, labelWhenOpen, controlsId }: DisclosureToggleProps) {
   return (
     <Button
-      variant="secondary"
+      variant="ghost"
       size="sm"
-      className="model-card__disclosure"
+      className="model-entry__disclosure"
       aria-expanded={open}
       aria-controls={controlsId}
       onClick={onToggle}
       trailingIcon={
-        <IconChevronDown className={`model-card__disclosure-icon${open ? ' model-card__disclosure-icon--open' : ''}`} />
+        <IconChevronDown className={`page-disclosure-icon${open ? ' page-disclosure-icon--open' : ''}`} />
       }
     >
       {open ? labelWhenOpen : labelWhenClosed}
@@ -180,6 +183,16 @@ const CAPABILITY_LABELS = {
 
 const CAPABILITY_KEYS = Object.keys(CAPABILITY_LABELS) as (keyof typeof CAPABILITY_LABELS)[];
 
+/**
+ * Capabilities as a list of words, not as a row of pills.
+ *
+ * Each supported capability keeps its own element - that is load-bearing,
+ * not incidental: they are separate facts, and a single joined string would
+ * make "Function calling" unfindable as a thing the payload reported. What
+ * went away is the border, the fill and the `--radius-full` capsule around
+ * each one. Six pills in a row is six boxes claiming the visual weight of
+ * six controls, for six words that are not controls at all.
+ */
 function CapabilitiesRow({ capabilities }: { capabilities: ModelCardData['capabilities'] }) {
   // Only a flag that is *exactly* `true` in the payload counts as
   // supported - `undefined` (never sent) and any other value never render
@@ -187,19 +200,20 @@ function CapabilitiesRow({ capabilities }: { capabilities: ModelCardData['capabi
   const supported = CAPABILITY_KEYS.filter((key) => capabilities?.[key] === true);
 
   return (
-    <div className="model-card__capabilities">
-      <span className="model-card__capabilities-label">Capabilities</span>
-      <div className="model-card__capability-chips">
+    <div className="model-entry__capabilities">
+      <h3 className="page-subsection__title">Capabilities</h3>
+      <p className="model-entry__capability-list">
         {supported.length === 0 ? (
-          <span className="model-card__capability-chip model-card__capability-chip--none">None reported</span>
+          <span className="model-entry__capability model-entry__capability--none">None reported</span>
         ) : (
-          supported.map((key) => (
-            <span key={key} className="model-card__capability-chip">
+          supported.map((key, index) => (
+            <span key={key} className="model-entry__capability">
+              {index > 0 && <span aria-hidden="true">·</span>}
               {CAPABILITY_LABELS[key]}
             </span>
           ))
         )}
-      </div>
+      </p>
     </div>
   );
 }
@@ -260,7 +274,52 @@ function RuntimeFields({ runtime }: { runtime: ModelCardData['runtime'] }) {
   );
 }
 
-function ModelCard({ model }: { model: ModelCardData }) {
+/**
+ * The five facts an operator needs before deciding anything, on one line:
+ * whether it is loaded, whether it can be admitted, and how much context it
+ * has. Every state is a glyph plus a word, so none of the three is carried
+ * by colour.
+ *
+ * This replaced three pill badges. The words are identical; what is gone is
+ * three tinted, rounded, filled boxes per entry - eighteen of them on the
+ * fixture's six-model provider, on a screen whose actual controls number
+ * six.
+ */
+function ModelFacts({ model }: { model: ModelCardData }) {
+  return (
+    <p className="model-entry__facts">
+      <span className={`page-status${model.isActive ? ' page-status--positive' : ' page-status--neutral'}`}>
+        {model.isActive ? <IconCheck /> : <IconInfo />}
+        {model.isActive ? 'Loaded' : 'Not loaded'}
+      </span>
+      <span className="model-entry__facts-separator" aria-hidden="true">
+        ·
+      </span>
+      <span className={`page-status${model.isAvailableNow ? ' page-status--positive' : ' page-status--negative'}`}>
+        {model.isAvailableNow ? <IconCheck /> : <IconAlertCircle />}
+        {model.isAvailableNow ? 'Available now' : 'Not available now'}
+      </span>
+      <span className="model-entry__facts-separator" aria-hidden="true">
+        ·
+      </span>
+      <span className="model-entry__context">{formatContextTokens(model.contextTokens)}</span>
+    </p>
+  );
+}
+
+/**
+ * One model.
+ *
+ * Not a card any more - an entry in a list, separated from its neighbours
+ * by a hairline and by space. The exception is the loaded model, which is
+ * the one thing on this screen an operator has to be able to find without
+ * reading: it is hoisted to the top of the list, labelled "Active model",
+ * set on a tonal ground with room around it, and given the largest name on
+ * the page. Five channels - position, label, ground, spacing, type size -
+ * none of which is a colour, so it survives a greyscale print and a
+ * colour-blind reader intact.
+ */
+function ModelEntry({ model }: { model: ModelCardData }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const detailsId = useId();
@@ -272,26 +331,19 @@ function ModelCard({ model }: { model: ModelCardData }) {
   const hasReclaimable = reclaimableCommit !== null || reclaimablePhysical !== null;
 
   return (
-    <Surface as="article" level="base" bordered rounded className="model-card" aria-labelledby={nameId}>
-      <div className="model-card__header">
-        <h2 id={nameId} className="model-card__name">
-          {model.displayName}
-        </h2>
+    <article
+      className={`model-entry${model.isActive ? ' model-entry--active' : ''}`}
+      aria-labelledby={nameId}
+    >
+      <div className="model-entry__header">
+        <div className="model-entry__identity">
+          {model.isActive && <p className="page-caption model-entry__eyebrow">Active model</p>}
+          <h2 id={nameId} className="model-entry__name">
+            {model.displayName}
+          </h2>
+          <ModelFacts model={model} />
+        </div>
         <ModelActionButton model={model} />
-      </div>
-
-      <div className="model-card__badges">
-        <span className={`model-card__badge${model.isActive ? ' model-card__badge--positive' : ''}`}>
-          {model.isActive ? <IconCheck /> : <IconInfo />}
-          {model.isActive ? 'Loaded' : 'Not loaded'}
-        </span>
-        <span
-          className={`model-card__badge${model.isAvailableNow ? ' model-card__badge--positive' : ' model-card__badge--negative'}`}
-        >
-          {model.isAvailableNow ? <IconCheck /> : <IconAlertCircle />}
-          {model.isAvailableNow ? 'Available now' : 'Not available now'}
-        </span>
-        <span className="model-card__badge model-card__badge--context">{formatContextTokens(model.contextTokens)}</span>
       </div>
 
       <DisclosureToggle
@@ -311,60 +363,60 @@ function ModelCard({ model }: { model: ModelCardData }) {
           alone is not enough here. */}
       <div
         id={detailsId}
-        className="model-card__details"
+        className="model-entry__details"
         role="region"
         aria-label={`${model.displayName} capacity details`}
         hidden={!detailsOpen}
       >
-          <p className="model-card__reason">
-            {model.reason.recognized ? model.reason.sentence : `Reason reported by the provider: ${model.reason.code}`}
-          </p>
+        <p className="model-entry__reason">
+          {model.reason.recognized ? model.reason.sentence : `Reason reported by the provider: ${model.reason.code}`}
+        </p>
 
-          <div className="model-card__meters">
-            <ResourceMeter result={model.shortfalls.commit} />
-            <ResourceMeter result={model.shortfalls.physical} />
-            <ResourceMeter result={model.shortfalls.vram} />
-          </div>
-
-          {hasReclaimable && (
-            <FieldList
-              fields={[
-                ...(reclaimableCommit !== null
-                  ? [{ label: 'Reclaimable committed memory', value: reclaimableCommit, mono: true }]
-                  : []),
-                ...(reclaimablePhysical !== null
-                  ? [{ label: 'Reclaimable physical memory', value: reclaimablePhysical, mono: true }]
-                  : []),
-              ]}
-            />
-          )}
-
-          <CapabilitiesRow capabilities={model.capabilities} />
-
-          <DisclosureToggle
-            open={advancedOpen}
-            onToggle={() => setAdvancedOpen((value) => !value)}
-            labelWhenClosed="Show advanced detail"
-            labelWhenOpen="Hide advanced detail"
-            controlsId={advancedId}
-          />
-
-          <div
-            id={advancedId}
-            className="model-card__advanced"
-            role="region"
-            aria-label={`${model.displayName} advanced detail`}
-            hidden={!advancedOpen}
-          >
-              <h3 className="model-card__advanced-title">Profile</h3>
-              <ProfileFields profile={model.profile} />
-              <h3 className="model-card__advanced-title">Checkpoints</h3>
-              <CheckpointsFields checkpoints={model.checkpoints} />
-              <h3 className="model-card__advanced-title">Runtime</h3>
-              <RuntimeFields runtime={model.runtime} />
-            </div>
+        <div className="model-entry__meters">
+          <ResourceMeter result={model.shortfalls.commit} />
+          <ResourceMeter result={model.shortfalls.physical} />
+          <ResourceMeter result={model.shortfalls.vram} />
         </div>
-    </Surface>
+
+        {hasReclaimable && (
+          <FieldList
+            fields={[
+              ...(reclaimableCommit !== null
+                ? [{ label: 'Reclaimable committed memory', value: reclaimableCommit, mono: true }]
+                : []),
+              ...(reclaimablePhysical !== null
+                ? [{ label: 'Reclaimable physical memory', value: reclaimablePhysical, mono: true }]
+                : []),
+            ]}
+          />
+        )}
+
+        <CapabilitiesRow capabilities={model.capabilities} />
+
+        <DisclosureToggle
+          open={advancedOpen}
+          onToggle={() => setAdvancedOpen((value) => !value)}
+          labelWhenClosed="Show advanced detail"
+          labelWhenOpen="Hide advanced detail"
+          controlsId={advancedId}
+        />
+
+        <div
+          id={advancedId}
+          className="model-entry__advanced"
+          role="region"
+          aria-label={`${model.displayName} advanced detail`}
+          hidden={!advancedOpen}
+        >
+          <h3 className="page-subsection__title">Profile</h3>
+          <ProfileFields profile={model.profile} />
+          <h3 className="page-subsection__title">Checkpoints</h3>
+          <CheckpointsFields checkpoints={model.checkpoints} />
+          <h3 className="page-subsection__title">Runtime</h3>
+          <RuntimeFields runtime={model.runtime} />
+        </div>
+      </div>
+    </article>
   );
 }
 
@@ -374,28 +426,33 @@ function ModelsSkeleton() {
       <span className="ds-visually-hidden" role="status">
         Loading models…
       </span>
-      {[0, 1, 2].map((key) => (
-        <Surface key={key} level="base" bordered rounded className="model-card">
-          <Skeleton variant="text" lines={4} />
-        </Surface>
-      ))}
+      <div className="models-skeleton">
+        {[0, 1, 2].map((key) => (
+          <div key={key} className="models-skeleton__entry">
+            <Skeleton variant="text" className="models-skeleton__name" />
+            <Skeleton variant="text" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
-function ModelsError({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <Surface level="subtle" bordered rounded className="model-card models-error" role="alert">
-      <p className="models-error__message">{message}</p>
-      <Button variant="secondary" onClick={onRetry}>
-        Retry
-      </Button>
-    </Surface>
-  );
+/**
+ * The loaded model first, then everything else in payload order.
+ *
+ * Position is one of the channels that makes the active model findable
+ * without reading (see `ModelEntry`), and it is the only one that works
+ * before the operator's eye has landed anywhere. The sort is stable, so the
+ * order of the inactive models is exactly the order the provider listed
+ * them in - this reorders one entry, it does not re-rank the list.
+ */
+function activeFirst(models: readonly ModelCardData[]): ModelCardData[] {
+  return [...models.filter((model) => model.isActive), ...models.filter((model) => !model.isActive)];
 }
 
 /**
- * Screen 3: Models. Primary tier (always visible, per card): display name,
+ * Screen 3: Models. Primary tier (always visible, per entry): display name,
  * whether it is the loaded model, whether it can be admitted right now,
  * and its context window. Secondary tier (behind "Show capacity details"):
  * the full capacity verdict (reused from `reasonExplanations.ts`), three
@@ -404,6 +461,12 @@ function ModelsError({ message, onRetry }: { message: string; onRetry: () => voi
  * "Show advanced detail" nested inside that): profile, checkpoints, and
  * runtime identity - see `useModelsViewModel`/`deriveModels.ts` for the
  * derivation this renders.
+ *
+ * Sprint 10 changed the composition and nothing else: the six bordered
+ * cards became a list of entries, the badges became a line of words, and
+ * the loaded model became the protagonist of the screen instead of a card
+ * with a "Loaded" pill on it. Every field, every gate, every disabled
+ * reason and every disclosure is still here.
  *
  * There is deliberately no model *lifecycle* state (candidate/qualified/
  * enabled/retired) rendered anywhere on this screen: `edge.Model.State` is
@@ -417,42 +480,50 @@ export function ModelsPage() {
 
   return (
     <Surface as="main" level="canvas" className="models-page" aria-labelledby="models-heading">
-      <h1 id="models-heading" className="models-page__title">
-        Models
-      </h1>
+      <div className="models-page__header">
+        <h1 id="models-heading" className="page-heading">
+          Models
+        </h1>
+        <p className="page-lead">
+          Every action on this page asks the console host to confirm in a native dialog before anything happens.
+          No button here performs the operation by itself.
+        </p>
+      </div>
 
       {vm.state === 'loading' && <ModelsSkeleton />}
 
       {vm.state === 'error' && (
         <div className="models-page__body app-shell__sparse-state">
-          <ModelsError message={vm.message} onRetry={vm.retry} />
+          <Notice
+            tone="danger"
+            role="alert"
+            action={
+              <Button variant="secondary" onClick={vm.retry}>
+                Retry
+              </Button>
+            }
+          >
+            {vm.message}
+          </Notice>
         </div>
       )}
 
       {vm.state === 'empty' && (
         <div className="models-page__body app-shell__sparse-state">
-          <Surface level="subtle" bordered rounded className="model-card models-page__empty">
-            <p>No models are configured on this provider yet.</p>
-          </Surface>
+          <p className="page-empty">No models are configured on this provider yet.</p>
         </div>
       )}
 
       {vm.state === 'populated' && (
         <div className="models-page__body">
-          <p className="models-page__action-note">
-            Every action on this page asks the console host to confirm in a
-            native dialog before anything happens. No button here performs the
-            operation by itself.
-          </p>
           {vm.data.gateBusy && (
-            <Surface level="subtle" bordered rounded className="models-page__gate-banner" role="status">
-              <IconAlertCircle />
-              <span>{vm.data.gateBusyReason}</span>
-            </Surface>
+            <Notice tone="warning" role="status">
+              {vm.data.gateBusyReason}
+            </Notice>
           )}
           <div className="models-page__list">
-            {vm.data.models.map((model) => (
-              <ModelCard key={model.id} model={model} />
+            {activeFirst(vm.data.models).map((model) => (
+              <ModelEntry key={model.id} model={model} />
             ))}
           </div>
         </div>

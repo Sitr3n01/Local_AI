@@ -4,6 +4,19 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import fixture from '../api/__fixtures__/status.sample.json';
 import { ModelsPage } from './ModelsPage';
 
+/*
+ * `.model-entry`, not `.model-card`. Sprint 10 removed the card: a model is
+ * an entry in a list now, separated from its neighbours by a hairline
+ * rather than wrapped in a bordered, rounded surface of its own. The class
+ * was renamed with the thing it names, and these queries follow it.
+ *
+ * Nothing about what is asserted changed. Every scoping query below still
+ * resolves to the one element that contains exactly one model's name,
+ * facts, action and disclosures - which is the property these tests
+ * actually depend on, and the reason they scope at all (six models share
+ * the label "Request load").
+ */
+
 const requestMock = vi.fn();
 
 vi.mock('../api/transport', () => ({
@@ -119,7 +132,7 @@ describe('ModelsPage: the exact experience for a model reporting insufficient_ph
     renderPage();
 
     const gemmaHeading = await screen.findByText('Gemma 4 12B QAT UD Q4_K_XL - 128k context');
-    const card = gemmaHeading.closest('.model-card') as HTMLElement;
+    const card = gemmaHeading.closest('.model-entry') as HTMLElement;
     fireEvent.click(within(card).getByRole('button', { name: 'Show capacity details' }));
 
     // The full sentence renders exactly once - as the secondary tier's
@@ -143,7 +156,7 @@ describe('ModelsPage: capacity ResourceMeter null handling', () => {
     renderPage();
 
     const gemmaHeading = await screen.findByText('Gemma 4 12B QAT UD Q4_K_XL - 128k context');
-    const card = gemmaHeading.closest('.model-card') as HTMLElement;
+    const card = gemmaHeading.closest('.model-entry') as HTMLElement;
     fireEvent.click(within(card).getByRole('button', { name: 'Show capacity details' }));
 
     // "Not measured" (the verdict badge + the track's own label) appears
@@ -159,7 +172,7 @@ describe('ModelsPage: capability flags come from the payload, never a model id',
     renderPage();
 
     const agentHeading = await screen.findByText('Qwen3.8 Agent 128k - Q3_K_XL / KV q4_0 - daily agentic coding');
-    const agentCard = agentHeading.closest('.model-card') as HTMLElement;
+    const agentCard = agentHeading.closest('.model-entry') as HTMLElement;
     fireEvent.click(within(agentCard).getByRole('button', { name: 'Show capacity details' }));
     expect(within(agentCard).getByText('Function calling')).toBeTruthy();
 
@@ -168,7 +181,7 @@ describe('ModelsPage: capability flags come from the payload, never a model id',
     const ornithHeading = screen.getByText(
       'Ornith 1.5 35B-A3B Fast 128k - IQ2_M / KV q4_0 - low-latency coding agent',
     );
-    const ornithCard = ornithHeading.closest('.model-card') as HTMLElement;
+    const ornithCard = ornithHeading.closest('.model-entry') as HTMLElement;
     fireEvent.click(within(ornithCard).getByRole('button', { name: 'Show capacity details' }));
     expect(within(ornithCard).queryByText('Function calling')).toBeNull();
   });
@@ -195,7 +208,7 @@ describe('ModelsPage: action gating', () => {
     renderPage();
 
     const gemmaHeading = await screen.findByText('Gemma 4 12B QAT UD Q4_K_XL - 128k context');
-    const card = gemmaHeading.closest('.model-card') as HTMLElement;
+    const card = gemmaHeading.closest('.model-entry') as HTMLElement;
     expect(within(card).getByRole('button', { name: 'Request switch' })).toBeTruthy();
     expect(within(card).queryByRole('button', { name: 'Request load' })).toBeNull();
   });
@@ -212,7 +225,7 @@ describe('ModelsPage: action gating', () => {
     renderPage();
 
     const gemmaHeading = await screen.findByText('Gemma 4 12B QAT UD Q4_K_XL - 128k context');
-    const card = gemmaHeading.closest('.model-card') as HTMLElement;
+    const card = gemmaHeading.closest('.model-entry') as HTMLElement;
     const button = within(card).getByRole('button', { name: 'Request unload' });
     expect((button as HTMLButtonElement).disabled).toBe(false);
   });
@@ -227,16 +240,16 @@ describe('ModelsPage: the no-native-host refusal has its own distinct state', ()
     // model still shares the "Request load" label but disabled, so this
     // scopes to gemma's own card rather than querying the label globally.
     const gemmaHeading = await screen.findByText('Gemma 4 12B QAT UD Q4_K_XL - 128k context');
-    const card = gemmaHeading.closest('.model-card') as HTMLElement;
+    const card = gemmaHeading.closest('.model-entry') as HTMLElement;
     const button = within(card).getByRole('button', { name: 'Request load' });
     expect((button as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(button);
 
     const outcome = await within(card).findByText(/needs the native console host/);
     expect(outcome.closest('[role="alert"]')).toBeTruthy();
-    expect(card.querySelector('.model-card__action-outcome--no-native-host')).toBeTruthy();
+    expect(card.querySelector('.model-entry__outcome--no-native-host')).toBeTruthy();
     // Never a generic error class for this specific refusal.
-    expect(card.querySelector('.model-card__action-outcome--error')).toBeNull();
+    expect(card.querySelector('.model-entry__outcome--error')).toBeNull();
   });
 });
 
@@ -246,7 +259,7 @@ describe('ModelsPage: advanced tier is nested behind its own toggle', () => {
     renderPage();
 
     const gemmaHeading = await screen.findByText('Gemma 4 12B QAT UD Q4_K_XL - 128k context');
-    const card = gemmaHeading.closest('.model-card') as HTMLElement;
+    const card = gemmaHeading.closest('.model-entry') as HTMLElement;
 
     // Asserted through the accessibility tree rather than by text presence:
     // the panels stay mounted while collapsed so their aria-controls targets

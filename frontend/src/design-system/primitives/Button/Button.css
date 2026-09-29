@@ -85,24 +85,91 @@
   color: var(--color-action-primary);
 }
 
+/* ---- Ghost: the tertiary tier (Sprint 10) ----
+ *
+ * No border and no fill at rest - it costs the composition nothing, which
+ * is the entire reason it exists: before it, a disclosure toggle had to be
+ * `secondary`, so the least important control on a screen was also the only
+ * outlined box on it.
+ *
+ * "Costs nothing at rest" is a statement about paint, not about geometry.
+ * It keeps the transparent 1px border and the shared `min-height`/
+ * `padding-inline` above, so a ghost button occupies exactly the same box
+ * as any other button and nothing shifts when it gains a fill on hover, or
+ * if it is later swapped for a secondary.
+ *
+ * The tints are `--color-state-*` rather than `--color-bg-surface-subtle`
+ * (see semantic.css): subtle is *darker* than its neighbouring grounds in
+ * both themes, so on dark it made hover read as pressed. These composite
+ * over whatever ground the button sits on and always move away from it -
+ * which also means one rule works on the canvas, on the sidebar, and inside
+ * a subtle region, with no per-context override. */
+.ds-button--ghost {
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  border-color: transparent;
+}
+
+.ds-button--ghost:hover:not(:disabled) {
+  background-color: var(--color-state-hover);
+  color: var(--color-text-primary);
+}
+
+/* Pressed is a *different* tint from hover, not the same one plus a nudge:
+ * a ghost control has no border or fill to darken, so if the two shared a
+ * value the only feedback on press would be the half-pixel shift, which is
+ * not a state an operator can see on a click they are already committing
+ * to. */
+.ds-button--ghost:active:not(:disabled) {
+  background-color: var(--color-state-pressed);
+  color: var(--color-text-primary);
+  transform: translateY(0.5px);
+}
+
+.ds-button--ghost.ds-button--selected {
+  background-color: var(--color-state-selected);
+  color: var(--color-text-primary);
+}
+
+.ds-button--ghost:disabled {
+  color: var(--color-text-muted);
+}
+
 /* ---- Focus-visible: an actual offset ring, not merely a colour swap ---- */
 .ds-button:focus-visible {
   outline: 2px solid var(--color-action-primary);
   outline-offset: 2px;
 }
 
-/* ---- Disabled ---- */
+/* ---- Disabled ----
+ *
+ * A blanket `opacity: 0.5` used to sit on every variant here, on top of each
+ * variant's own disabled colours. Measured in dark theme, that put the
+ * primary button's label at about 1.9:1 against its own fill: "Request
+ * switch" was, in practice, unreadable on the five refused models the
+ * Models screen shows at rest. It was never a WCAG failure - 1.4.3 exempts
+ * inactive controls - and it was the wrong outcome anyway. An operator
+ * reading a screen full of refused actions needs to know *which* action is
+ * being refused, and that is the label.
+ *
+ * So the opacity is gone and each variant states its own disabled
+ * treatment, all of them landing on `--color-text-muted` (>=4.5:1 on every
+ * ground in both themes). What says "disabled" is the loss of the fill or
+ * the accent, plus the drop from primary to muted foreground - a difference
+ * in kind, not a wash.
+ */
 .ds-button:disabled {
   cursor: not-allowed;
-  opacity: 0.5;
 }
 
 .ds-button--primary:disabled {
-  background-color: var(--color-border-default);
-  color: var(--color-bg-surface);
+  background-color: var(--color-state-selected);
+  color: var(--color-text-muted);
+  border-color: transparent;
 }
 
 .ds-button--secondary:disabled {
+  background-color: transparent;
   border-color: var(--color-border-subtle);
   color: var(--color-text-muted);
 }

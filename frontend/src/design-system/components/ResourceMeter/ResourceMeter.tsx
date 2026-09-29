@@ -47,14 +47,23 @@ function widthFor(value: number, scale: number): number {
 export function ResourceMeter({ result, className }: ResourceMeterProps) {
   const classes = ['ds-resource-meter'];
   if (className) classes.push(className);
+  // Two forms of the same phrase, on purpose. `heading` stays lower case
+  // because it is spoken mid-sentence inside the `aria-label`s below
+  // ("committed memory headroom: 8.63 GiB available, ..."). `title` is what
+  // is rendered, and it is capitalised here rather than by
+  // `text-transform: uppercase` in CSS: Sprint 10 moved this label off the
+  // uppercase role, which is reserved for short technical abbreviations, and
+  // "committed memory headroom" is a phrase. `capitalize` would have shouted
+  // Every Word Of It.
   const heading = `${result.label} headroom`;
+  const title = heading.charAt(0).toUpperCase() + heading.slice(1);
   const patternId = `ds-resource-meter-hatch-${useId()}`;
 
   if (!result.computable) {
     return (
       <div className={classes.join(' ')}>
         <div className="ds-resource-meter__header">
-          <span className="ds-resource-meter__title">{heading}</span>
+          <span className="ds-resource-meter__title">{title}</span>
           <span className="ds-resource-meter__verdict ds-resource-meter__verdict--unmeasured">
             <IconInfo />
             Not measured
@@ -109,7 +118,7 @@ export function ResourceMeter({ result, className }: ResourceMeterProps) {
   return (
     <div className={classes.join(' ')}>
       <div className="ds-resource-meter__header">
-        <span className="ds-resource-meter__title">{heading}</span>
+        <span className="ds-resource-meter__title">{title}</span>
         <span
           className={`ds-resource-meter__verdict ${fits ? 'ds-resource-meter__verdict--fits' : 'ds-resource-meter__verdict--short'}`}
         >

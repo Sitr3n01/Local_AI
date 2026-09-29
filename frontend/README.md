@@ -247,22 +247,70 @@ exempted in the same file.
 
 ### Palette
 
-Neutrals are a single cool-leaning ramp (hue 222°, not pure grey) with two
-tracks - a light-context track and a separately-designed dark-context track
-(dark is *not* a mathematical inversion: dark grounds are deliberately
-lifted off black, and neighbouring elevation steps are closer together, per
-the brief). Every text/border/status/accent colour was solved by bisecting
-HSL lightness against the *hardest-case* background in its theme (the
-lightest of the four dark-theme grounds, the darkest of the four
-light-theme grounds) until it cleared its WCAG 2.2 target - not picked by
-eye. See `src/design-system/tokens/tokens.test.ts` for the automated check,
-and the PR description / task report for the full contrast-ratio table.
+Neutrals are two separately designed tracks - a light-context one and a
+dark-context one. Dark is *not* a mathematical inversion: dark grounds are
+deliberately lifted off black, and neighbouring elevation steps are closer
+together. Every text/border/status/accent colour was solved against the
+*hardest-case* background in its own theme (the lightest of the four
+dark-theme grounds, the darkest of the four light-theme grounds) until it
+cleared its WCAG 2.2 target - not picked by eye. See
+`src/design-system/tokens/tokens.test.ts` for the automated check.
+
+**Sprint 10 re-solved both tracks.** They were a cool, blue-leaning ramp
+(hue 222° at 15% saturation) with wide steps between the four grounds,
+which is a large part of why the console read as a control panel assembled
+out of boxes: every surface announced itself. Two things changed, and only
+these two - the architecture of the layer is untouched.
+
+1. The steps between the grounds were compressed hard. In light, the sidebar
+   ground and the content ground are now 1.03:1 apart (they were 1.05:1, with
+   a hairline drawn between them as well); in dark, 1.11:1 (was 1.16:1). A
+   boundary at that distance is felt rather than seen, which is the point -
+   the shell separates its regions by tone, alignment and whitespace now, not
+   by a drawn grid.
+2. The hue was quietened to near-neutral: a whisper of warmth in light (hue
+   ~70° at ~2% saturation - paper, not blue paper), a whisper of cool in
+   dark (hue ~225° at ~7%), because a warm dark ground reads as brown
+   rather than as graphite.
+
+Compressing the grounds moves the hardest case for every foreground, so the
+text, border and neutral ramps were re-solved against the new ones and every
+ratio was recomputed rather than assumed. The accent and status *hues* are
+byte-identical to Sprint 2's and were re-verified, not re-picked - nothing in
+this console changed meaning in the repaint. Measured minima after the
+repaint: light text-primary 14.56:1, text-secondary 7.24:1, text-muted
+4.65:1, border-default 3.05:1, every status colour ≥ 4.54:1; dark
+text-primary 12.23:1, text-secondary 8.13:1, text-muted 4.95:1,
+border-default 3.26:1, every status colour ≥ 5.11:1.
+
+Sprint 10 also added three `--color-state-*` interaction tints outside the
+closed seventeen-name colour vocabulary. They are not new colours: each is a
+percentage of `--color-text-primary` over transparent, defined once in
+`:root` and never repeated in the dark blocks, so they resolve per theme on
+their own and always move *away* from whatever ground they composite over.
+Before them, tonal hover reached for `--color-bg-surface-subtle`, which is
+darker than its neighbours in *both* themes - so on dark, every hover read as
+a pressed state.
 
 ### Typography
 
-Roles (`--text-{display,headline,title,body,label,code}-*`) are defined as
-tokens; nothing in `src/features` or `src/pages` is meant to invent its own
-font size. `font-variant-numeric: tabular-nums` is set globally on `body`
+Roles (`--text-{display,headline,title,section,body,caption,label,code}-*`)
+are defined as tokens; nothing in `src/features` or `src/pages` is meant to
+invent its own font size.
+
+`section` (16px semibold) and `caption` (13px medium) are Sprint 10
+additions, and the reason they exist is the more interesting half. The scale
+jumped 14 → 18px with nothing between, so every "section heading" in the
+console reached for the 12px uppercase tracked `label` role instead: there
+was no step that could carry a heading without shouting. The result was
+ACTIVE MODEL, CAPABILITIES, MAINTENANCE, DEPLOYMENT & RELEASE - a
+filing-cabinet label applied to ordinary phrases, every heading on every
+screen at the same weight as every other, and the hierarchy it was supposed
+to create flattened. Section headings are sentence case now, and `label`
+survives reserved for what its treatment actually suits: short technical
+abbreviations rendered in caps. `--tracking-tight` was added at the same time
+and is used only by the two largest roles, where default tracking reads loose
+and slightly clerical. `font-variant-numeric: tabular-nums` is set globally on `body`
 (and on `code`/`pre`/etc.) because this console is full of GiB/queue-depth
 figures that must not jitter in a column.
 
@@ -609,9 +657,176 @@ source:
    the one that can actively mislead - an operator can believe the provider is
    offline while it is serving.
 
+## Visual foundation (Sprint 10)
+
+Sprints 1-9 built a console that worked. It looked like a control panel: four
+screens made of bordered, rounded `Surface` panels, section headings set in
+12px uppercase, a navigation rail fenced off by a vertical hairline, and a
+header whose first statement was `ENVIRONMENT canary`. Every screen was the
+same template with different words in it.
+
+This sprint changed the visual language and, deliberately, nothing else. No
+schema, no command, no transport, no gate, no disclosure, no ARIA contract and
+no rendered datum was altered. What follows is what moved, and why.
+
+### The rule that drove it
+
+**A bordered card is the exception, not the default.** Before writing a
+container, the question is "without this border, would the operator stop
+understanding this grouping?" - and the answer was no almost everywhere.
+Whitespace, alignment, typography and a tonal ground group content perfectly
+well at this density. What survives as a bounded region is the loaded model on
+the Models screen (a tonal ground, no border) and `Notice` (a band with one
+edge rule, no box).
+
+Counting the four page stylesheets: fourteen `Surface bordered rounded` call
+sites are gone, along with three badge-pill rules, one capability-chip
+capsule, and four page-local error-card rules. Five hairlines remain across
+the whole app - between model entries, between runtime blocks, above a ruled
+section, above the advanced disclosure, and under a table header row - plus
+the borders on the request-log table itself.
+
+### The shell
+
+`NavRail` stopped drawing `border-right`. That single line was the console's
+strongest visual statement and it was saying the same thing the tonal step
+already said. Removing it only works because the grounds were compressed at
+the same time (see Palette above): sidebar and canvas are ~1.03:1 apart in
+light, 1.11:1 in dark - felt, not pointed at. The width did not change; 272px
+was never the problem. What changed is that the nav list now takes the free
+vertical space, so the emptiness below the fourth destination is deliberate,
+and is the room a contextual area would occupy later.
+
+The selected destination moved out of accent blue. It used to be a blue tint,
+blue text and a 3px blue inset bar - the loudest element in the shell, for the
+one thing the operator already knows. It now carries four channels, none of
+them accent: a neutral tonal pill, the foreground stepping secondary to
+primary, the weight stepping medium to semibold, and a neutral inset marker on
+the leading edge. That marker is the non-colour channel Sprint 3 added after
+measuring the old tint at 1.25:1 against the rail; Sprint 10 kept the channel
+and changed its colour. Accent blue in this console now means "an action you
+can take", not "where you are".
+
+`TopBar` was a status strip and is now the shell's statement of context. The
+active model's display name is the largest type in the application - larger
+than any page's own `<h1>`, deliberately - with its weights and context window
+on a quiet second line beneath. That inversion is the point: the destination
+you are on is already named twice (the sidebar's selected item, the page
+title), while the model you are acting on was previously named only inside one
+screen. Nothing was dropped to make room. Readiness is still there, now a
+glyph and a word with no capsule drawn around it; the environment is still
+there, still monospace because it is an identifier an operator matches against
+a deployment, one step quieter beside the readiness indicator. The header
+paints no ground and draws no bottom border - it sits on the same canvas as
+the page below it.
+
+`src/features/system-status/activeModel.ts` is the one derivation behind that.
+`deriveOverview` used to inline its own copy of the id lookup; both call this
+now, so there is one answer to "which model is loaded" rather than two to keep
+in step. The lookup is an exact id match, because two models in the fixture
+differ only by a `-256k` suffix and a loose match would confidently attribute
+one model's context window to the other.
+
+One shell change that is easy to miss: `--app-shell-content-max-width` and
+`--app-shell-content-padding-inline`. Every page used to set its own measure
+while the header set none, so - measured in the browser - the header's first
+character began 61px to the left of the page title directly beneath it, on
+every screen and at every window size. Two blocks of text that do not share an
+edge read as two documents. The column is the shell's property now, and the
+header, the stale-data banner and all four page roots resolve through it.
+
+### `ghost`, the tertiary tier
+
+`Button` and `IconButton` gained a `ghost` variant: no border and no fill at
+rest, a tonal hover, a *different* tonal pressed state, the shared
+focus-visible ring, and the shared geometry so nothing shifts when it gains a
+fill. Before it, a disclosure toggle had to be `secondary` - so the least
+important control on a screen was also the only outlined box on it.
+
+Where it is used: the three disclosure toggles (`Show capacity details`,
+`Show advanced detail`, `Show request details`) and the sidebar's collapse
+control. Where it is deliberately *not* used: every model-lifecycle button
+(`Request load`/`unload`/`switch`), the maintenance `Request drain`/`resume`,
+and `Retry`. A control that changes the provider's state must look like one
+before it is hovered.
+
+The blanket `opacity: 0.5` on disabled buttons went at the same time. Measured
+in dark theme it put the primary button's label at about 1.9:1 against its own
+fill - "Request switch" was, in practice, unreadable on the five refused
+models the Models screen shows at rest. It was never a WCAG failure (1.4.3
+exempts inactive controls) and it was the wrong outcome anyway: an operator
+reading a screen full of refused actions needs to know *which* action is being
+refused. Each variant states its own disabled treatment now, all landing on
+`--color-text-muted`, which clears 4.5:1 on every ground in both themes.
+
+### Two new design-system components
+
+Both were extractions, not inventions - the same signal that produced
+`FieldList`.
+
+- **`Notice`** (`design-system/components/Notice/`) - the flat status band, on
+  a tonal ground with a 3px tone-coloured rule down the leading edge and the
+  sentence itself in ordinary body colour. Its call sites: the stale-data
+  banner, the gate-busy banner, four page error states, the two action-outcome
+  refusals, and the one drain consequence that can actively mislead. It sets
+  **no ARIA role of its own** - whether a notice is an `alert`, a `status`, or
+  silent chrome depends on the situation, and only the caller knows.
+  `AppShell`'s stale banner passes none on purpose, for the reason its own doc
+  comment gives.
+- **`StatGroup`** (`design-system/components/StatGroup/`) - a handful of short
+  label/figure pairs side by side. This is the pattern that kept becoming
+  cards. It is a sibling to `FieldList`, not a merge: `FieldList` is a vertical
+  list of many facts about one thing, read by scanning down the label column;
+  this is a horizontal band of a few headline figures, read across. One
+  component doing both would be a `direction` prop hiding two components.
+
+### Four pages, four compositions
+
+`src/pages/page.css` holds the shared grammar - the type roles, the vertical
+rhythm, the one opt-in hairline - so each page's own stylesheet spends itself
+entirely on what makes that page different. Before it, the four screens
+achieved their "personality" by re-declaring the same heading and section
+rules under four class prefixes, which is not four personalities; it is one
+template with four names.
+
+| Screen | Personality | The structural device that makes it so |
+| --- | --- | --- |
+| Overview | Editorial, calm | The only screen using the `display` role: a 32px readiness verdict on open canvas, prose at a 64ch measure beneath it, and exactly one hairline on the whole page. Four bordered panels became zero. |
+| Models | Model-centric | The loaded model is hoisted to the top of the list, labelled "Active model", set on a tonal ground with room around it, and given the largest name on the page. Five channels - position, label, ground, spacing, type size - none of them a colour, so it survives a greyscale print. Six cards became a list of entries separated by hairlines; three badge pills per entry became one line of words. |
+| Activity | Temporal, linear | Four sections read top to bottom as one column. The gate bars halved in height, from a 16px capsule that read as a component to an 8px rule that reads as a measurement. A new always-visible "Latest requests" list - newest first, one line each - is what makes this screen a flow of events rather than an inventory. |
+| System | Dense, technical | The one screen that runs *tighter* than the shared rhythm (`--space-xl` between sections, not `--space-2xl`). Density is the point: an operator here is comparing a commit hash against a deployment. Four bordered sections became three flat ones, and the fourth existed only to hold a single uptime figure, which is a row now. |
+
+That "Latest requests" list needed the only derivation change in this sprint:
+`deriveActivity`'s `events.recent`. It sorts by parsed timestamp, newest
+first, with a stable tie-break on payload order and unparseable timestamps
+last. `entries.slice(-6).reverse()` would give the same answer against today's
+cia-edge, which appends in arrival order - but nothing in the wire contract
+promises that, "newest first" is the ordering a log endpoint naturally drifts
+toward, and a list captioned "latest" that silently shows the oldest six is a
+worse failure than one that shows nothing. Same reasoning as `windowSpanMs`'s
+existing min/max. Times in that list are the machine's local clock, and the
+screen says so, because the full log one disclosure below renders the
+provider's own UTC timestamps verbatim.
+
+### What this sprint deliberately did not do
+
+- **No Chat.** No composer, no message list, no conversation history, no
+  placeholder destination. The rule that a navigation item exists only when a
+  real screen stands behind it is intact - there are still exactly four.
+- **No AI accent.** `--color-accent-ai` is untouched and still unused by any
+  component. No purple, no gradients, no glow. The structure has to work in
+  neutrals first; the identity layer comes later.
+- **No glassmorphism.** No backdrop blur, no translucent panels, no large
+  shadows. Elevation appears only where something genuinely floats, which in
+  this console is still only `Tooltip`.
+- **No font change.** Roboto Flex stays. The visual reference for this pass
+  uses a different face; adopting it would have traded away the one piece of
+  identity this console already owns for a resemblance nobody asked for. What
+  changed is how the face is *used*.
+
 ## Sprint closure status
 
-This checkout represents Sprints 1 through 9.
+This checkout represents Sprints 1 through 10.
 
 One correction to an earlier version of this table. The 2026-08-29 pass that
 added settled-layout-geometry and bitmap assertions to the native harness was
@@ -630,6 +845,7 @@ belongs. Sprint 9 is Documentation and Stabilization, and its evidence is the
 | 6 | Closed | Activity page owns gate, GPU snapshot, and request timeline; System no longer duplicates live activity. |
 | 7 | Closed | Drain/resume maintenance controls live beside the admission gate and use native confirmation through the bridge. |
 | 8 | Closed | Hardening pass unifies maintenance-state labels and moves spoken status updates into one persistent live region. Also closed the visual-audit gap it exposed: the native E2E now checks settled layout geometry and a Win32 bitmap summary of the visible WebView2 content, catching blank/monochrome regressions without a golden screenshot. |
+| 10 | Closed with debt | Visual foundation: card-based composition replaced by a flat, typography-led one; the sidebar structural border removed in favour of a compressed tonal step; the active model promoted to the shell header; `ghost` added as the tertiary control tier; `Notice` and `StatGroup` extracted; the four screens given genuinely different compositions. Typecheck, lint, 315 tests, production build and `verify:prod-bundle` all green. Debt recorded, not resolved: no golden-screenshot regression test exists, so the light/dark visual result of this sprint is verified by inspection in a real browser and by CSS-source assertions, not by CI. |
 | 9 | Closed with debt | Documentation audited against code and corrected; `docs/FRONTEND.md` written as the frontend reference; `THREAT_MODEL.md` amended for the console per ADR 0018's own recorded consequence; NOTICE completed. Debt recorded, not resolved: the source is still untracked and ADR 0018 control 3 is still unimplemented. |
 
 The closure evidence is intentionally not a production promotion. The WebView2

@@ -12,6 +12,7 @@ import {
   TextField,
   Tooltip,
 } from '../design-system/primitives';
+import { Notice, StatGroup } from '../design-system/components';
 import './Gallery.css';
 
 // A marker string unique to this file's source, so
@@ -131,6 +132,13 @@ export function Gallery() {
             {selected ? 'Selected' : 'Not selected'}
           </Button>
         </Row>
+        <Row label="ghost (tertiary) - default / hover me / disabled">
+          <Button variant="ghost">Show capacity details</Button>
+          <Button variant="ghost">Hover or tab to me</Button>
+          <Button variant="ghost" disabled>
+            Disabled
+          </Button>
+        </Row>
         <Row label="sizes">
           <Button size="md">Medium</Button>
           <Button size="sm">Small</Button>
@@ -144,8 +152,42 @@ export function Gallery() {
           <IconButton label="Disabled action" icon={<IconClose />} disabled />
           <IconButton label="Saving" icon={<IconCheck />} loading />
         </Row>
+        <Row label="ghost (tertiary)">
+          <IconButton label="Collapse navigation" icon={<IconClose />} variant="ghost" />
+          <IconButton label="Acknowledged" icon={<IconCheck />} variant="ghost" selected />
+        </Row>
         <Row label="primary">
           <IconButton label="Confirm" icon={<IconCheck />} variant="primary" />
+        </Row>
+      </Section>
+
+      <Section title="Notice">
+        <Row label="info / warning / danger, and danger with an action">
+          <div className="gallery-stack">
+            <Notice tone="info">
+              Draining stops readiness routing, so anything gating traffic on readiness stops sending it here.
+            </Notice>
+            <Notice tone="warning">
+              Showing the last figures received. IA Local is not answering right now.
+            </Notice>
+            <Notice tone="danger">A drain does not survive a restart.</Notice>
+            <Notice tone="danger" action={<Button variant="secondary">Retry</Button>}>
+              IA Local is not reachable right now.
+            </Notice>
+          </div>
+        </Row>
+      </Section>
+
+      <Section title="StatGroup">
+        <Row label="figures, one with a hint">
+          <StatGroup
+            items={[
+              { label: 'Requests', value: 18, mono: true },
+              { label: 'Errors', value: 5, mono: true },
+              { label: 'Slowest', value: '660 ms', mono: true },
+              { label: 'Maintenance state', value: 'Running', hint: 'Serving normally.' },
+            ]}
+          />
         </Row>
       </Section>
 

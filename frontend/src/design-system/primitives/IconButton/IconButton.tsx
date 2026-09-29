@@ -3,7 +3,15 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { IconSpinner } from '../icons';
 import './IconButton.css';
 
-export type IconButtonVariant = 'primary' | 'secondary';
+/**
+ * `ghost` is the tertiary tier, matching `Button`'s own (Sprint 10). It
+ * differs from `secondary` in pressed/selected weight rather than at rest -
+ * this primitive has never drawn a resting border - and exists so an
+ * icon-only tertiary control can *say* it is tertiary at the call site
+ * instead of the reader having to know that `secondary` happens to render
+ * borderless here.
+ */
+export type IconButtonVariant = 'primary' | 'secondary' | 'ghost';
 export type IconButtonSize = 'md' | 'sm';
 
 export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> {

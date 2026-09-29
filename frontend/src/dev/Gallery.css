@@ -112,3 +112,13 @@
   width: 6rem;
   height: 4rem;
 }
+
+/* Sprint 10: the Notice row needs its bands stacked full-width rather than
+   sitting side by side in the row's default inline flow. */
+.gallery-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  width: 100%;
+  min-width: 0;
+}

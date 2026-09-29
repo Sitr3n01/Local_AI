@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { readCss } from './test-utils/readCss';
 import { Button } from './Button/Button';
 import { IconButton } from './IconButton/IconButton';
 import { TextField } from './TextField/TextField';
@@ -62,6 +63,75 @@ describe('Button', () => {
 
     rerender(<Button selected={false}>Toggle</Button>);
     expect(screen.getByRole('button', { name: 'Toggle' }).getAttribute('aria-pressed')).toBe('false');
+  });
+});
+
+/**
+ * The `ghost` tier, added in Sprint 10 for tertiary controls (disclosure
+ * toggles, the sidebar's collapse control).
+ *
+ * Its contract is mostly a *visual* one - no permanent border, no permanent
+ * fill, a real tonal hover and pressed state - so it is asserted against the
+ * stylesheet source, the same technique and for the same reason as
+ * focus-visible.test.ts: jsdom computes no layout and does not implement
+ * `:hover`/`:active`, so a rendered assertion here would either be
+ * unreliable or would silently test nothing.
+ */
+describe('Button: the ghost tier', () => {
+  const css = readCss('design-system/primitives/Button/Button.css');
+
+  /** The body of the first rule whose selector matches exactly, comments stripped. */
+  function ruleBody(selector: string): string {
+    const source = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?:^|[},])\\s*${escaped}\\s*\\{([^}]*)\\}`, 'm').exec(source)?.[1] ?? '';
+  }
+
+  it('renders the variant class so a call site can say "this is tertiary"', () => {
+    render(<Button variant="ghost">Show capacity details</Button>);
+    expect(screen.getByRole('button', { name: 'Show capacity details' }).className).toContain('ds-button--ghost');
+  });
+
+  it('draws no fill and no border at rest', () => {
+    const body = ruleBody('.ds-button--ghost');
+    expect(body).toMatch(/background-color:\s*transparent/);
+    expect(body).toMatch(/border-color:\s*transparent/);
+  });
+
+  it('keeps the shared button geometry, so nothing shifts when it gains a fill on hover', () => {
+    // "Costs nothing at rest" is about paint, not about the box. The
+    // transparent 1px border and the shared min-height live on `.ds-button`
+    // and this variant must not opt out of either.
+    const base = ruleBody('.ds-button');
+    expect(base).toMatch(/border:\s*1px solid transparent/);
+    expect(base).toMatch(/min-height:/);
+    expect(ruleBody('.ds-button--ghost')).not.toMatch(/(^|[\s;])(min-height|padding-inline|border-width):/);
+  });
+
+  it('has a hover state and a *different* pressed state, both from semantic state tints', () => {
+    // If the two shared a value, the only feedback on press would be the
+    // half-pixel shift - which is not a state an operator can see on a click
+    // they are already committing to.
+    const hover = ruleBody('.ds-button--ghost:hover:not(:disabled)');
+    const pressed = ruleBody('.ds-button--ghost:active:not(:disabled)');
+
+    expect(hover).toContain('var(--color-state-hover)');
+    expect(pressed).toContain('var(--color-state-pressed)');
+    expect(hover).not.toContain('var(--color-state-pressed)');
+  });
+
+  it('inherits the shared focus-visible ring rather than defining a quieter one of its own', () => {
+    // A borderless control is exactly the one that must not also have a
+    // quieter focus ring: there is no resting outline for a keyboard
+    // operator to fall back on.
+    expect(ruleBody('.ds-button:focus-visible')).toMatch(/outline:\s*2px solid var\(--color-action-primary\)/);
+    expect(css).not.toMatch(/\.ds-button--ghost:focus-visible/);
+  });
+
+  it('introduces no literal colour - every tint comes from the semantic layer', () => {
+    const ghostRules = css.split('.ds-button--ghost').slice(1).join('');
+    expect(ghostRules).not.toMatch(/#[0-9a-fA-F]{3,8}/);
+    expect(ghostRules).not.toMatch(/(rgb|rgba|hsl|hsla)\(/);
   });
 });
 

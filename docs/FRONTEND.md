@@ -170,11 +170,35 @@ Three layers, and a component may only reach the middle one.
    redefines the same tokens again so an explicit choice wins in both
    directions. No component branches on theme anywhere in this codebase.
 3. **Component tokens** — declared next to the one component that needs them.
-   `AppShell.css` holds the only two, for the rail's collapsed and expanded
-   widths.
+   `AppShell.css` holds all four: the sidebar's collapsed and expanded widths,
+   and (added by the Sprint 10 visual foundation) the shared content column's
+   max width and inline inset, which the header, the stale-data banner and all
+   four page roots resolve through so they share one left edge.
 
-Neutrals are a single cool-leaning ramp (hue 222°) with two separately
-designed tracks; dark is not a mathematical inversion of light.
+Neutrals are two separately designed tracks — dark is not a mathematical
+inversion of light. Sprint 10 re-solved both. The grounds were a cool,
+blue-leaning ramp (hue 222°, 15% saturation) with wide steps; they are now
+near-neutral (a whisper of warmth in light, a whisper of cool in dark) with
+the steps between them compressed hard — about 1.03:1 between the sidebar and
+the canvas in light, 1.11:1 in dark. That compression is what let the shell
+drop its structural borders: the boundary is carried by tone, alignment and
+whitespace instead of by a drawn line. Every foreground was re-verified
+against the new hardest-case ground in its own theme (in light, the darkest
+of the four; in dark, the lightest) rather than assumed to still clear.
+
+Sprint 10 also added, outside the closed seventeen-name colour vocabulary,
+three `--color-state-*` interaction tints. They are not new colours: each is a
+percentage of `--color-text-primary` over transparent, so they resolve per
+theme automatically and always move *away* from whatever ground they composite
+over. Before them, tonal hover reached for `--color-bg-surface-subtle`, which
+is darker than its neighbours in both themes — so in dark mode every hover
+read as a pressed state.
+
+Two type roles were added at the same time, `--text-section-*` (16px semibold)
+and `--text-caption-*` (13px medium), to close the 14→18px gap that was
+pushing every section heading in the console into the 12px uppercase tracked
+`label` role. `label` survives, now reserved for what its treatment suits:
+short technical abbreviations rendered in caps.
 
 Stylelint bans literal hex and `rgb()`/`rgba()`/`hsl()`/`hsla()` across
 `design-system/primitives`, `design-system/components`, `features`, `pages`
@@ -186,17 +210,31 @@ and `app`. `foundation.css` is explicitly exempt.
 | --- | --- | --- |
 | Primitives | `Surface`, `Button`, `IconButton`, `TextField`, `Divider`, `Tooltip`, `Skeleton` | Stable. The DS 0.1 set; treat their props as a contract. |
 | Icons | 11 hand-authored inline SVGs, 24×24, 1.5px stroke, `currentColor` | Stable. Add one here rather than inlining SVG in a page. |
-| Components | `ResourceMeter` | Provisional — one member, one consumer (Models). Its API has not been pressure-tested by a second caller. |
+| Components | `ResourceMeter`, `FieldList`, `Notice`, `StatGroup` | Mixed. `ResourceMeter` still has one consumer (Models). `FieldList` has three (Models, Activity, System). `Notice` and `StatGroup` are Sprint 10 extractions with six and three call sites respectively — see below. |
 
 `TextField` is **used by nothing in the four shipped pages.** It exists because
 DS 0.1 called for it and the gallery exercises it. Treat it as unproven under
 real use.
 
-There is one undocumented candidate for promotion: `FieldList`/`Field` is
-defined three separate times, in `ActivityPage`, `ModelsPage` and `SystemPage`.
-Three copies of a label-value list is the signal that a component wants to
-exist; it has not been extracted, and that is a known debt rather than a
-decision.
+That debt is now paid. `FieldList` was extracted from the three byte-identical
+copies in `ActivityPage`/`ModelsPage`/`SystemPage`; Sprint 10 extracted two
+more from the same signal:
+
+- **`Notice`** — the flat status band. Five screens were each hand-rolling one
+  out of a bordered `Surface` with a status-coloured border: the stale-data
+  banner, the gate-busy banner, four page error states, and the two
+  action-outcome refusals. It deliberately sets **no ARIA role of its own** —
+  whether a given notice is an `alert`, a `status`, or silent chrome depends
+  on the situation, and only the caller knows. `AppShell`'s stale banner
+  passes none on purpose.
+- **`StatGroup`** — a handful of short label/figure pairs side by side. This is
+  the pattern that kept becoming cards: Overview rendered its gate occupancy
+  and maintenance state as two bordered panels in a tile grid, Activity
+  rendered its four timeline figures as a bespoke `<dl>`, and both were a
+  caption over a number. It is a sibling to `FieldList`, not a merge of it —
+  `FieldList` is a vertical list of many facts about one thing, read by
+  scanning down the label column; this is a horizontal band of a few headline
+  figures, read across.
 
 ## Adding a component
 

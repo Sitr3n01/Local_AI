@@ -12,13 +12,17 @@
   gap: var(--space-sm);
 }
 
+/* Sentence case (Sprint 10). This carried the 12px uppercase tracked label
+ * treatment, applied to phrases like "committed memory headroom" - the
+ * treatment that belongs to short technical abbreviations, spent on prose.
+ * The capital comes from the component, not from `text-transform`; see
+ * ResourceMeter.tsx for why. */
 .ds-resource-meter__title {
   font-family: var(--font-family-sans);
-  font-size: var(--text-label-size);
-  font-weight: var(--text-label-weight);
-  letter-spacing: var(--text-label-tracking);
-  text-transform: uppercase;
-  color: var(--color-text-muted);
+  font-size: var(--text-caption-size);
+  font-weight: var(--text-caption-weight);
+  line-height: var(--text-caption-line-height);
+  color: var(--color-text-secondary);
 }
 
 .ds-resource-meter__verdict {

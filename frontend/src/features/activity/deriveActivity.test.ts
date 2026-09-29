@@ -260,3 +260,73 @@ describe('deriveActivity: maintenance (Sprint 7)', () => {
     expect(activity.maintenance.rejectedTotal).toBe(4);
   });
 });
+
+describe('deriveActivity: the latest-requests list', () => {
+  it('is newest first regardless of the order the payload happened to arrive in', () => {
+    // The defect this pins in advance: cia-edge appends in arrival order
+    // today, so `entries.slice(-6).reverse()` would pass on real data - and
+    // would silently show the OLDEST six under a heading that says "latest"
+    // the day the endpoint starts sending newest-first, which is the
+    // ordering a log endpoint naturally drifts toward.
+    const status = statusWith({
+      recent_events: [
+        event({ request_id: 'middle', time: '2026-08-27T13:00:02.000Z' }),
+        event({ request_id: 'newest', time: '2026-08-27T13:00:03.000Z' }),
+        event({ request_id: 'oldest', time: '2026-08-27T13:00:01.000Z' }),
+      ],
+    });
+
+    expect(deriveActivity(status).events.recent.map((entry) => entry.request_id)).toEqual([
+      'newest',
+      'middle',
+      'oldest',
+    ]);
+  });
+
+  it('carries at most six entries, while `entries` keeps the whole window', () => {
+    const status = statusWith({
+      recent_events: Array.from({ length: 12 }, (_unused, index) =>
+        event({ request_id: `r${index}`, time: `2026-08-27T13:00:${String(index).padStart(2, '0')}.000Z` }),
+      ),
+    });
+    const activity = deriveActivity(status);
+
+    expect(activity.events.recent).toHaveLength(6);
+    expect(activity.events.entries).toHaveLength(12);
+    expect(activity.events.recent[0]?.request_id).toBe('r11');
+    expect(activity.events.recent[5]?.request_id).toBe('r6');
+  });
+
+  it('sorts entries recorded in the same millisecond by payload order, so they never swap between renders', () => {
+    const status = statusWith({
+      recent_events: [
+        event({ request_id: 'first', time: '2026-08-27T13:00:00.000Z' }),
+        event({ request_id: 'second', time: '2026-08-27T13:00:00.000Z' }),
+      ],
+    });
+
+    expect(deriveActivity(status).events.recent.map((entry) => entry.request_id)).toEqual(['first', 'second']);
+  });
+
+  it('puts entries with an unparseable timestamp last, in payload order, rather than dropping them', () => {
+    // An unreadable clock is not evidence of being recent - but it is also
+    // not a reason to hide that the request happened.
+    const status = statusWith({
+      recent_events: [
+        event({ request_id: 'broken-a', time: 'not-a-timestamp' }),
+        event({ request_id: 'real', time: '2026-08-27T13:00:01.000Z' }),
+        event({ request_id: 'broken-b', time: '' }),
+      ],
+    });
+
+    expect(deriveActivity(status).events.recent.map((entry) => entry.request_id)).toEqual([
+      'real',
+      'broken-a',
+      'broken-b',
+    ]);
+  });
+
+  it('is empty, not undefined, when the window is empty', () => {
+    expect(deriveActivity(statusWith({ recent_events: [] })).events.recent).toEqual([]);
+  });
+});
