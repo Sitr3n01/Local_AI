@@ -2,7 +2,7 @@
   "$schema": "./models.schema.json",
   "schema_version": 1,
   "provider": {
-    "public_model": "gemma4-12b-qat-ud-q4xl",
+    "public_model": "gemma4-12b-qat-ud-q4xl-256k",
     "max_loaded_models": 1
   },
   "dependencies": {
@@ -41,12 +41,12 @@
       "id": "unsloth-runtime-candidate",
       "state": "candidate",
       "engine": "llama.cpp",
-      "version_label": "10068",
-      "build_commit": "87d9271bd",
+      "version_label": "10225",
+      "build_commit": "d2a74a4a3",
       "artifact": {
         "path": "C:\\Users\\Sitr3n\\.unsloth\\llama.cpp\\build\\bin\\Release\\llama-server.exe",
         "bytes": 9728,
-        "sha256": "63CEC0B3248E6794869FD2EF56106D927A208D7D792259EB6419F59CAF365376"
+        "sha256": "7F15112CAD13FF7BB87B1D0E51F641F5183E83050D96870070BCCC1E695ED967"
       },
       "device": {
         "backend": "ROCm",
@@ -118,9 +118,9 @@
         "structured_output": false
       },
       "resources": {
-        "peak_vram_gib": null,
-        "peak_commit_gib": null,
-        "peak_ram_gib": null
+        "peak_vram_gib": 7.8,
+        "peak_commit_gib": 13.49,
+        "peak_ram_gib": 11.703
       }
     },
     {
@@ -147,6 +147,10 @@
       "n_predict": 16384,
       "reasoning_budget": 6144,
       "reasoning_budget_message": "Thinking budget reached. Stop analysing and write the final answer now.",
+      "cache_ram_mib": 8192,
+      "ctx_checkpoints": 32,
+      "checkpoint_min_step": 8192,
+      "cache_idle_slots": true,
       "cache_type_k": "q4_0",
       "cache_type_v": "q4_0",
       "parallel": 1,
@@ -431,6 +435,10 @@
       "max_output_tokens": 8192,
       "n_predict": 8192,
       "compact_threshold_tokens": 23552,
+      "cache_ram_mib": 8192,
+      "ctx_checkpoints": 32,
+      "checkpoint_min_step": 8192,
+      "cache_idle_slots": true,
       "cache_type_k": "q8_0",
       "cache_type_v": "q8_0",
       "parallel": 1,
@@ -483,6 +491,10 @@
       "max_output_tokens": 8192,
       "n_predict": 8192,
       "compact_threshold_tokens": 114688,
+      "cache_ram_mib": 8192,
+      "ctx_checkpoints": 32,
+      "checkpoint_min_step": 8192,
+      "cache_idle_slots": true,
       "cache_type_k": "q4_0",
       "cache_type_v": "q4_0",
       "parallel": 1,
@@ -534,6 +546,10 @@
       "context_tokens": 131072,
       "max_output_tokens": 8192,
       "compact_threshold_tokens": 114688,
+      "cache_ram_mib": 8192,
+      "ctx_checkpoints": 32,
+      "checkpoint_min_step": 8192,
+      "cache_idle_slots": true,
       "cache_type_k": "q4_0",
       "cache_type_v": "q4_0",
       "parallel": 1,
@@ -586,6 +602,10 @@
       "reasoning_budget": 6144,
       "reasoning_budget_message": "Thinking budget reached. Stop analysing and write the final answer now.",
       "compact_threshold_tokens": 221184,
+      "cache_ram_mib": 8192,
+      "ctx_checkpoints": 32,
+      "checkpoint_min_step": 8192,
+      "cache_idle_slots": true,
       "cache_type_k": "q4_0",
       "cache_type_v": "q4_0",
       "parallel": 1,

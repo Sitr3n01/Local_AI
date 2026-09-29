@@ -163,7 +163,7 @@ runtime — or it measures nothing.
 - `local-fast` / Qwen 3.5 4B Q4_K_M and the four additional Qwen/Gemma
   quantizations are canary candidates. They are generated independently and
   remain client-gated until their declared contracts pass.
-- Unsloth runtime `10068 (87d9271bd)`: candidate only; it can replace the AMD baseline only after an independent full comparison.
+- Unsloth runtime `10225 (d2a74a4a3)`: candidate only; it can replace the AMD baseline only after an independent full comparison.
 - `spiritbuun/buun-llama-cpp` (ADR 0010): the qualification path exists and the
   provenance gate passes on commit `799e3995cd4f19aa9f6a3fa9fb5b4674422bf0ee` at
   source level. No runtime entry is in the manifest, because the artifact has not

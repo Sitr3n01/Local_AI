@@ -1,6 +1,6 @@
 {
     "$schema":  "https://opencode.ai/config.json",
-    "model":  "cia-local-canary/gemma4-12b-qat-ud-q4xl",
+    "model":  "cia-local-canary/gemma4-12b-qat-ud-q4xl-256k",
     "enabled_providers":  [
                               "cia-local-canary"
                           ],

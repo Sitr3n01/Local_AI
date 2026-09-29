@@ -6,6 +6,9 @@ Proposed. The MoE profile added here is `candidate` in the `canary` deployment.
 `provider.public_model` still resolves to `gemma4-12b-qat-ud-q4xl` and is not
 changed here.
 
+**2026-09-28:** `provider.public_model` now resolves to
+`gemma4-12b-qat-ud-q4xl-256k` — see the addendum at the end.
+
 Supersedes the "huge context" third of [ADR 0012](0012-three-qwen38-profile-classes-and-the-output-contract.md).
 That ADR's premise — that context is the wrong axis to build a profile on, and
 that a profile should be built on a *job* — is kept, and is in fact the reason
@@ -158,3 +161,24 @@ until the profile was retired first.
   It cost Ornith a point in this comparison. It is filed separately rather than
   fixed here, because changing a grader mid-comparison changes what every
   earlier campaign's report would say.
+
+## Addendum: the public model moves to the 256k profile (2026-09-28)
+
+The separate decision §4 deferred was taken by the operator on 2026-09-28, in a
+different form than §4 suggested. Instead of adding the reasoning budget to the
+128k profile, `provider.public_model` now resolves to
+`gemma4-12b-qat-ud-q4xl-256k`, the profile that already carries it (26/34 →
+31/34 with the budget, measured in §4). It is the same artifact, so no weights
+moved. The 128k profile stays in the manifest as a `candidate`, unchanged.
+
+What the switch costs, all of it measured: +1.9 GiB of VRAM for the larger
+window (a 9.67 GiB peak against 7.8 in the manifest's `resources`); admission
+now requires 26.9 GiB of available commit for the public
+model — its 14.91 GiB peak, the 4 GiB reserve and the 8 GiB host prompt cache it
+now declares (`docs/TUNING.md` §1.4) — where the 128k profile needs 17.5; and a
+prompt that actually fills the window pays the time to first token recorded in
+`docs/reports/FINAL-ROSTER-20260825.md`, 12.7 minutes at 240,000 tokens.
+
+The harness templates in `integrations/` pin the new id. The installed canary
+and any installed harness profile follow only after they are regenerated and
+reinstalled (`New-V2Config.ps1 -Environment Canary -Apply`).
