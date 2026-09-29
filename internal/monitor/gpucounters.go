@@ -1,7 +1,9 @@
 package monitor
 
 import (
+	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 )
 
@@ -75,6 +77,116 @@ func adapterUtilization(engines map[string]float64, adapter string) *float64 {
 		}
 	}
 	return ptr(clampPercent(busiest))
+}
+
+var processInstancePattern = regexp.MustCompile(`^pid_(\d+)_(luid_0x[0-9A-Fa-f]{8}_0x[0-9A-Fa-f]{8}_phys_\d+)$`)
+
+// dedicatedByPID is every process's dedicated memory on one adapter, in bytes.
+func dedicatedByPID(processes map[string]float64, adapter string) map[uint32]float64 {
+	out := make(map[uint32]float64)
+	if adapter == "" {
+		return out
+	}
+	for instance, value := range processes {
+		match := processInstancePattern.FindStringSubmatch(instance)
+		if match == nil || match[2] != adapter {
+			continue
+		}
+		pid, err := strconv.ParseUint(match[1], 10, 32)
+		if err != nil {
+			continue
+		}
+		out[uint32(pid)] += value
+	}
+	return out
+}
+
+// utilizationByPID is each process's busiest engine on one adapter, the same
+// rule adapterUtilization applies to the adapter as a whole: a process
+// saturating the compute engine is busy, whatever its copy engine does.
+func utilizationByPID(engines map[string]float64, adapter string) map[uint32]float64 {
+	perEngine := make(map[uint32]map[string]float64)
+	for instance, value := range engines {
+		match := engineInstancePattern.FindStringSubmatch(instance)
+		if match == nil || match[2] != adapter {
+			continue
+		}
+		pid, err := strconv.ParseUint(match[1], 10, 32)
+		if err != nil {
+			continue
+		}
+		if perEngine[uint32(pid)] == nil {
+			perEngine[uint32(pid)] = make(map[string]float64)
+		}
+		perEngine[uint32(pid)][match[3]] += value
+	}
+	out := make(map[uint32]float64, len(perEngine))
+	for pid, engines := range perEngine {
+		busiest := 0.0
+		for _, value := range engines {
+			if value > busiest {
+				busiest = value
+			}
+		}
+		out[pid] = clampPercent(busiest)
+	}
+	return out
+}
+
+const (
+	// A process is listed when it holds at least this much dedicated memory or
+	// is doing measurable work. The desktop's many small clients stay out.
+	gpuProcessMinMiB  = 100.0
+	gpuProcessMinUtil = 3.0
+	gpuProcessLimit   = 10
+)
+
+// buildGPUProcesses joins the two per-process counters with the process table.
+// path resolves an image path for the processes worth naming, and may return
+// "" for one that cannot be opened.
+func buildGPUProcesses(dedicated, utilization map[uint32]float64, table map[uint32]procEntry, path func(uint32) string) []gpuProcess {
+	pids := make(map[uint32]struct{}, len(dedicated)+len(utilization))
+	for pid := range dedicated {
+		pids[pid] = struct{}{}
+	}
+	for pid := range utilization {
+		pids[pid] = struct{}{}
+	}
+	list := make([]gpuProcess, 0, len(pids))
+	for pid := range pids {
+		mib := dedicated[pid] / bytesPerMiB
+		util, hasUtil := utilization[pid]
+		if mib < gpuProcessMinMiB && !(hasUtil && util >= gpuProcessMinUtil) {
+			continue
+		}
+		entry := table[pid]
+		imagePath := ""
+		if path != nil {
+			imagePath = path(pid)
+		}
+		name := entry.Exe
+		if name == "" && imagePath != "" {
+			name = filepath.Base(imagePath)
+		}
+		if name == "" {
+			name = "PID " + strconv.FormatUint(uint64(pid), 10)
+		}
+		process := gpuProcess{PID: pid, Name: name, Tool: classifyTool(entry.Exe, imagePath), VRAMDedicatedMiB: mib, path: imagePath}
+		if hasUtil {
+			process.GPUUtil = ptr(util)
+		}
+		list = append(list, process)
+	}
+	sort.Slice(list, func(i, j int) bool {
+		if list[i].VRAMDedicatedMiB != list[j].VRAMDedicatedMiB {
+			return list[i].VRAMDedicatedMiB > list[j].VRAMDedicatedMiB
+		}
+		return list[i].PID < list[j].PID
+	})
+	if len(list) > gpuProcessLimit {
+		list = list[:gpuProcessLimit]
+	}
+	return list
 }
 
 // processDedicatedMiB is one process's dedicated memory on one adapter.

@@ -37,6 +37,8 @@
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5L8 5.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
   <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
   <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12.8 7 9.4 12.6h4.2l-1.4 4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-thermo" viewBox="0 0 24 24"><path d="M10 14.4V5.8a2 2 0 1 1 4 0v8.6a4 4 0 1 1-4 0Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8 12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
 </svg>
 
@@ -132,6 +134,18 @@
         <p class="metric-sub" id="gpu-sub">–</p>
         <svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path class="spark-area" id="spark-gpu-area"/><path class="spark-line" id="spark-gpu-line"/></svg>
       </article>
+      <article class="card metric" data-metric="power">
+        <header class="metric-head"><svg class="icon"><use href="#i-power"/></svg><h2>Energia</h2><span class="metric-tag" id="power-tag"></span></header>
+        <p class="metric-value"><span class="num" id="power-value">–</span><span class="unit">W</span></p>
+        <p class="metric-sub" id="power-sub">–</p>
+        <svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path class="spark-area" id="spark-power-area"/><path class="spark-line" id="spark-power-line"/></svg>
+      </article>
+      <article class="card metric" data-metric="temp">
+        <header class="metric-head"><svg class="icon"><use href="#i-thermo"/></svg><h2>Temperatura</h2><span class="metric-tag" id="temp-tag"></span></header>
+        <p class="metric-value"><span class="num" id="temp-value">–</span><span class="unit">°C</span></p>
+        <p class="metric-sub" id="temp-sub">–</p>
+        <svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path class="spark-area" id="spark-temp-area"/><path class="spark-line" id="spark-temp-line"/></svg>
+      </article>
       <article class="card metric" data-metric="vram">
         <header class="metric-head"><svg class="icon"><use href="#i-vram"/></svg><h2>VRAM</h2><span class="metric-tag" id="vram-tag"></span></header>
         <p class="metric-value"><span class="num" id="vram-value">–</span><span class="unit" id="vram-unit">GiB</span></p>
@@ -167,6 +181,30 @@
         <p class="metric-value"><span class="num" id="disk-value">–</span><span class="unit" id="disk-unit">MB/s</span></p>
         <p class="metric-sub" id="disk-sub">–</p>
         <svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path class="spark-area" id="spark-disk-area"/><path class="spark-line" id="spark-disk-line"/></svg>
+      </article>
+    </div>
+
+    <div class="sources-row">
+      <article class="card sources-card">
+        <header class="card-head"><svg class="icon"><use href="#i-cube"/></svg><h2>Fontes de inferência</h2><span class="card-hint" id="sources-hint"></span></header>
+        <div class="source-list" id="source-list"></div>
+        <p class="empty" id="sources-empty">Nenhuma outra ferramenta está usando um modelo neste PC. O painel reconhece LM Studio / Bionic, Ollama, llama.cpp e servidores compatíveis com OpenAI que rodem nesta máquina.</p>
+      </article>
+      <article class="card processes-card">
+        <header class="card-head"><svg class="icon"><use href="#i-gpu"/></svg><h2>Uso da GPU por processo</h2><span class="card-hint" id="processes-hint"></span></header>
+        <div class="table-wrap">
+          <table class="requests processes">
+            <thead>
+              <tr>
+                <th scope="col">Processo</th>
+                <th scope="col" class="n">VRAM</th>
+                <th scope="col" class="n">GPU</th>
+              </tr>
+            </thead>
+            <tbody id="process-body"></tbody>
+          </table>
+          <p class="empty" id="processes-empty">Nenhum processo relevante está usando a GPU.</p>
+        </div>
       </article>
     </div>
 

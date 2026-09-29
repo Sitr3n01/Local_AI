@@ -375,6 +375,106 @@ body[data-monitor="down"] .page {
   align-items: start;
 }
 
+/* Ten cards fill a four-column grid as 4 + 4 + 2 only if the last two are
+   twice as wide; below the width where the grid folds to two columns they are
+   ordinary cards again. */
+@media (min-width: 1001px) {
+  .metrics .metric:nth-child(9),
+  .metrics .metric:nth-child(10) {
+    grid-column: span 2;
+  }
+}
+
+.sources-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.sources-card .card-head,
+.processes-card .card-head {
+  margin-bottom: var(--space-3);
+}
+
+.source-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.source {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.source[data-active="true"] {
+  border-color: var(--accent);
+}
+
+.source-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.source-name {
+  font-weight: 650;
+  font-size: var(--text-lg);
+}
+
+.source-meta,
+.source-usage,
+.source-note {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.source-note {
+  color: var(--ink-soft);
+}
+
+.source-models {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.source-models li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.source-models .model-id {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.source-models .detail {
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.processes .process-name {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.processes .badge {
+  margin-left: var(--space-2);
+}
+
 .context-card {
   display: grid;
   gap: var(--space-4);
@@ -752,6 +852,7 @@ body[data-monitor="down"] .page {
   }
 
   .monitor-row,
+  .sources-row,
   .connection-grid {
     grid-template-columns: minmax(0, 1fr);
   }

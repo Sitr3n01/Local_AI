@@ -287,7 +287,7 @@ func TestDeriveActivityNamesWhatTheServerIsDoing(t *testing.T) {
 		{"nothing loaded", true, &edgeStatus{}, &edgeInference{}, phaseIdle, "", 0},
 		{"no status yet", true, nil, &edgeInference{}, phaseIdle, "", 0},
 	} {
-		got := deriveActivity(tc.reachable, tc.status, tc.inference)
+		got := deriveActivity(tc.reachable, tc.status, tc.inference, nil)
 		if got.Phase != tc.phase || got.Model != tc.model || got.Queued != tc.queued {
 			t.Errorf("%s: got %+v, want phase %q model %q queued %d", tc.name, got, tc.phase, tc.model, tc.queued)
 		}

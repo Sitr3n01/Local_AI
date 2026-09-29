@@ -1,0 +1,872 @@
+package monitor
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+// The cia-edge reports everything about its own traffic, because every request
+// passes through it. Other tools on the same machine do not: a chat app, a
+// second server, a developer's own llama-server. The monitor still has to say
+// what the GPU is doing for them, so it looks for them the way a person would:
+// which programs hold the GPU, which of those listen on a loopback port, and
+// what that port says when asked, read-only, what it is serving.
+//
+// The rules that keep this safe are few. Only loopback is contacted, only with
+// GET, only on ports owned by a process of this user that is a known inference
+// tool or holds real GPU memory, and never with a credential: an API that wants
+// one is reported as protected, not attempted. Responses are bounded, parsed
+// into small fixed shapes, and redirects are not followed.
+
+const (
+	discoveryInterval = 2 * time.Second
+	discoveryTimeout  = 3 * time.Second
+	probeTimeout      = 700 * time.Millisecond
+	maxProbeBody      = 1 << 20
+	maxProbes         = 16
+	maxProbeParallel  = 6
+	maxSourceModels   = 8
+
+	// A tool's processes count as working when their share of the adapter is
+	// at least this. The desktop compositor's idle share is well under it.
+	sourceBusyUtil = 8.0
+	// A process with this much dedicated memory is worth asking what it serves
+	// even when its program is not one the monitor knows.
+	probeMinVRAMMiB = 512.0
+	// A known tool holding this much is reported as a source even when its API
+	// cannot be reached, so its load is not attributed to nothing.
+	sourceMinVRAMMiB = 256.0
+)
+
+const (
+	kindLMStudio         = toolLMStudio
+	kindOllama           = toolOllama
+	kindLlamaCpp         = toolLlamaCpp
+	kindOpenAICompatible = "openai-compatible"
+
+	sourceOK        = "ok"
+	sourceProtected = "protected"
+	sourceNoAPI     = "no-api"
+)
+
+// inferenceSource is one program serving a model on this machine.
+type inferenceSource struct {
+	ID       string `json:"id"`
+	Kind     string `json:"kind"`
+	Label    string `json:"label"`
+	Process  string `json:"process,omitempty"`
+	PID      uint32 `json:"pid"`
+	Endpoint string `json:"endpoint,omitempty"`
+	Status   string `json:"status"`
+	// Models are the models the API says are loaded, or served when it does
+	// not distinguish.
+	Models   []sourceModel `json:"models"`
+	Activity string        `json:"activity"`
+	// ActivityBasis says how Activity was decided: "slots" when the server
+	// reported its own, "gpu" when it is inferred from the tool's share of the
+	// adapter.
+	ActivityBasis    string   `json:"activity_basis,omitempty"`
+	TokensPerSecond  *float64 `json:"tokens_per_second"`
+	VRAMDedicatedMiB *float64 `json:"vram_dedicated_mib"`
+	GPUUtil          *float64 `json:"gpu_util"`
+	Note             string   `json:"note,omitempty"`
+
+	tool string
+}
+
+type sourceModel struct {
+	ID            string   `json:"id"`
+	Arch          string   `json:"arch,omitempty"`
+	Params        string   `json:"params,omitempty"`
+	Quantization  string   `json:"quantization,omitempty"`
+	Type          string   `json:"type,omitempty"`
+	ContextLoaded *int64   `json:"context_loaded"`
+	ContextMax    *int64   `json:"context_max"`
+	SizeBytes     *int64   `json:"size_bytes"`
+	VRAMMiB       *float64 `json:"vram_mib"`
+	// Loaded is nil when the API lists models without saying which are loaded.
+	Loaded *bool `json:"loaded"`
+}
+
+const (
+	activityGenerating = "generating"
+	activityIdle       = "idle"
+)
+
+// hostView is what discovery needs to know about the machine. It is an
+// interface so the logic can be exercised without a machine.
+type hostView interface {
+	processes() map[uint32]procEntry
+	// imagePath is where the process's program lives, or "" when it cannot be
+	// opened. exe is the name the process table gave, which notices a pid that
+	// was reused by another program.
+	imagePath(pid uint32, exe string) string
+	listeners() []tcpListener
+	sameUser(pid uint32) bool
+	// lmStudioState is the endpoint LM Studio's daemon recorded for itself.
+	lmStudioState() (port uint16, pid uint32, ok bool)
+}
+
+// tcpListener is a listening socket reachable through loopback, with the
+// address to connect to.
+type tcpListener struct {
+	Addr netip.Addr
+	Port uint16
+	PID  uint32
+}
+
+type discoverer struct {
+	host      hostView
+	client    *http.Client
+	skipPorts map[uint16]struct{}
+	selfPID   uint32
+	now       func() time.Time
+
+	mu     sync.Mutex
+	latest []inferenceSource
+
+	// Owned by the discovery goroutine.
+	previous map[string]slotObservation
+}
+
+type slotObservation struct {
+	at      time.Time
+	decoded map[int64]int64
+}
+
+func newDiscoverer(host hostView, skipPorts []uint16, selfPID uint32) *discoverer {
+	skip := make(map[uint16]struct{}, len(skipPorts))
+	for _, port := range skipPorts {
+		if port != 0 {
+			skip[port] = struct{}{}
+		}
+	}
+	return &discoverer{
+		host: host,
+		client: &http.Client{
+			Timeout: probeTimeout,
+			// Redirects are how a request meant for one local port ends up
+			// somewhere else; none is followed.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+			Transport: &http.Transport{
+				Proxy:                  nil,
+				DisableKeepAlives:      true,
+				DialContext:            (&net.Dialer{Timeout: probeTimeout}).DialContext,
+				ResponseHeaderTimeout:  probeTimeout,
+				MaxResponseHeaderBytes: 64 << 10,
+			},
+		},
+		skipPorts: skip,
+		selfPID:   selfPID,
+		now:       time.Now,
+		previous:  make(map[string]slotObservation),
+	}
+}
+
+// snapshot is the latest result; the caller must not modify it.
+func (d *discoverer) snapshot() []inferenceSource {
+	if d == nil {
+		return nil
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.latest
+}
+
+// run discovers until ctx ends. gpu gives the collector's latest view of who is
+// using the adapter.
+func (d *discoverer) run(ctx context.Context, gpu func() []gpuProcess) {
+	if d == nil || d.host == nil {
+		return
+	}
+	step := func() {
+		found, cancel := context.WithTimeout(ctx, discoveryTimeout)
+		defer cancel()
+		sources := d.discover(found, gpu())
+		d.mu.Lock()
+		d.latest = sources
+		d.mu.Unlock()
+	}
+	step()
+	ticker := time.NewTicker(discoveryInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			step()
+		}
+	}
+}
+
+type probeTask struct {
+	listener tcpListener
+	exe      string
+	tool     string
+}
+
+type probeResult struct {
+	kind      string
+	models    []sourceModel
+	protected bool
+	slots     *slotState
+}
+
+func (d *discoverer) discover(ctx context.Context, gpu []gpuProcess) []inferenceSource {
+	procs := d.host.processes()
+	lmPort, lmPID, lmKnown := d.host.lmStudioState()
+
+	gpuByPID := make(map[uint32]gpuProcess, len(gpu))
+	for _, process := range gpu {
+		gpuByPID[process.PID] = process
+	}
+
+	// Reachable loopback listeners, one per (process, port).
+	type endpoint struct {
+		pid  uint32
+		port uint16
+	}
+	seen := make(map[endpoint]struct{})
+	var tasks []probeTask
+	classified := make(map[uint32]string)
+	toolOf := func(pid uint32) string {
+		if tool, ok := classified[pid]; ok {
+			return tool
+		}
+		tool := classifyTool(procs[pid].Exe, d.host.imagePath(pid, procs[pid].Exe))
+		classified[pid] = tool
+		return tool
+	}
+	for _, listener := range d.host.listeners() {
+		pid := listener.PID
+		entry, alive := procs[pid]
+		if !alive || pid == d.selfPID {
+			continue
+		}
+		if _, skip := d.skipPorts[listener.Port]; skip {
+			continue
+		}
+		key := endpoint{pid, listener.Port}
+		if _, dup := seen[key]; dup {
+			continue
+		}
+		tool := toolOf(pid)
+		worth := tool != "" || gpuByPID[pid].VRAMDedicatedMiB >= probeMinVRAMMiB || (lmKnown && pid == lmPID && listener.Port == lmPort)
+		if !worth || managedByEdge(procs, pid) || !d.host.sameUser(pid) {
+			continue
+		}
+		seen[key] = struct{}{}
+		tasks = append(tasks, probeTask{listener: listener, exe: entry.Exe, tool: tool})
+	}
+	// Prefer the endpoint LM Studio recorded for itself when several ports of
+	// one process qualify, then the lowest port, so the choice is stable.
+	sort.SliceStable(tasks, func(i, j int) bool {
+		a, b := tasks[i], tasks[j]
+		aLM := lmKnown && a.listener.PID == lmPID && a.listener.Port == lmPort
+		bLM := lmKnown && b.listener.PID == lmPID && b.listener.Port == lmPort
+		if aLM != bLM {
+			return aLM
+		}
+		if a.listener.PID != b.listener.PID {
+			return a.listener.PID < b.listener.PID
+		}
+		return a.listener.Port < b.listener.Port
+	})
+	if len(tasks) > maxProbes {
+		tasks = tasks[:maxProbes]
+	}
+
+	results := make([]probeResult, len(tasks))
+	var wait sync.WaitGroup
+	gate := make(chan struct{}, maxProbeParallel)
+	for index := range tasks {
+		wait.Add(1)
+		gate <- struct{}{}
+		go func(index int) {
+			defer wait.Done()
+			defer func() { <-gate }()
+			results[index] = d.probe(ctx, tasks[index].listener.Addr, tasks[index].listener.Port)
+		}(index)
+	}
+	wait.Wait()
+
+	var sources []inferenceSource
+	covered := make(map[uint32]struct{})
+	coveredTool := make(map[string]struct{})
+	for index, task := range tasks {
+		result := results[index]
+		if result.kind == "" && !result.protected {
+			continue
+		}
+		pid := task.listener.PID
+		if _, done := covered[pid]; done {
+			continue
+		}
+		covered[pid] = struct{}{}
+		kind := result.kind
+		if kind == "" || (kind == kindOpenAICompatible && task.tool != "") {
+			kind = firstNonEmpty(task.tool, kindOpenAICompatible)
+		}
+		source := inferenceSource{
+			ID:       fmt.Sprintf("%s-%d", kind, pid),
+			Kind:     kind,
+			Label:    firstNonEmpty(toolLabel(kind), "Servidor compatível com OpenAI"),
+			Process:  task.exe,
+			PID:      pid,
+			Endpoint: net.JoinHostPort(loopbackName(task.listener.Addr), fmt.Sprint(task.listener.Port)),
+			Status:   sourceOK,
+			Models:   result.models,
+			tool:     firstNonEmpty(task.tool, kind),
+		}
+		if result.protected {
+			source.Status = sourceProtected
+			source.Note = "A API pede uma credencial. O monitor não tem nenhuma e não tenta adivinhar."
+		}
+		d.applyActivity(&source, result.slots, gpu)
+		sources = append(sources, source)
+		coveredTool[source.tool] = struct{}{}
+	}
+
+	// A known tool that holds GPU memory but offers no API we could read is
+	// still a source: its load is real, and saying nothing would attribute it
+	// to nothing.
+	for tool, group := range groupByTool(gpu) {
+		if _, has := coveredTool[tool]; has || group.vram < sourceMinVRAMMiB || tool == "" {
+			continue
+		}
+		if managedGroup(procs, group.pids) {
+			continue
+		}
+		source := inferenceSource{
+			ID:      fmt.Sprintf("%s-%d", tool, group.pids[0]),
+			Kind:    tool,
+			Label:   toolLabel(tool),
+			Process: procs[group.pids[0]].Exe,
+			PID:     group.pids[0],
+			Status:  sourceNoAPI,
+			Models:  []sourceModel{},
+			tool:    tool,
+			Note:    noAPIHint(tool),
+		}
+		d.applyActivity(&source, nil, gpu)
+		sources = append(sources, source)
+	}
+
+	sort.SliceStable(sources, func(i, j int) bool {
+		a, b := sources[i], sources[j]
+		if (a.Activity == activityGenerating) != (b.Activity == activityGenerating) {
+			return a.Activity == activityGenerating
+		}
+		if a.Kind != b.Kind {
+			return a.Kind < b.Kind
+		}
+		return a.PID < b.PID
+	})
+	d.forget(sources)
+	return sources
+}
+
+// forget drops the per-source memory of sources that are gone, so it cannot
+// grow and a returning source does not start from a stale reading.
+func (d *discoverer) forget(sources []inferenceSource) {
+	live := make(map[string]struct{}, len(sources))
+	for _, source := range sources {
+		live[source.ID] = struct{}{}
+	}
+	for id := range d.previous {
+		if _, ok := live[id]; !ok {
+			delete(d.previous, id)
+		}
+	}
+}
+
+type toolGroup struct {
+	pids []uint32
+	vram float64
+}
+
+func groupByTool(gpu []gpuProcess) map[string]toolGroup {
+	groups := make(map[string]toolGroup)
+	for _, process := range gpu {
+		if process.Tool == "" {
+			continue
+		}
+		group := groups[process.Tool]
+		group.pids = append(group.pids, process.PID)
+		group.vram += process.VRAMDedicatedMiB
+		groups[process.Tool] = group
+	}
+	return groups
+}
+
+func managedGroup(procs map[uint32]procEntry, pids []uint32) bool {
+	for _, pid := range pids {
+		if managedByEdge(procs, pid) {
+			return true
+		}
+	}
+	return false
+}
+
+func noAPIHint(tool string) string {
+	switch tool {
+	case toolLMStudio:
+		return "A API local do LM Studio não respondeu. Ative o servidor local para ver qual modelo está carregado."
+	case toolOllama:
+		return "A API do Ollama não respondeu; o processo usa a GPU, mas não foi possível ler o modelo."
+	default:
+		return "Este programa usa a GPU, mas não foi encontrada uma API local para ler o modelo."
+	}
+}
+
+func loopbackName(addr netip.Addr) string {
+	if addr.Is6() {
+		return "::1"
+	}
+	return "127.0.0.1"
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+// applyActivity fills the resource share and the activity of a source. A server
+// that reports its own slots is believed; otherwise the tool's share of the
+// adapter decides, and the page is told that this is an inference.
+func (d *discoverer) applyActivity(source *inferenceSource, slots *slotState, gpu []gpuProcess) {
+	var vram, util float64
+	var hasUtil bool
+	for _, process := range gpu {
+		if process.PID != source.PID && (source.tool == "" || process.Tool != source.tool) {
+			continue
+		}
+		vram += process.VRAMDedicatedMiB
+		if process.GPUUtil != nil {
+			util += *process.GPUUtil
+			hasUtil = true
+		}
+	}
+	if vram > 0 {
+		source.VRAMDedicatedMiB = ptr(vram)
+	}
+	if hasUtil {
+		source.GPUUtil = ptr(clampPercent(util))
+	}
+	source.Activity = activityIdle
+	if slots != nil {
+		source.ActivityBasis = "slots"
+		if slots.processing {
+			source.Activity = activityGenerating
+		}
+		source.TokensPerSecond = d.slotRate(source.ID, slots)
+		return
+	}
+	source.ActivityBasis = "gpu"
+	if hasUtil && util >= sourceBusyUtil {
+		source.Activity = activityGenerating
+	}
+}
+
+// slotRate turns the decoded-token counters of two consecutive looks at a
+// server into a rate. A slot that was not busy at both looks contributes
+// nothing: its counter restarted.
+func (d *discoverer) slotRate(id string, slots *slotState) *float64 {
+	now := d.now()
+	previous, had := d.previous[id]
+	d.previous[id] = slotObservation{at: now, decoded: slots.decoded}
+	if !had || !slots.processing {
+		return nil
+	}
+	elapsed := now.Sub(previous.at).Seconds()
+	if elapsed < 0.5 || elapsed > 10 {
+		return nil
+	}
+	var produced int64
+	for slot, count := range slots.decoded {
+		if before, ok := previous.decoded[slot]; ok && count > before {
+			produced += count - before
+		}
+	}
+	if produced <= 0 {
+		return nil
+	}
+	return ptr(float64(produced) / elapsed)
+}
+
+// ---------------------------------------------------------------- probing
+
+func (d *discoverer) probe(ctx context.Context, addr netip.Addr, port uint16) probeResult {
+	base := "http://" + net.JoinHostPort(loopbackName(addr), fmt.Sprint(port))
+
+	// LM Studio first: its REST API is the only one of these with a route that
+	// no other server answers.
+	status, body, err := d.get(ctx, base+"/api/v0/models")
+	if err == nil && (status == http.StatusUnauthorized || status == http.StatusForbidden) {
+		return probeResult{protected: true}
+	}
+	if err == nil && status == http.StatusOK {
+		if models, ok := parseLMStudioModels(body); ok {
+			return probeResult{kind: kindLMStudio, models: models}
+		}
+	}
+	if status, body, err = d.get(ctx, base+"/api/ps"); err == nil && status == http.StatusOK {
+		if models, ok := parseOllamaProcesses(body); ok {
+			return probeResult{kind: kindOllama, models: models}
+		}
+	}
+	if status, body, err = d.get(ctx, base+"/props"); err == nil && status == http.StatusOK {
+		if models, ok := parseLlamaProps(body); ok {
+			result := probeResult{kind: kindLlamaCpp, models: models}
+			if slotStatus, slotBody, slotErr := d.get(ctx, base+"/slots"); slotErr == nil && slotStatus == http.StatusOK {
+				result.slots = parseLlamaSlots(slotBody)
+			}
+			return result
+		}
+	}
+	if status, body, err = d.get(ctx, base+"/v1/models"); err == nil {
+		switch status {
+		case http.StatusOK:
+			if models, ok := parseOpenAIModels(body); ok {
+				return probeResult{kind: kindOpenAICompatible, models: models}
+			}
+		case http.StatusUnauthorized, http.StatusForbidden:
+			return probeResult{protected: true}
+		}
+	}
+	return probeResult{}
+}
+
+var errBodyTooLarge = errors.New("response larger than the probe limit")
+
+// get reads a bounded body. Any status is returned so the caller can tell a
+// protected API from an absent route.
+func (d *discoverer) get(ctx context.Context, target string) (int, []byte, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return 0, nil, err
+	}
+	request.Header.Set("Accept", "application/json")
+	request.Header.Set("User-Agent", "cia-monitor")
+	response, err := d.client.Do(request)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer response.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(response.Body, maxProbeBody+1))
+	if err != nil {
+		return response.StatusCode, nil, err
+	}
+	if len(body) > maxProbeBody {
+		return response.StatusCode, nil, errBodyTooLarge
+	}
+	return response.StatusCode, body, nil
+}
+
+// ---------------------------------------------------------------- parsers
+
+func int64Ptr(value int64) *int64 { return &value }
+
+func positiveInt(value float64) *int64 {
+	if value <= 0 || value > 1e15 {
+		return nil
+	}
+	return int64Ptr(int64(value))
+}
+
+func boolPtr(value bool) *bool { return &value }
+
+func decodeObject(body []byte) (map[string]json.RawMessage, bool) {
+	body = bytes.TrimSpace(body)
+	if len(body) == 0 || body[0] != '{' {
+		return nil, false
+	}
+	var object map[string]json.RawMessage
+	if json.Unmarshal(body, &object) != nil {
+		return nil, false
+	}
+	return object, true
+}
+
+// parseLMStudioModels reads GET /api/v0/models. Every downloaded model is
+// listed; only the ones in state "loaded" are reported, because the question
+// the page answers is what is in memory.
+func parseLMStudioModels(body []byte) ([]sourceModel, bool) {
+	object, ok := decodeObject(body)
+	if !ok {
+		return nil, false
+	}
+	var list []struct {
+		ID            string  `json:"id"`
+		Type          string  `json:"type"`
+		Arch          string  `json:"arch"`
+		Quantization  string  `json:"quantization"`
+		State         string  `json:"state"`
+		MaxContext    float64 `json:"max_context_length"`
+		LoadedContext float64 `json:"loaded_context_length"`
+	}
+	if json.Unmarshal(object["data"], &list) != nil {
+		return nil, false
+	}
+	// A server that answers this route without any model carrying a state is
+	// some other API that happens to have a /api/v0 path.
+	stateSeen := false
+	for _, entry := range list {
+		if entry.State != "" {
+			stateSeen = true
+		}
+	}
+	if !stateSeen && len(list) > 0 {
+		return nil, false
+	}
+	models := []sourceModel{}
+	for _, entry := range list {
+		if entry.State != "loaded" || entry.ID == "" {
+			continue
+		}
+		models = append(models, sourceModel{
+			ID: entry.ID, Type: entry.Type, Arch: entry.Arch, Quantization: entry.Quantization,
+			ContextLoaded: positiveInt(entry.LoadedContext), ContextMax: positiveInt(entry.MaxContext),
+			Loaded: boolPtr(true),
+		})
+		if len(models) == maxSourceModels {
+			break
+		}
+	}
+	return models, true
+}
+
+// parseOllamaProcesses reads GET /api/ps, the models Ollama holds in memory.
+func parseOllamaProcesses(body []byte) ([]sourceModel, bool) {
+	object, ok := decodeObject(body)
+	if !ok {
+		return nil, false
+	}
+	raw, present := object["models"]
+	if !present {
+		return nil, false
+	}
+	var list []struct {
+		Name          string  `json:"name"`
+		Model         string  `json:"model"`
+		Size          float64 `json:"size"`
+		SizeVRAM      float64 `json:"size_vram"`
+		ContextLength float64 `json:"context_length"`
+		Details       struct {
+			Family            string `json:"family"`
+			ParameterSize     string `json:"parameter_size"`
+			QuantizationLevel string `json:"quantization_level"`
+		} `json:"details"`
+	}
+	if json.Unmarshal(raw, &list) != nil {
+		return nil, false
+	}
+	models := []sourceModel{}
+	for _, entry := range list {
+		id := firstNonEmpty(entry.Name, entry.Model)
+		if id == "" {
+			continue
+		}
+		model := sourceModel{
+			ID: id, Arch: entry.Details.Family, Params: entry.Details.ParameterSize,
+			Quantization: entry.Details.QuantizationLevel, ContextLoaded: positiveInt(entry.ContextLength),
+			SizeBytes: positiveInt(entry.Size), Loaded: boolPtr(true),
+		}
+		if entry.SizeVRAM > 0 {
+			model.VRAMMiB = ptr(entry.SizeVRAM / bytesPerMiB)
+		}
+		models = append(models, model)
+		if len(models) == maxSourceModels {
+			break
+		}
+	}
+	return models, true
+}
+
+var quantPattern = regexp.MustCompile(`(?i)(?:^|[^A-Za-z0-9])(I?Q[1-8]_[A-Z0-9_]+|BF16|F16|F32|MXFP4)(?:[^A-Za-z0-9]|$)`)
+
+// quantFromName recovers a quantization label from a GGUF file name, where the
+// runtime does not report one.
+func quantFromName(name string) string {
+	match := quantPattern.FindStringSubmatch(name)
+	if match == nil {
+		return ""
+	}
+	return strings.ToUpper(match[1])
+}
+
+// fileName is the last element of a path written with either separator, or ""
+// for an empty one. Directories never reach the page.
+func fileName(path string) string {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return ""
+	}
+	return filepath.Base(strings.ReplaceAll(path, `\`, "/"))
+}
+
+// parseLlamaProps reads GET /props of a llama.cpp server. Only the file's base
+// name is kept: the directory it lives in is not the page's business.
+func parseLlamaProps(body []byte) ([]sourceModel, bool) {
+	object, ok := decodeObject(body)
+	if !ok {
+		return nil, false
+	}
+	_, hasSettings := object["default_generation_settings"]
+	_, hasSlots := object["total_slots"]
+	if !hasSettings && !hasSlots {
+		return nil, false
+	}
+	var props struct {
+		ModelPath  string `json:"model_path"`
+		ModelAlias string `json:"model_alias"`
+		Settings   struct {
+			NCtx float64 `json:"n_ctx"`
+		} `json:"default_generation_settings"`
+		TotalSlots float64 `json:"total_slots"`
+	}
+	if json.Unmarshal(body, &props) != nil {
+		return nil, false
+	}
+	file := fileName(props.ModelPath)
+	// Recent builds report the full path as the alias when none was given, so
+	// an alias is trusted only after the same reduction to a file name.
+	id := firstNonEmpty(strings.TrimSuffix(fileName(props.ModelAlias), ".gguf"), strings.TrimSuffix(file, ".gguf"))
+	if id == "" {
+		id = "modelo sem nome"
+	}
+	model := sourceModel{
+		ID: id, Quantization: quantFromName(file), ContextLoaded: positiveInt(props.Settings.NCtx),
+		Loaded: boolPtr(true),
+	}
+	return []sourceModel{model}, true
+}
+
+// slotState is what a llama.cpp server says about its slots.
+type slotState struct {
+	processing bool
+	decoded    map[int64]int64
+}
+
+// parseLlamaSlots reads GET /slots. The route is optional (--no-slots turns it
+// off) and its shape has moved between builds, so anything unexpected is "no
+// slot information" and the activity falls back to the GPU.
+func parseLlamaSlots(body []byte) *slotState {
+	body = bytes.TrimSpace(body)
+	if len(body) == 0 || body[0] != '[' {
+		return nil
+	}
+	var slots []struct {
+		ID           int64           `json:"id"`
+		IsProcessing bool            `json:"is_processing"`
+		NextToken    json.RawMessage `json:"next_token"`
+	}
+	if json.Unmarshal(body, &slots) != nil || len(slots) == 0 {
+		return nil
+	}
+	state := &slotState{decoded: make(map[int64]int64, len(slots))}
+	for _, slot := range slots {
+		if slot.IsProcessing {
+			state.processing = true
+		}
+		state.decoded[slot.ID] = nextTokenDecoded(slot.NextToken)
+	}
+	return state
+}
+
+// nextTokenDecoded reads n_decoded from next_token, which is an object in
+// current builds and a one-element array in older ones.
+func nextTokenDecoded(raw json.RawMessage) int64 {
+	raw = bytes.TrimSpace(raw)
+	if len(raw) == 0 {
+		return 0
+	}
+	type token struct {
+		NDecoded float64 `json:"n_decoded"`
+	}
+	if raw[0] == '[' {
+		var list []token
+		if json.Unmarshal(raw, &list) == nil && len(list) > 0 {
+			return int64(list[0].NDecoded)
+		}
+		return 0
+	}
+	var single token
+	if json.Unmarshal(raw, &single) == nil {
+		return int64(single.NDecoded)
+	}
+	return 0
+}
+
+// parseOpenAIModels reads GET /v1/models. It cannot tell which listed models
+// are in memory, so none is marked loaded.
+func parseOpenAIModels(body []byte) ([]sourceModel, bool) {
+	object, ok := decodeObject(body)
+	if !ok {
+		return nil, false
+	}
+	var list []struct {
+		ID string `json:"id"`
+	}
+	if json.Unmarshal(object["data"], &list) != nil {
+		return nil, false
+	}
+	models := []sourceModel{}
+	for _, entry := range list {
+		if entry.ID == "" {
+			continue
+		}
+		models = append(models, sourceModel{ID: entry.ID})
+		if len(models) == maxSourceModels {
+			break
+		}
+	}
+	return models, true
+}
+
+// lmStudioStateFile reads the endpoint record LM Studio's daemon writes for
+// its own tooling. The file is small and the daemon's, so a large or malformed
+// one is ignored.
+func lmStudioStateFile(path string) (port uint16, pid uint32, ok bool) {
+	info, err := os.Stat(path)
+	if err != nil || info.Size() > 4096 || !info.Mode().IsRegular() {
+		return 0, 0, false
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return 0, 0, false
+	}
+	var record struct {
+		Host string  `json:"host"`
+		PID  float64 `json:"pid"`
+		Port float64 `json:"port"`
+	}
+	if json.Unmarshal(data, &record) != nil || record.Port < 1 || record.Port > 65535 || record.PID < 1 {
+		return 0, 0, false
+	}
+	switch strings.ToLower(record.Host) {
+	case "127.0.0.1", "localhost", "::1", "[::1]":
+	default:
+		return 0, 0, false
+	}
+	return uint16(record.Port), uint32(record.PID), true
+}

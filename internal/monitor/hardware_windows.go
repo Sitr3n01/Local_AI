@@ -33,6 +33,7 @@ var (
 	procGlobalMemoryStatusEx             = kernel32DLL.NewProc("GlobalMemoryStatusEx")
 	procK32GetProcessMemoryInfo          = kernel32DLL.NewProc("K32GetProcessMemoryInfo")
 	procGetLogicalProcessorInformationEx = kernel32DLL.NewProc("GetLogicalProcessorInformationEx")
+	procQueryFullProcessImageNameW       = kernel32DLL.NewProc("QueryFullProcessImageNameW")
 
 	// The adapter's name and size come from the kernel-mode thunks rather than
 	// DXGI: they take the LUID the counters already print, and they are plain
@@ -148,6 +149,8 @@ type windowsSampler struct {
 	counters map[string]uintptr
 	adapters map[string]adapterIdentity
 	machine  machineInfo
+	sensors  sensorReader
+	paths    imagePaths
 }
 
 func newHardwareSampler() hardwareSampler {
@@ -155,6 +158,8 @@ func newHardwareSampler() hardwareSampler {
 		counters: make(map[string]uintptr),
 		adapters: make(map[string]adapterIdentity),
 		machine:  readMachineInfo(),
+		sensors:  newSensorReader(),
+		paths:    imagePaths{known: make(map[uint32]cachedPath)},
 	}
 	var query uintptr
 	if pdhCall(procPdhOpenQueryW, 0, 0, uintptr(unsafe.Pointer(&query))) != 0 {
@@ -186,6 +191,7 @@ func (s *windowsSampler) info() machineInfo { return s.machine }
 func (s *windowsSampler) close() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.sensors.close()
 	if s.query != 0 {
 		pdhCall(procPdhCloseQuery, s.query)
 		s.query = 0
@@ -198,6 +204,7 @@ func (s *windowsSampler) sample(preferredAdapter string) hardwareSample {
 
 	var out hardwareSample
 	readSystemMemory(&out)
+	table := snapshotProcesses()
 
 	var processVRAM map[string]float64
 	if s.query != 0 && pdhCall(procPdhCollectQueryData, s.query) == 0 {
@@ -214,8 +221,14 @@ func (s *windowsSampler) sample(preferredAdapter string) hardwareSample {
 			if identity.totalMiB > 0 {
 				out.VRAMTotalMiB = ptr(identity.totalMiB)
 			}
-			out.GPUUtil = adapterUtilization(formattedArray(s.counters[counterGPUEngine]), adapter)
+			engines := formattedArray(s.counters[counterGPUEngine])
+			out.GPUUtil = adapterUtilization(engines, adapter)
 			processVRAM = formattedArray(s.counters[counterProcessDedicated])
+			out.GPUProcesses = buildGPUProcesses(dedicatedByPID(processVRAM, adapter),
+				utilizationByPID(engines, adapter), table, func(pid uint32) string { return s.paths.lookup(pid, table[pid].Exe) })
+			readings := s.sensors.read(identity.name)
+			out.PowerW, out.GPUTempC, out.GPUHotspotC = readings.PowerW, readings.TempC, readings.HotspotC
+			out.GPUClockMHz, out.MemClockMHz, out.PowerSource = readings.GPUClockMHz, readings.MemClockMHz, readings.Source
 		}
 		if cpu := formattedValue(s.counters[counterCPU]); cpu != nil {
 			out.CPUUtil = ptr(clampPercent(*cpu))
@@ -223,7 +236,7 @@ func (s *windowsSampler) sample(preferredAdapter string) hardwareSample {
 		out.DiskReadBPS = formattedValue(s.counters[counterDiskRead])
 		out.DiskWriteBPS = formattedValue(s.counters[counterDiskWrite])
 	}
-	out.ModelProcess = readModelProcess(processVRAM, out.GPUAdapter)
+	out.ModelProcess = readModelProcess(table, processVRAM, out.GPUAdapter)
 	return out
 }
 
@@ -318,28 +331,21 @@ func readSystemMemory(out *hardwareSample) {
 
 // readModelProcess finds llama-server by image name. It reads sizes only:
 // the process is opened for limited query access, never for reading memory.
-func readModelProcess(processVRAM map[string]float64, adapter string) *processSample {
-	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
-	if err != nil {
-		return nil
-	}
-	defer windows.CloseHandle(snapshot)
-
+func readModelProcess(table map[uint32]procEntry, processVRAM map[string]float64, adapter string) *processSample {
 	var best *processSample
 	count := 0
-	entry := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
-	for err = windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
-		if !strings.EqualFold(windows.UTF16ToString(entry.ExeFile[:]), modelProcessName) {
+	for _, entry := range table {
+		if !strings.EqualFold(entry.Exe, modelProcessName) {
 			continue
 		}
 		count++
-		counters, ok := processMemory(entry.ProcessID)
+		counters, ok := processMemory(entry.PID)
 		if !ok {
 			continue
 		}
 		if best == nil || float64(counters.PrivateUsage) > best.PrivateBytes {
 			best = &processSample{
-				PID:             entry.ProcessID,
+				PID:             entry.PID,
 				WorkingSetBytes: float64(counters.WorkingSetSize),
 				PrivateBytes:    float64(counters.PrivateUsage),
 			}
@@ -351,6 +357,66 @@ func readModelProcess(processVRAM map[string]float64, adapter string) *processSa
 	best.Count = count
 	best.VRAMDedicatedMiB = processDedicatedMiB(processVRAM, best.PID, adapter)
 	return best
+}
+
+// snapshotProcesses is the machine's process table: names and parents, which
+// need no access to any process.
+func snapshotProcesses() map[uint32]procEntry {
+	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return map[uint32]procEntry{}
+	}
+	defer windows.CloseHandle(snapshot)
+	table := make(map[uint32]procEntry, 256)
+	entry := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
+	for err = windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
+		table[entry.ProcessID] = procEntry{PID: entry.ProcessID, PPID: entry.ParentProcessID, Exe: windows.UTF16ToString(entry.ExeFile[:])}
+	}
+	return table
+}
+
+// imagePaths remembers where a process's program lives. Asking means opening
+// the process, so a pid is asked about once per program: a pid reused by another
+// image is noticed by its name changing.
+type imagePaths struct {
+	known map[uint32]cachedPath
+}
+
+type cachedPath struct {
+	exe  string
+	path string
+}
+
+func (p *imagePaths) lookup(pid uint32, exe string) string {
+	if cached, ok := p.known[pid]; ok && cached.exe == exe {
+		return cached.path
+	}
+	if len(p.known) > 4096 {
+		p.known = make(map[uint32]cachedPath)
+	}
+	path := queryImagePath(pid)
+	p.known[pid] = cachedPath{exe: exe, path: path}
+	return path
+}
+
+// queryImagePath asks for the full image name with the least access there is.
+// A process of another account or a protected one refuses, and the caller then
+// works from the name alone.
+func queryImagePath(pid uint32) string {
+	if pid == 0 || procQueryFullProcessImageNameW.Find() != nil {
+		return ""
+	}
+	handle, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return ""
+	}
+	defer windows.CloseHandle(handle)
+	buffer := make([]uint16, windows.MAX_LONG_PATH)
+	size := uint32(len(buffer))
+	if result, _, _ := procQueryFullProcessImageNameW.Call(uintptr(handle), 0, uintptr(unsafe.Pointer(&buffer[0])), uintptr(unsafe.Pointer(&size))); result == 0 {
+		return ""
+	}
+	return windows.UTF16ToString(buffer[:size])
 }
 
 func processMemory(pid uint32) (processMemoryCounters, bool) {

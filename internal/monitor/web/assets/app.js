@@ -415,8 +415,67 @@
     generating: { title: 'Gerando', step: 'generating', tone: 'accent' },
     queued: { title: 'Na fila', step: 'queued', tone: 'warn' },
     ready: { title: 'Pronto', step: 'rest', tone: 'accent' },
-    idle: { title: 'Ocioso', step: 'rest', tone: 'muted' }
+    idle: { title: 'Ocioso', step: 'rest', tone: 'muted' },
+    external: { title: 'Em uso em outra ferramenta', step: null, tone: 'accent' },
+    external_ready: { title: 'Modelo carregado em outra ferramenta', step: 'rest', tone: 'accent' }
   };
+
+  // The edge is what this page was built around; when it is not answering, the
+  // rest of the page still describes the machine, so "edge down" is decided by
+  // the edge's own reachability and not by the phase, which another tool's
+  // activity can now be.
+  function edgeDown(snap) {
+    return !snap.edge || snap.edge.reachable === false;
+  }
+
+  function sourceById(snap, id) {
+    var list = Array.isArray(snap.sources) ? snap.sources : [];
+    for (var index = 0; index < list.length; index++) {
+      if (list[index].id === id) {
+        return list[index];
+      }
+    }
+    return null;
+  }
+
+  function modelDetail(model) {
+    var parts = [];
+    if (model.arch) {
+      parts.push(model.arch);
+    }
+    if (model.params) {
+      parts.push(model.params);
+    }
+    if (model.type && model.type !== 'llm') {
+      parts.push(model.type);
+    }
+    if (isNum(model.context_loaded)) {
+      parts.push('janela ' + tokens(model.context_loaded) + (isNum(model.context_max) && model.context_max > model.context_loaded ? ' de ' + tokens(model.context_max) : ''));
+    } else if (isNum(model.context_max)) {
+      parts.push('até ' + tokens(model.context_max) + ' de contexto');
+    }
+    if (isNum(model.vram_mib)) {
+      parts.push(gibFromMiB(model.vram_mib) + ' GiB na VRAM');
+    }
+    return parts.join(' · ');
+  }
+
+  function externalSummary(snap, external, phase) {
+    var source = sourceById(snap, external.source_id);
+    var model = source && source.models && source.models[0] ? source.models[0] : null;
+    var parts = [];
+    if (model) {
+      parts.push(model.id + (model.quantization ? ' · ' + model.quantization : ''));
+      var detail = modelDetail(model);
+      if (detail) {
+        parts.push(detail);
+      }
+    } else if (source && source.status === 'no-api') {
+      parts.push('modelo não identificado');
+    }
+    parts.push(phase === 'external' ? (external.basis === 'slots' ? 'atividade informada pelo servidor' : 'atividade inferida pelo uso da GPU') : 'aguardando pedidos');
+    return parts.join(' · ');
+  }
 
   var app = {
     snapshot: null,
@@ -445,16 +504,24 @@
     var stateCard = $('state-card');
 
     stateCard.setAttribute('data-phase', phase);
-    setText('rest-label', phase === 'ready' ? 'Pronto' : 'Ocioso');
-    Array.prototype.forEach.call(document.querySelectorAll('.phase-track .badge'), function (badge) {
-      var active = badge.getAttribute('data-step') === meta.step;
-      badge.setAttribute('data-active', active ? 'true' : 'false');
-      setTone(badge, active ? meta.tone : null);
-    });
+    setText('rest-label', phase === 'ready' || phase === 'external_ready' ? 'Pronto' : 'Ocioso');
 
     var modelName = displayName(status, activity.model);
     var title = meta.title;
     var sub = '';
+    var external = activity.external || null;
+    var step = meta.step;
+    if ((phase === 'external' || phase === 'external_ready') && external) {
+      title = (phase === 'external' ? 'Em uso · ' : 'Pronto · ') + external.label;
+      if (phase === 'external' && external.basis === 'slots') {
+        step = 'generating';
+      }
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('.phase-track .badge'), function (badge) {
+      var active = badge.getAttribute('data-step') === step;
+      badge.setAttribute('data-active', active ? 'true' : 'false');
+      setTone(badge, active ? meta.tone : null);
+    });
     switch (phase) {
       case 'offline':
         sub = 'O cia-edge não respondeu em ' + snap.monitor.control_url + '. O monitor tenta de novo a cada segundo.';
@@ -480,6 +547,10 @@
       case 'ready':
         sub = modelName + ' carregado · aguardando requisições.';
         break;
+      case 'external':
+      case 'external_ready':
+        sub = external ? externalSummary(snap, external, phase) : DASH;
+        break;
       default:
         var publicModel = status && status.capacity ? displayName(status, status.capacity.model) : null;
         sub = publicModel ? 'Nenhum modelo carregado · o modelo público, ' + publicModel + ', carrega na primeira requisição.' : 'Nenhum modelo carregado.';
@@ -501,7 +572,14 @@
       show(queueChip, false);
     }
 
-    show('state-facts', !!live);
+    var externalRate = phase === 'external' && external && isNum(external.tokens_per_second) ? external.tokens_per_second : null;
+    show('state-facts', !!live || externalRate !== null);
+    if (!live && externalRate !== null) {
+      setText('fact-output', DASH);
+      setText('fact-rate', rate(externalRate) + ' tok/s');
+      setText('fact-ttft', DASH);
+      setText('fact-elapsed', DASH);
+    }
     if (live) {
       var ceiling = isNum(live.max_output_tokens) ? live.max_output_tokens : null;
       setText('fact-output', int(live.output_tokens) + (ceiling ? ' / ' + tokens(ceiling) : ''));
@@ -521,7 +599,7 @@
       setText(legend, int(live.output_tokens) + ' de ' + int(live.max_output_tokens) + ' tokens de saída (' + percent(ratio) + ')');
       show(legend, true);
       show(progress, true);
-    } else if (phase === 'loading' || phase === 'prompt' || phase === 'working' || (phase === 'generating' && live)) {
+    } else if (phase === 'loading' || phase === 'prompt' || phase === 'working' || phase === 'external' || (phase === 'generating' && live)) {
       progress.setAttribute('data-mode', 'indeterminate');
       setTone(progress, meta.tone);
       bar.style.width = '';
@@ -538,7 +616,10 @@
   function renderNotices(snap, phase) {
     var status = snap.edge.status;
     var notices = [];
-    if (phase !== 'offline') {
+    if (edgeDown(snap) && phase !== 'offline') {
+      notices.push(['info', 'O cia-edge não respondeu em ' + snap.monitor.control_url + '. O painel continua mostrando o que a máquina revela sobre as outras ferramentas.']);
+    }
+    if (!edgeDown(snap)) {
       if (isNum(snap.edge.status_age_ms) && snap.edge.status_age_ms > STALE_STATUS_MS) {
         notices.push(['warn', 'O status do edge está desatualizado: a última resposta foi há ' + duration(snap.edge.status_age_ms) + '.']);
       }
@@ -576,6 +657,17 @@
     } else if (phase === 'offline') {
       tone = 'danger';
       label = 'Edge offline';
+    } else if (phase === 'external') {
+      tone = 'accent';
+      label = 'Em uso';
+      live = true;
+      if (edgeDown(snap)) {
+        hint = 'O cia-edge não responde; o uso vem de outra ferramenta.';
+      }
+    } else if (edgeDown(snap) && phase === 'external_ready') {
+      tone = 'warn';
+      label = 'Edge offline';
+      hint = 'O cia-edge não responde; outra ferramenta mantém um modelo carregado.';
     } else if (phase === 'draining') {
       tone = 'warn';
       label = 'Manutenção';
@@ -641,7 +733,7 @@
     var history = snap.history || {};
     // The edge's verdicts describe the moment they were taken; with the edge
     // gone they would be stale claims about memory, so the cards drop them.
-    var status = snap.activity && snap.activity.phase === 'offline' ? null : snap.edge.status;
+    var status = edgeDown(snap) ? null : snap.edge.status;
     var inference = snap.edge.inference;
     var activity = snap.activity || {};
     var live = activity.live;
@@ -651,7 +743,20 @@
     // Speed: live while tokens arrive, otherwise the last finished request.
     var speedCard = card('speed');
     var recent = inference && Array.isArray(inference.recent) ? inference.recent : [];
-    if (activity.phase === 'generating' && live) {
+    var externalTool = activity.phase === 'external' ? activity.external : null;
+    if (externalTool) {
+      // Another tool: its rate exists only if its server reports slots. Saying
+      // so is better than a dash that looks like a fault.
+      if (isNum(externalTool.tokens_per_second)) {
+        setText('speed-value', rate(externalTool.tokens_per_second));
+        setTag('speed-tag', 'ao vivo', 'accent');
+        setText('speed-sub', externalTool.label + ' · informado pelo servidor');
+      } else {
+        setText('speed-value', DASH);
+        setTag('speed-tag', 'externa', 'muted');
+        setText('speed-sub', externalTool.label + ' não informa a velocidade; aponte a ferramenta para o edge para medir por requisição');
+      }
+    } else if (activity.phase === 'generating' && live) {
       setText('speed-value', rate(live.tokens_per_second));
       setTag('speed-tag', 'ao vivo', 'accent');
       setText('speed-sub', int(live.output_tokens) + ' tokens · 1º em ' + duration(live.ttft_ms));
@@ -664,15 +769,54 @@
       setText('speed-value', DASH);
       setTag('speed-tag', '', null);
       setText('speed-sub', telemetry === 'unavailable' ? 'telemetria indisponível neste edge' :
-        activity.phase === 'offline' ? 'edge offline' : 'nenhuma requisição ainda');
+        edgeDown(snap) ? 'edge offline' : 'nenhuma requisição ainda');
     }
-    speedCard.setAttribute('data-stale', activity.phase === 'offline' ? 'true' : 'false');
+    speedCard.setAttribute('data-stale', edgeDown(snap) && !externalTool ? 'true' : 'false');
     drawSpark('speed', history.tokens_per_second, Math.max(10, seriesMax(history.tokens_per_second) * 1.15));
 
     // GPU
     setText('gpu-value', isNum(hardware.gpu_util) ? int(hardware.gpu_util) : DASH);
     setText('gpu-sub', hardware.gpu_name || 'utilização do motor mais ocupado');
     drawSpark('gpu', history.gpu_util, 100);
+
+    // Power: what the driver says the card draws, and the energy that adds up to.
+    var energy = snap.energy || {};
+    setText('power-value', isNum(hardware.power_w) ? int(hardware.power_w) : DASH);
+    setTag('power-tag', hardware.power_source ? sensorLabel(hardware.power_source) : '', 'muted');
+    if (isNum(hardware.power_w)) {
+      var powerParts = [];
+      if (isNum(energy.session_wh)) {
+        powerParts.push('sessão ' + energyText(energy.session_wh));
+        if (isNum(energy.observed_seconds) && energy.observed_seconds >= 60) {
+          powerParts.push('média ' + int(energy.session_wh * 3600 / energy.observed_seconds) + ' W');
+        }
+      }
+      setText('power-sub', powerParts.join(' · ') || 'consumo da placa');
+    } else {
+      setText('power-sub', hardware.gpu_name ? 'o driver não informa a energia desta GPU' : DASH);
+    }
+    drawSpark('power', history.power_w, Math.max(50, seriesMax(history.power_w) * 1.15));
+
+    // Temperature and clocks, from the same driver reading.
+    var tempCard = card('temp');
+    setText('temp-value', isNum(hardware.gpu_temp_c) ? int(hardware.gpu_temp_c) : DASH);
+    var tempParts = [];
+    if (isNum(hardware.gpu_hotspot_c)) {
+      tempParts.push('ponto quente ' + int(hardware.gpu_hotspot_c) + ' °C');
+    }
+    if (isNum(hardware.gpu_clock_mhz)) {
+      tempParts.push('núcleo ' + nf1.format(hardware.gpu_clock_mhz / 1000) + ' GHz');
+    }
+    setText('temp-sub', tempParts.join(' · ') || (isNum(hardware.gpu_temp_c) ? 'temperatura da GPU' : DASH));
+    // The memory clock is worth having but not worth a truncated line.
+    $('temp-sub').title = isNum(hardware.mem_clock_mhz) ? 'memória ' + nf1.format(hardware.mem_clock_mhz / 1000) + ' GHz' : '';
+    var hot = isNum(hardware.gpu_hotspot_c) ? hardware.gpu_hotspot_c : null;
+    var edgeTemp = isNum(hardware.gpu_temp_c) ? hardware.gpu_temp_c : null;
+    var tempTone = hot !== null ? (hot >= 100 ? 'danger' : hot >= 90 ? 'warn' : null) :
+      edgeTemp !== null ? (edgeTemp >= 85 ? 'danger' : edgeTemp >= 78 ? 'warn' : null) : null;
+    setTone(tempCard, tempTone);
+    setTag('temp-tag', tempTone === 'danger' ? 'muito quente' : tempTone === 'warn' ? 'quente' : '', tempTone);
+    drawSpark('temp', history.gpu_temp_c, Math.max(90, seriesMax(history.gpu_temp_c) * 1.1));
 
     // VRAM
     var vramCard = card('vram');
@@ -812,6 +956,25 @@
     // Without a figure the arc is hidden, not drawn at zero: a round cap on an
     // empty dash would still paint a dot that reads as "0%".
     gauge.setAttribute('visibility', record ? 'visible' : 'hidden');
+    var externalModel = null;
+    if (!record && snap.activity && snap.activity.external) {
+      var externalSource = sourceById(snap, snap.activity.external.source_id);
+      externalModel = externalSource && externalSource.models && externalSource.models[0] && isNum(externalSource.models[0].context_loaded) ?
+        { label: externalSource.label, model: externalSource.models[0] } : null;
+    }
+    if (!record && externalModel) {
+      // A tool that reports the window it loaded, without per-request usage:
+      // the size is known, the occupancy is not.
+      gauge.style.strokeDasharray = '0 314.2';
+      tick.setAttribute('visibility', 'hidden');
+      setText('gauge-number', DASH);
+      setText('gauge-label', tokens(externalModel.model.context_loaded) + ' tokens de janela');
+      setText('context-hint', externalModel.label + ' · janela carregada');
+      setBar('bar-cache', null, DASH);
+      setBar('bar-output', null, DASH);
+      show('bar-compact', false);
+      return;
+    }
     if (!record) {
       gauge.style.strokeDasharray = '0 314.2';
       setText('gauge-number', DASH);
@@ -942,6 +1105,140 @@
     }
   }
 
+  // ------------------------------------------------------------------ sources
+
+  var SOURCE_STATUS = {
+    ok: null,
+    protected: { text: 'API protegida', tone: 'warn' },
+    'no-api': { text: 'sem API', tone: 'muted' }
+  };
+
+  function sensorLabel(source) {
+    return source === 'amd-adl' ? 'AMD' : source;
+  }
+
+  // energyText writes watt-hours the way a power bill would once they add up.
+  function energyText(wh) {
+    if (!isNum(wh)) {
+      return DASH;
+    }
+    if (wh >= 1000) {
+      return nf1.format(wh / 1000) + ' kWh';
+    }
+    return (wh >= 100 ? nf0.format(wh) : nf1.format(wh)) + ' Wh';
+  }
+
+  function sourceCard(source) {
+    var generating = source.activity === 'generating';
+    var statusBadge = SOURCE_STATUS[source.status] || null;
+    var head = [
+      node('span', { className: 'source-name', text: source.label || source.kind })
+    ];
+    if (statusBadge) {
+      head.push(node('span', { className: 'badge', text: statusBadge.text, tone: statusBadge.tone }));
+    }
+    head.push(node('span', {
+      className: 'badge',
+      text: generating ? 'gerando' : 'ocioso',
+      tone: generating ? 'accent' : 'muted',
+      title: source.activity_basis === 'slots' ? 'Informado pelo servidor' : 'Inferido pelo uso da GPU pelo processo'
+    }));
+    var meta = [source.process, source.pid ? 'PID ' + source.pid : '', source.endpoint].filter(Boolean).join(' · ');
+    head.push(node('span', { className: 'source-meta', text: meta }));
+
+    var children = [node('div', { className: 'source-head' }, head)];
+    var models = Array.isArray(source.models) ? source.models : [];
+    if (models.length > 0) {
+      children.push(node('ul', { className: 'source-models' }, models.map(function (model) {
+        var line = [node('span', { className: 'model-id', text: model.id })];
+        if (model.quantization) {
+          line.push(node('span', { className: 'chip', text: model.quantization }));
+        }
+        var detail = modelDetail(model);
+        if (detail) {
+          line.push(node('span', { className: 'detail', text: detail }));
+        }
+        return node('li', {}, line);
+      })));
+    } else if (source.status === 'ok') {
+      children.push(node('p', { className: 'source-note', text: 'Nenhum modelo carregado.' }));
+    }
+    if (source.note) {
+      children.push(node('p', { className: 'source-note', text: source.note }));
+    }
+    var usage = [];
+    if (isNum(source.vram_dedicated_mib)) {
+      usage.push('VRAM ' + gibFromMiB(source.vram_dedicated_mib) + ' GiB');
+    }
+    if (isNum(source.gpu_util)) {
+      usage.push('GPU ' + int(source.gpu_util) + '%');
+    }
+    if (isNum(source.tokens_per_second)) {
+      usage.push(rate(source.tokens_per_second) + ' tok/s');
+    }
+    if (usage.length > 0) {
+      children.push(node('p', { className: 'source-usage', text: usage.join(' · ') }));
+    }
+    return node('div', { className: 'source', data: { active: generating ? 'true' : 'false' } }, children);
+  }
+
+  function renderSources(snap) {
+    var sources = Array.isArray(snap.sources) ? snap.sources : [];
+    var key = JSON.stringify(sources.map(function (source) {
+      return [source.id, source.status, source.activity, source.activity_basis, isNum(source.tokens_per_second) ? Math.round(source.tokens_per_second) : null,
+        isNum(source.vram_dedicated_mib) ? Math.round(source.vram_dedicated_mib / 64) : null, isNum(source.gpu_util) ? Math.round(source.gpu_util / 5) : null,
+        (source.models || []).map(function (model) { return [model.id, model.context_loaded, model.quantization]; })];
+    }));
+    var list = $('source-list');
+    if (list.getAttribute('data-key') !== key) {
+      list.setAttribute('data-key', key);
+      list.replaceChildren.apply(list, sources.map(sourceCard));
+    }
+    show('sources-empty', sources.length === 0);
+    show(list, sources.length > 0);
+    setText('sources-hint', sources.length > 0 ? sources.length + ' ' + plural(sources.length, 'fonte', 'fontes') + ' além do edge' : 'além do edge');
+  }
+
+  function renderProcesses(snap) {
+    var hardware = snap.hardware || {};
+    var processes = Array.isArray(hardware.gpu_processes) ? hardware.gpu_processes : [];
+    var key = JSON.stringify(processes.map(function (process) {
+      return [process.pid, process.name, process.tool, isNum(process.vram_dedicated_mib) ? Math.round(process.vram_dedicated_mib / 16) : null,
+        isNum(process.gpu_util) ? Math.round(process.gpu_util) : null];
+    }));
+    var body = $('process-body');
+    if (body.getAttribute('data-key') !== key) {
+      body.setAttribute('data-key', key);
+      body.replaceChildren.apply(body, processes.map(function (process) {
+        var name = node('td', { className: 'process-name', title: process.name + ' · PID ' + process.pid }, [process.name]);
+        if (process.tool) {
+          name.appendChild(node('span', { className: 'badge', text: toolName(process.tool), tone: 'info' }));
+        }
+        var vram = process.vram_dedicated_mib >= 1024 ? gibFromMiB(process.vram_dedicated_mib) + ' GiB' : int(process.vram_dedicated_mib) + ' MiB';
+        return node('tr', {}, [
+          name,
+          node('td', { className: 'n', text: vram }),
+          node('td', { className: 'n dim', text: isNum(process.gpu_util) ? int(process.gpu_util) + '%' : DASH })
+        ]);
+      }));
+    }
+    show('processes-empty', processes.length === 0);
+    setText('processes-hint', hardware.gpu_name || '');
+  }
+
+  var TOOL_NAMES = {
+    'lm-studio': 'LM Studio',
+    ollama: 'Ollama',
+    'llama.cpp': 'llama.cpp',
+    koboldcpp: 'KoboldCpp',
+    jan: 'Jan',
+    gpt4all: 'GPT4All'
+  };
+
+  function toolName(tool) {
+    return TOOL_NAMES[tool] || tool;
+  }
+
   // ------------------------------------------------------------------ models
 
   var CAPABILITIES = [
@@ -962,7 +1259,7 @@
     var notice = $('models-notice');
     if (!status) {
       setText('models-summary', DASH);
-      setText(notice, snap.activity.phase === 'offline' ? 'O edge está offline e ainda não enviou nenhum status.' : 'Aguardando o status do edge…');
+      setText(notice, edgeDown(snap) ? 'O edge está offline e ainda não enviou nenhum status.' : 'Aguardando o status do edge…');
       show(notice, true);
       $('model-grid').replaceChildren();
       app.modelsKey = '';
@@ -1155,7 +1452,7 @@
     if (!control.available) {
       return CONTROL_REASONS[control.reason] || 'Os controles de modelo estão indisponíveis.';
     }
-    if (activity.phase === 'offline' || !status) {
+    if (edgeDown(snap) || !status) {
       return 'O edge está indisponível.';
     }
     if (app.actionInFlight || operationPending(operation)) {
@@ -1429,7 +1726,7 @@
     var stale = false;
     if (inference) {
       app.lastInference = inference;
-    } else if (snap.activity.phase === 'offline' && app.lastInference) {
+    } else if (edgeDown(snap) && app.lastInference) {
       // Keep the last list on screen while the edge restarts, dimmed.
       inference = app.lastInference;
       stale = true;
@@ -1445,6 +1742,8 @@
     renderMetrics(snap);
     renderContext(snap, inference);
     renderRequests(snap, inference, stale);
+    renderSources(snap);
+    renderProcesses(snap);
     if (currentTab === 'modelos') {
       renderModels(snap);
     }

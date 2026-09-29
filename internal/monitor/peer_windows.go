@@ -25,6 +25,7 @@ var (
 )
 
 const (
+	tcpTableOwnerPIDListener    = 3
 	tcpTableOwnerPIDConnections = 4
 	afInet                      = 2
 	afInet6                     = 23
@@ -99,6 +100,12 @@ func parseTCPRow(family uint32, row []byte) (local, remote netip.AddrPort, pid u
 }
 
 func tcpConnectionTable(family uint32) ([]byte, error) {
+	return tcpTable(family, tcpTableOwnerPIDConnections)
+}
+
+// tcpTable reads one of the kernel's owner-PID TCP tables: established
+// connections, or the sockets that are listening.
+func tcpTable(family, class uint32) ([]byte, error) {
 	if err := procGetExtendedTcpTable.Find(); err != nil {
 		return nil, err
 	}
@@ -111,7 +118,7 @@ func tcpConnectionTable(family uint32) ([]byte, error) {
 			pointer = uintptr(unsafe.Pointer(&buffer[0]))
 		}
 		result, _, _ := procGetExtendedTcpTable.Call(pointer, uintptr(unsafe.Pointer(&size)), 0,
-			uintptr(family), tcpTableOwnerPIDConnections, 0)
+			uintptr(family), uintptr(class), 0)
 		switch result {
 		case 0:
 			if buffer == nil {

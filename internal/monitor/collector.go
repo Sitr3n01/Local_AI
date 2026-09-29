@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"os"
 	"runtime"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -37,7 +39,17 @@ const (
 	phaseQueued     = "queued"     // requests wait for the admission slot
 	phaseReady      = "ready"      // a model is loaded and nothing runs
 	phaseIdle       = "idle"       // nothing is loaded
+
+	// Phases that come from a tool other than the edge. The edge leads whenever
+	// it is doing something; these describe the machine when it is not.
+	phaseExternal      = "external"       // another tool is using the GPU for a model
+	phaseExternalReady = "external_ready" // another tool holds a model and is idle
 )
+
+// energyGap is the longest pause between two power readings that is still
+// integrated. A longer one means the machine slept or the monitor was stopped,
+// and multiplying the last wattage by it would invent energy.
+const energyGap = 5 * time.Second
 
 // Options is what a collector needs to know about its deployment. The URLs are
 // validated by the caller; ControlURL is the only one the monitor contacts over
@@ -54,14 +66,25 @@ type Options struct {
 }
 
 type snapshot struct {
-	GeneratedAt string         `json:"generated_at"`
-	Monitor     monitorInfo    `json:"monitor"`
-	Activity    activity       `json:"activity"`
-	Control     controlView    `json:"control"`
-	Edge        edgeView       `json:"edge"`
-	Hardware    hardwareSample `json:"hardware"`
-	Machine     machineInfo    `json:"machine"`
-	History     historyView    `json:"history"`
+	GeneratedAt string            `json:"generated_at"`
+	Monitor     monitorInfo       `json:"monitor"`
+	Activity    activity          `json:"activity"`
+	Control     controlView       `json:"control"`
+	Edge        edgeView          `json:"edge"`
+	Hardware    hardwareSample    `json:"hardware"`
+	Machine     machineInfo       `json:"machine"`
+	Energy      energyView        `json:"energy"`
+	Sources     []inferenceSource `json:"sources"`
+	History     historyView       `json:"history"`
+}
+
+// energyView is the electricity the GPU has drawn since the monitor started,
+// integrated from its power readings. ObservedSeconds is how much of that time
+// had a reading, so a session average is honest about what it averages.
+type energyView struct {
+	SessionWh       *float64 `json:"session_wh"`
+	ObservedSeconds float64  `json:"observed_seconds"`
+	Since           string   `json:"since"`
 }
 
 type monitorInfo struct {
@@ -89,6 +112,20 @@ type activity struct {
 	Model  string    `json:"model,omitempty"`
 	Queued int64     `json:"queued"`
 	Live   *edgeLive `json:"live,omitempty"`
+	// External is the tool other than the edge that is using or holding a
+	// model, when there is one. It is set beside the edge's own phase, so the
+	// page can say both.
+	External *externalView `json:"external,omitempty"`
+}
+
+type externalView struct {
+	SourceID        string   `json:"source_id"`
+	Kind            string   `json:"kind"`
+	Label           string   `json:"label"`
+	Model           string   `json:"model,omitempty"`
+	Activity        string   `json:"activity"`
+	Basis           string   `json:"basis,omitempty"`
+	TokensPerSecond *float64 `json:"tokens_per_second"`
 }
 
 type historyView struct {
@@ -100,6 +137,8 @@ type historyView struct {
 	RAMUsedBytes       []*float64 `json:"ram_used_bytes"`
 	CommitUsedBytes    []*float64 `json:"commit_used_bytes"`
 	DiskBytesPerSecond []*float64 `json:"disk_bytes_per_second"`
+	PowerW             []*float64 `json:"power_w"`
+	GPUTempC           []*float64 `json:"gpu_temp_c"`
 }
 
 // series is a fixed ring. It never grows, so a monitor left open for a month
@@ -144,8 +183,20 @@ type Collector struct {
 
 	// Owned by the sampling goroutine.
 	history struct {
-		tokens, gpu, vram, shared, cpu, ram, commit, disk series
+		tokens, gpu, vram, shared, cpu, ram, commit, disk, power, temp series
 	}
+	energy struct {
+		wh       float64
+		observed time.Duration
+		at       time.Time
+		seen     bool
+	}
+
+	// sources finds the tools other than the edge; gpuProcs is the sampler's
+	// latest view of who holds the adapter, which is what it looks from.
+	sources  *discoverer
+	gpuMu    sync.Mutex
+	gpuProcs []gpuProcess
 
 	control *controller
 	encoded atomic.Pointer[[]byte]
@@ -155,7 +206,23 @@ type Collector struct {
 func NewCollector(options Options) *Collector {
 	collector := newCollector(options, newHardwareSampler(), time.Now)
 	collector.control = newController(options, collector)
+	collector.sources = newDiscoverer(newHostView(), edgePorts(options), uint32(os.Getpid()))
 	return collector
+}
+
+// edgePorts are the ports the edge answers on. The monitor already reads the
+// control one and never contacts the data one, so discovery leaves both alone.
+func edgePorts(options Options) []uint16 {
+	var ports []uint16
+	for _, address := range []*url.URL{options.ControlURL, options.DataURL} {
+		if address == nil {
+			continue
+		}
+		if port, err := strconv.ParseUint(address.Port(), 10, 16); err == nil {
+			ports = append(ports, uint16(port))
+		}
+	}
+	return ports
 }
 
 func newCollector(options Options, hardware hardwareSampler, now func() time.Time) *Collector {
@@ -212,6 +279,7 @@ func newController(options Options, collector *Collector) *controller {
 func (c *Collector) Run(ctx context.Context) {
 	defer c.hardware.close()
 	go c.pollStatus(ctx)
+	go c.sources.run(ctx, c.gpuProcesses)
 	c.refreshStatus(ctx)
 	c.tick(ctx)
 	ticker := time.NewTicker(sampleInterval)
@@ -232,6 +300,12 @@ func (c *Collector) Snapshot() []byte {
 		return *encoded
 	}
 	return nil
+}
+
+func (c *Collector) gpuProcesses() []gpuProcess {
+	c.gpuMu.Lock()
+	defer c.gpuMu.Unlock()
+	return c.gpuProcs
 }
 
 func (c *Collector) pollStatus(ctx context.Context) {
@@ -303,8 +377,19 @@ func (c *Collector) tick(ctx context.Context) {
 		view.StatusAgeMS = &age
 	}
 
-	current := deriveActivity(view.Reachable, status, inference)
-	c.record(current, sample)
+	c.gpuMu.Lock()
+	c.gpuProcs = sample.GPUProcesses
+	c.gpuMu.Unlock()
+	sources := c.sources.snapshot()
+	if sources == nil {
+		sources = []inferenceSource{}
+	}
+	if sample.GPUProcesses == nil {
+		sample.GPUProcesses = []gpuProcess{}
+	}
+
+	current := deriveActivity(view.Reachable, status, inference, sources)
+	c.record(current, sample, now)
 
 	encoded, err := json.Marshal(snapshot{
 		GeneratedAt: now.UTC().Format(time.RFC3339Nano),
@@ -321,6 +406,8 @@ func (c *Collector) tick(ctx context.Context) {
 		Edge:     view,
 		Hardware: sample,
 		Machine:  c.machine,
+		Energy:   c.energyView(),
+		Sources:  sources,
 		History: historyView{
 			TokensPerSecond:    c.history.tokens.ordered(),
 			GPUUtil:            c.history.gpu.ordered(),
@@ -330,6 +417,8 @@ func (c *Collector) tick(ctx context.Context) {
 			RAMUsedBytes:       c.history.ram.ordered(),
 			CommitUsedBytes:    c.history.commit.ordered(),
 			DiskBytesPerSecond: c.history.disk.ordered(),
+			PowerW:             c.history.power.ordered(),
+			GPUTempC:           c.history.temp.ordered(),
 		},
 	})
 	if err == nil {
@@ -337,7 +426,10 @@ func (c *Collector) tick(ctx context.Context) {
 	}
 }
 
-func (c *Collector) record(current activity, sample hardwareSample) {
+func (c *Collector) record(current activity, sample hardwareSample, now time.Time) {
+	c.history.power.push(sample.PowerW)
+	c.history.temp.push(sample.GPUTempC)
+	c.integrateEnergy(sample.PowerW, now)
 	c.history.tokens.push(generationRate(current))
 	c.history.gpu.push(sample.GPUUtil)
 	c.history.vram.push(sample.VRAMDedicatedMiB)
@@ -368,6 +460,10 @@ func generationRate(current activity) *float64 {
 		return nil
 	case current.Phase == phaseGenerating && current.Live != nil:
 		return current.Live.TokensPerSecond
+	case current.Phase == phaseExternal && current.External != nil:
+		// Another tool's rate is known only when its server reports slots;
+		// otherwise it is unknown, which is not the same as zero.
+		return current.External.TokensPerSecond
 	default:
 		return ptr(0)
 	}
@@ -376,7 +472,30 @@ func generationRate(current activity) *float64 {
 // deriveActivity names what the server is doing, from the most specific
 // evidence to the least. A request in flight outranks the router's state, and
 // the queue is reported beside it rather than hiding it.
-func deriveActivity(reachable bool, status *edgeStatus, inference *edgeInference) activity {
+func deriveActivity(reachable bool, status *edgeStatus, inference *edgeInference, sources []inferenceSource) activity {
+	current := deriveEdgeActivity(reachable, status, inference)
+	external := pickExternal(sources)
+	if external == nil {
+		return current
+	}
+	view := externalOf(external)
+	current.External = &view
+	switch current.Phase {
+	case phaseGenerating, phasePrompt, phaseLoading, phaseWorking, phaseQueued, phaseDraining:
+		// The edge is doing something and leads; the other tool is noted.
+		return current
+	}
+	switch {
+	case view.Activity == activityGenerating:
+		current.Phase, current.Model = phaseExternal, view.Model
+	case current.Phase == phaseOffline || current.Phase == phaseIdle:
+		// The edge has nothing to say and another tool holds a model.
+		current.Phase, current.Model = phaseExternalReady, view.Model
+	}
+	return current
+}
+
+func deriveEdgeActivity(reachable bool, status *edgeStatus, inference *edgeInference) activity {
 	if !reachable {
 		return activity{Phase: phaseOffline}
 	}
@@ -456,4 +575,56 @@ func urlString(value *url.URL) string {
 		return ""
 	}
 	return value.String()
+}
+
+// integrateEnergy adds the interval since the last reading at the power just
+// read. The rectangle rule is what a one-second sampler can honestly claim.
+func (c *Collector) integrateEnergy(power *float64, now time.Time) {
+	previous := c.energy.at
+	c.energy.at = now
+	if power == nil || previous.IsZero() {
+		return
+	}
+	elapsed := now.Sub(previous)
+	if elapsed <= 0 || elapsed > energyGap {
+		return
+	}
+	c.energy.seen = true
+	c.energy.observed += elapsed
+	c.energy.wh += *power * elapsed.Hours()
+}
+
+func (c *Collector) energyView() energyView {
+	view := energyView{Since: c.started.UTC().Format(time.RFC3339Nano), ObservedSeconds: c.energy.observed.Seconds()}
+	if c.energy.seen {
+		view.SessionWh = ptr(c.energy.wh)
+	}
+	return view
+}
+
+// pickExternal chooses the source that best describes what the machine is doing
+// outside the edge: one that is working, else one that holds a model.
+func pickExternal(sources []inferenceSource) *inferenceSource {
+	var holding *inferenceSource
+	for index := range sources {
+		source := &sources[index]
+		if source.Activity == activityGenerating {
+			return source
+		}
+		if holding == nil && len(source.Models) > 0 {
+			holding = source
+		}
+	}
+	return holding
+}
+
+func externalOf(source *inferenceSource) externalView {
+	view := externalView{
+		SourceID: source.ID, Kind: source.Kind, Label: source.Label, Activity: source.Activity,
+		Basis: source.ActivityBasis, TokensPerSecond: source.TokensPerSecond,
+	}
+	if len(source.Models) > 0 {
+		view.Model = source.Models[0].ID
+	}
+	return view
 }

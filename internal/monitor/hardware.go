@@ -18,6 +18,31 @@ type hardwareSample struct {
 	DiskReadBPS      *float64       `json:"disk_read_bytes_per_second"`
 	DiskWriteBPS     *float64       `json:"disk_write_bytes_per_second"`
 	ModelProcess     *processSample `json:"model_process"`
+
+	// Driver-reported readings for the same adapter: what the card draws, how
+	// hot it is and how fast it runs. PowerSource names the interface they came
+	// from and is empty when the driver offered none.
+	PowerW      *float64 `json:"power_w"`
+	GPUTempC    *float64 `json:"gpu_temp_c"`
+	GPUHotspotC *float64 `json:"gpu_hotspot_c"`
+	GPUClockMHz *float64 `json:"gpu_clock_mhz"`
+	MemClockMHz *float64 `json:"mem_clock_mhz"`
+	PowerSource string   `json:"power_source,omitempty"`
+
+	// GPUProcesses is who is using the adapter, whatever program it is. It is
+	// what makes the page independent of the tool running the model.
+	GPUProcesses []gpuProcess `json:"gpu_processes"`
+}
+
+// gpuProcess is one process's share of the adapter. Tool is set when the image
+// is a known inference tool; path is kept for grouping and never sent.
+type gpuProcess struct {
+	PID              uint32   `json:"pid"`
+	Name             string   `json:"name"`
+	Tool             string   `json:"tool,omitempty"`
+	VRAMDedicatedMiB float64  `json:"vram_dedicated_mib"`
+	GPUUtil          *float64 `json:"gpu_util"`
+	path             string
 }
 
 // processSample describes the llama-server process that holds the model. When
