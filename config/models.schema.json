@@ -384,7 +384,7 @@
         },
         "filename": {
           "type": "string",
-          "pattern": "\\.[Gg][Gg][Uu][Ff]$"
+          "pattern": "\\.[Gg][Gg][Uu][Ff](_file)?$"
         },
         "license": {
           "type": "string",
