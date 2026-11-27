@@ -346,6 +346,67 @@ if ($forkSeparation.provider.public_model -ne $manifest.provider.public_model) {
     throw 'Adding the fork runtime changed provider.public_model.'
 }
 
+# A Vulkan runtime is a second backend, not a variant of ROCm: it must name the
+# llama.cpp device it launches on (Vulkan enumerates the integrated GPU too), and
+# a device that names the other backend is refused. The complete shape must be
+# accepted by both halves of the contract first, or the rejections prove nothing.
+function New-V2VulkanManifestForTest {
+    param([Parameter(Mandatory = $true)][object]$Manifest)
+    $candidate = Copy-V2ManifestForSemanticTest -Value $Manifest
+    $vulkan = (@($candidate.runtimes)[0] | ConvertTo-Json -Depth 20 | ConvertFrom-Json)
+    $vulkan.id = 'llama-vulkan-b12811'
+    $vulkan.version_label = 'b12811'
+    $vulkan.build_commit = '00d5c142c'
+    $vulkan.artifact.sha256 = ('3' * 64)
+    $vulkan.device = [pscustomobject]@{
+        backend      = 'Vulkan'
+        llama_device = 'Vulkan0'
+        selector     = 'Vulkan0 (Vulkan1 is the integrated GPU)'
+        gpu          = 'AMD Radeon RX 9070 XT (gfx1201)'
+        vram_mib     = 16304
+    }
+    $vulkan.environment = [pscustomobject]@{}
+    $candidate.runtimes = @($candidate.runtimes) + @($vulkan)
+    return $candidate
+}
+
+$vulkanAccepted = New-V2VulkanManifestForTest -Manifest $manifest
+Assert-V2ManifestSemantics -Manifest $vulkanAccepted
+$vulkanSchemaCases = @(
+    @{ Name = 'complete Vulkan runtime'; Manifest = $vulkanAccepted; Valid = $true },
+    @{ Name = 'Vulkan runtime without llama_device'; Manifest = $null; Valid = $false },
+    @{ Name = 'unknown backend'; Manifest = $null; Valid = $false }
+)
+$withoutDevice = New-V2VulkanManifestForTest -Manifest $manifest
+[void]$withoutDevice.runtimes[-1].device.PSObject.Properties.Remove('llama_device')
+$vulkanSchemaCases[1].Manifest = $withoutDevice
+$unknownBackend = New-V2VulkanManifestForTest -Manifest $manifest
+$unknownBackend.runtimes[-1].device.backend = 'Metal'
+$vulkanSchemaCases[2].Manifest = $unknownBackend
+foreach ($case in $vulkanSchemaCases) {
+    $casePath = Join-Path ([IO.Path]::GetTempPath()) ("cia-vulkan-manifest-{0}.json" -f [Guid]::NewGuid().ToString('N'))
+    try {
+        [IO.File]::WriteAllText($casePath, ($case.Manifest | ConvertTo-Json -Depth 20), [Text.UTF8Encoding]::new($false))
+        $schemaAccepted = $true
+        try {
+            Assert-V2ManifestSchema -ManifestPath $casePath -SchemaPath $SchemaPath -ValidatorPath $SchemaValidatorPath *> $null
+        }
+        catch {
+            $schemaAccepted = $false
+        }
+        if ($schemaAccepted -ne $case.Valid) {
+            throw "JSON Schema verdict for the $($case.Name) was $schemaAccepted, expected $($case.Valid)."
+        }
+    }
+    finally {
+        if (Test-Path -LiteralPath $casePath) { Remove-Item -LiteralPath $casePath -Force }
+    }
+}
+
+$rocmOnVulkanDevice = Copy-V2ManifestForSemanticTest -Value $manifest
+$rocmOnVulkanDevice.runtimes[0].device | Add-Member -NotePropertyName 'llama_device' -NotePropertyValue 'Vulkan0'
+Assert-V2SemanticRejection -Candidate $rocmOnVulkanDevice -ExpectedMessage 'does not name a ROCm device'
+
 $qualifiedFinal = Copy-V2ManifestForSemanticTest -Value $manifest
 $qualifiedFinal.models[0].deployments = @('final')
 $qualifiedFinal.models[0].state = 'qualified'
@@ -376,7 +437,7 @@ if (-not $Quiet) {
         canary_models     = @($manifest.models | Where-Object { $_.deployments -contains 'canary' }).Count
         final_models      = @($manifest.models | Where-Object { $_.deployments -contains 'final' }).Count
         artifacts_hashed  = [bool]$VerifyArtifacts
-        semantic_policy_tests = 39
+        semantic_policy_tests = 44
         fork_runtimes     = @($manifest.runtimes | Where-Object { (Get-V2RuntimeVariant -Runtime $_) -eq 'fork' }).Count
         valid             = $true
     } | ConvertTo-Json -Depth 3

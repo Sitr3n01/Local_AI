@@ -897,6 +897,41 @@ if ($hugeArgv -ccontains 'budget') {
     throw 'The qualification runner emitted the reasoning-budget message as separate tokens again.'
 }
 
+# 16. The device comes from the runtime. A ROCm runtime that does not declare
+#     device.llama_device keeps ROCm0 (section 1 already proves every real
+#     entry's bytes); a Vulkan runtime emits its declared device; a Vulkan
+#     runtime without one, or a device that names the other backend, is refused
+#     rather than silently launched on whatever llama.cpp enumerates first.
+$deviceModel = ($template | ConvertTo-Json -Depth 20 | ConvertFrom-Json)
+$rocmRuntime = ($runtimesById[$deviceModel.runtime] | ConvertTo-Json -Depth 20 | ConvertFrom-Json)
+[void]$rocmRuntime.device.PSObject.Properties.Remove('llama_device')
+$rocmCommand = New-V2LlamaServerCommand -Runtime $rocmRuntime -Model $deviceModel -RouterAPIKeyPath $routerAPIKeyPath
+Assert-Contains -Haystack $rocmCommand -Needle '--device ROCm0 --split-mode none' -Label 'A ROCm runtime without llama_device no longer emits ROCm0.'
+$vulkanRuntime = ($rocmRuntime | ConvertTo-Json -Depth 20 | ConvertFrom-Json)
+$vulkanRuntime.device.backend = 'Vulkan'
+$vulkanRuntime.device | Add-Member -NotePropertyName 'llama_device' -NotePropertyValue 'Vulkan0'
+$vulkanCommand = New-V2LlamaServerCommand -Runtime $vulkanRuntime -Model $deviceModel -RouterAPIKeyPath $routerAPIKeyPath
+Assert-Contains -Haystack $vulkanCommand -Needle '--device Vulkan0 --split-mode none' -Label 'A Vulkan runtime did not emit its declared device.'
+Assert-NotContains -Haystack $vulkanCommand -Needle 'ROCm0' -Label 'A Vulkan runtime still emitted ROCm0.'
+$vulkanBench = New-V2LlamaBenchArguments -Model $deviceModel -TestKind 'tg' -Tokens 16 -Device (Get-V2RuntimeDevice -Runtime $vulkanRuntime)
+if ($vulkanBench[[Array]::IndexOf($vulkanBench, '-dev') + 1] -cne 'Vulkan0') {
+    throw 'llama-bench arguments ignored the runtime device.'
+}
+$undeclared = ($vulkanRuntime | ConvertTo-Json -Depth 20 | ConvertFrom-Json)
+[void]$undeclared.device.PSObject.Properties.Remove('llama_device')
+$refused = $false
+try { [void](Get-V2RuntimeDevice -Runtime $undeclared) } catch { $refused = $true }
+if (-not $refused) {
+    throw 'A Vulkan runtime without device.llama_device was accepted.'
+}
+$crossed = ($rocmRuntime | ConvertTo-Json -Depth 20 | ConvertFrom-Json)
+$crossed.device | Add-Member -NotePropertyName 'llama_device' -NotePropertyValue 'Vulkan0'
+$refused = $false
+try { [void](Get-V2RuntimeDevice -Runtime $crossed) } catch { $refused = $true }
+if (-not $refused) {
+    throw 'A ROCm runtime pointed at a Vulkan device was accepted.'
+}
+
 if (Test-Path -LiteralPath $dryRunRoot) {
     Remove-Item -LiteralPath $dryRunRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
@@ -910,6 +945,7 @@ if (-not $Quiet) {
         argv_quoting_tests    = 5
         request_budget_tests  = 36
         runner_wiring_tests   = 27
+        device_tests          = 6
         valid                 = $true
     } | ConvertTo-Json -Depth 3
 }

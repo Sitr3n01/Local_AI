@@ -371,7 +371,13 @@ is only sound because exactly one model is ever resident.
 
 ## Single GPU
 
-Device selection is `--device ROCm0` with `--split-mode none`, and the VRAM
-budget in the manifest is a single `runtimes[].device.vram_mib`. Multi-GPU is
+Device selection is `--device <runtime's device>` with `--split-mode none`, and
+the VRAM budget in the manifest is a single `runtimes[].device.vram_mib`. The
+device is `runtimes[].device.llama_device`: a ROCm runtime may omit it and gets
+`ROCm0` (which physical card that is stays decided by `HIP_VISIBLE_DEVICES` in
+the runtime's environment), and a Vulkan runtime must declare it, because
+Vulkan enumerates the integrated GPU as well (`Vulkan0` is the RX 9070 XT on the
+reference workstation, `Vulkan1` the iGPU). `Test-V2Manifest.ps1` refuses a
+device whose prefix names the other backend. Multi-GPU is
 out of scope and no speculative abstraction exists for it; extending later means
 making the budget and the device selector plural, which is a contained change.

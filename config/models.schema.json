@@ -338,9 +338,29 @@
             "selector",
             "gpu"
           ],
+          "$comment": "llama_device is the exact value emitted as llama-server --device. A ROCm runtime may omit it and gets ROCm0, which is what every runtime generated before the field existed emitted; a Vulkan runtime must declare it, because Vulkan enumerates the integrated GPU too and the discrete card's index is a property of the machine (Vulkan0 on the reference workstation, Vulkan1 is the iGPU). Test-V2Manifest.ps1 also requires its prefix to match backend.",
+          "if": {
+            "properties": {
+              "backend": {
+                "const": "Vulkan"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "llama_device"
+            ]
+          },
           "properties": {
             "backend": {
-              "const": "ROCm"
+              "enum": [
+                "ROCm",
+                "Vulkan"
+              ]
+            },
+            "llama_device": {
+              "type": "string",
+              "pattern": "^(ROCm|Vulkan)[0-9]+$"
             },
             "selector": {
               "type": "string",

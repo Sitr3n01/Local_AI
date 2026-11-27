@@ -354,6 +354,10 @@ function Assert-V2ManifestSemantics {
         if ($runtime.artifact.sha256 -notmatch '^[A-Fa-f0-9]{64}$') {
             throw "Runtime '$($runtime.id)' has an invalid SHA-256."
         }
+        # The schema requires llama_device on a Vulkan runtime and its shape;
+        # this adds that its prefix names the declared backend, so a ROCm
+        # runtime cannot be pointed at a Vulkan device by a typo.
+        [void](Get-V2RuntimeDevice -Runtime $runtime)
 
         # Provenance rules. The JSON Schema already refuses a fork without
         # provenance and a revision that is not a full commit; these restate the
@@ -743,7 +747,13 @@ function New-V2LlamaServerArguments {
         [switch]$IncludeMetrics,
         [switch]$IncludeNoWebui,
         [string]$RouterAPIKeyPath = '',
-        [switch]$DisableLog
+        [switch]$DisableLog,
+
+        # The runtime's device (Get-V2RuntimeDevice). The default is what every
+        # caller emitted before backends other than ROCm could be declared, so a
+        # benchmark runner that passes only a model keeps its command line.
+        [ValidatePattern('^(ROCm|Vulkan)[0-9]+$')]
+        [string]$Device = 'ROCm0'
     )
 
     $arguments = [System.Collections.Generic.List[string]]::new()
@@ -758,7 +768,7 @@ function New-V2LlamaServerArguments {
             '--host', '127.0.0.1',
             '--port', $Port,
             '--alias', $Alias,
-            '--device', 'ROCm0',
+            '--device', $Device,
             '--split-mode', 'none',
             '--gpu-layers', [string]$Model.gpu_layers,
             '--flash-attn', 'on',
@@ -902,8 +912,35 @@ function New-V2LlamaServerCommand {
     )
 
     $arguments = @([string]$Runtime.artifact.path) + @(New-V2LlamaServerArguments -Model $Model `
-            -RouterAPIKeyPath $RouterAPIKeyPath -IncludeJinja -IncludeWarmup -IncludeMetrics -IncludeNoWebui -DisableLog)
+            -RouterAPIKeyPath $RouterAPIKeyPath -IncludeJinja -IncludeWarmup -IncludeMetrics -IncludeNoWebui -DisableLog `
+            -Device (Get-V2RuntimeDevice -Runtime $Runtime))
     return ConvertTo-V2CommandLine -Arguments $arguments
+}
+
+# The llama.cpp device a runtime's models are launched on. A ROCm runtime that
+# does not declare device.llama_device keeps ROCm0, the value every deployment
+# emitted before the field existed (which physical card that is stays decided by
+# HIP_VISIBLE_DEVICES in runtime.environment). Any other backend must name its
+# device, because llama.cpp's numbering there includes the integrated GPU.
+function Get-V2RuntimeDevice {
+    param(
+        [Parameter(Mandatory = $true)]
+        [object]$Runtime
+    )
+
+    $backend = [string]$Runtime.device.backend
+    $declared = $Runtime.device.PSObject.Properties['llama_device']
+    if ($null -eq $declared -or [string]::IsNullOrWhiteSpace([string]$declared.Value)) {
+        if ($backend -ne 'ROCm') {
+            throw "Runtime '$($Runtime.id)' uses backend '$backend' and must declare device.llama_device."
+        }
+        return 'ROCm0'
+    }
+    $device = [string]$declared.Value
+    if ($device -notmatch '^(ROCm|Vulkan)[0-9]+$' -or -not $device.StartsWith($backend, [StringComparison]::Ordinal)) {
+        throw "Runtime '$($Runtime.id)' declares device.llama_device '$device', which does not name a $backend device."
+    }
+    return $device
 }
 
 function New-V2BenchmarkModelSpec {
@@ -973,13 +1010,15 @@ function New-V2LlamaBenchArguments {
         [Parameter(Mandatory = $true)][int]$Tokens,
         [int]$Depth = 0,
         [int]$Repetitions = 3,
-        [object]$SupportedFlags = $null
+        [object]$SupportedFlags = $null,
+        [ValidatePattern('^(ROCm|Vulkan)[0-9]+$')]
+        [string]$Device = 'ROCm0'
     )
 
     $arguments = [System.Collections.Generic.List[string]]::new()
     foreach ($argument in @(
             '-m', [string]$Model.artifact.path,
-            '-dev', 'ROCm0',
+            '-dev', $Device,
             '--split-mode', 'none',
             '-ngl', [string]$Model.gpu_layers,
             '-fa', 'on',
