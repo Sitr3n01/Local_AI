@@ -200,6 +200,51 @@ func TestInferenceObserverReadsLlamaServerTimingsWithoutUsage(t *testing.T) {
 	floatValue(t, "decode rate", record.DecodePerSecond, 57.64602458602949)
 }
 
+func TestInferenceObserverRecordsSpeculativeDraftCounts(t *testing.T) {
+	log := newInferenceLog(time.Now)
+	stream := func(timings string) string {
+		return "data: {\"choices\":[{\"finish_reason\":null,\"index\":0,\"delta\":{\"content\":\"x\"}}],\"object\":\"chat.completion.chunk\"}\n\n" +
+			"data: {\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"delta\":{}}],\"object\":\"chat.completion.chunk\"," +
+			"\"timings\":{\"prompt_n\":10,\"prompt_ms\":20,\"predicted_n\":64,\"predicted_ms\":800" + timings + "}}\n\n" +
+			"data: [DONE]\n\n"
+	}
+	for _, timings := range []string{
+		",\"draft_n\":40,\"draft_n_accepted\":28",
+		",\"draft_n\":10,\"draft_n_accepted\":6",
+		"",                                      // no draft: no speculation fields
+		",\"draft_n\":5,\"draft_n_accepted\":9", // accepted > drafted: not understood, dropped
+		",\"draft_n\":0,\"draft_n_accepted\":0", // draft present but idle: nothing to rate
+	} {
+		track := log.begin(testModel(), "/v1/chat/completions", true, false)
+		observeThrough(t, track, "text/event-stream", strings.NewReader(stream(timings)))
+		track.end(http.StatusOK, false)
+	}
+
+	snapshot := log.snapshot(gateSnapshot{})
+	var withDraft []inferenceRecord
+	for _, record := range snapshot.Recent {
+		if (record.DraftTokens == nil) != (record.DraftAcceptedTokens == nil) {
+			t.Fatalf("draft counts must come as a pair: %+v", record)
+		}
+		if record.DraftTokens != nil {
+			withDraft = append(withDraft, record)
+		}
+	}
+	if len(withDraft) != 2 {
+		t.Fatalf("records with draft counts = %d, want the two consistent ones", len(withDraft))
+	}
+	if snapshot.Totals.DraftTokens != 50 || snapshot.Totals.DraftAcceptedTokens != 34 {
+		t.Fatalf("draft totals = %d/%d, want 50/34", snapshot.Totals.DraftTokens, snapshot.Totals.DraftAcceptedTokens)
+	}
+	body, err := json.Marshal(snapshot.Recent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Count(string(body), "\"draft_tokens\""); got != 2 {
+		t.Fatalf("draft_tokens serialized %d times, want only on speculative requests", got)
+	}
+}
+
 func TestInferenceObserverCountsTokenEventsWhenNoUsageArrives(t *testing.T) {
 	clock := newFakeClock()
 	log := newInferenceLog(clock.Now)

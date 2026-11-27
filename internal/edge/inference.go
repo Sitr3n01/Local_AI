@@ -62,23 +62,28 @@ type inferenceLive struct {
 // figure when it reported one; OutputEstimated marks the one fallback, a
 // streamed answer whose token events were counted because no usage arrived.
 type inferenceRecord struct {
-	StartedAt       string                `json:"started_at"`
-	Model           string                `json:"model"`
-	Route           string                `json:"route"`
-	Stream          bool                  `json:"stream"`
-	ColdStart       bool                  `json:"cold_start"`
-	Status          int                   `json:"status"`
-	Finish          string                `json:"finish"`
-	PromptTokens    *int                  `json:"prompt_tokens"`
-	CachedTokens    *int                  `json:"cached_tokens"`
-	OutputTokens    *int                  `json:"output_tokens"`
-	OutputEstimated bool                  `json:"output_estimated"`
-	PromptPerSecond *float64              `json:"prompt_tokens_per_second"`
-	DecodePerSecond *float64              `json:"decode_tokens_per_second"`
-	TTFTMS          *int64                `json:"ttft_ms"`
-	DurationMS      int64                 `json:"duration_ms"`
-	ContextTokens   *int                  `json:"context_tokens"`
-	Measurements    inferenceMeasurements `json:"measurements"`
+	StartedAt       string   `json:"started_at"`
+	Model           string   `json:"model"`
+	Route           string   `json:"route"`
+	Stream          bool     `json:"stream"`
+	ColdStart       bool     `json:"cold_start"`
+	Status          int      `json:"status"`
+	Finish          string   `json:"finish"`
+	PromptTokens    *int     `json:"prompt_tokens"`
+	CachedTokens    *int     `json:"cached_tokens"`
+	OutputTokens    *int     `json:"output_tokens"`
+	OutputEstimated bool     `json:"output_estimated"`
+	PromptPerSecond *float64 `json:"prompt_tokens_per_second"`
+	DecodePerSecond *float64 `json:"decode_tokens_per_second"`
+	TTFTMS          *int64   `json:"ttft_ms"`
+	DurationMS      int64    `json:"duration_ms"`
+	ContextTokens   *int     `json:"context_tokens"`
+	// DraftTokens and DraftAcceptedTokens are present only for a request the
+	// runtime decoded speculatively. Their ratio is the acceptance rate the
+	// speculation policy in the adaptive inference plan decides on.
+	DraftTokens         *int                  `json:"draft_tokens,omitempty"`
+	DraftAcceptedTokens *int                  `json:"draft_accepted_tokens,omitempty"`
+	Measurements        inferenceMeasurements `json:"measurements"`
 }
 
 // inferenceMeasurements names the evidence behind each displayed number. An
@@ -108,6 +113,8 @@ type inferenceTotals struct {
 	PromptMS              float64 `json:"prompt_ms"`
 	TimedOutputTokens     int64   `json:"timed_output_tokens"`
 	DecodeMS              float64 `json:"decode_ms"`
+	DraftTokens           int64   `json:"draft_tokens"`
+	DraftAcceptedTokens   int64   `json:"draft_accepted_tokens"`
 }
 
 type inferenceLog struct {
@@ -219,6 +226,10 @@ func (t *inferenceTrack) end(status int, canceled bool) {
 		l.totals.TimedOutputTokens += int64(*n)
 		l.totals.DecodeMS += *ms
 	}
+	if record.DraftTokens != nil && record.DraftAcceptedTokens != nil {
+		l.totals.DraftTokens += int64(*record.DraftTokens)
+		l.totals.DraftAcceptedTokens += int64(*record.DraftAcceptedTokens)
+	}
 }
 
 func (t *inferenceTrack) record(now time.Time, status int, canceled bool) inferenceRecord {
@@ -269,6 +280,15 @@ func (t *inferenceTrack) record(now time.Time, status int, canceled bool) infere
 		record.OutputTokens = &events
 		record.OutputEstimated = true
 		record.Measurements.Output = "stream-events-estimate"
+	}
+
+	// A draft count is kept only as a consistent pair: an acceptance larger than
+	// what was drafted, or a negative count, is a runtime the observer does not
+	// understand, and a plausible-looking rate built from it would be worse than
+	// none.
+	if d, a := timings.DraftN, timings.DraftNAccepted; d != nil && a != nil && *d > 0 && *a >= 0 && *a <= *d {
+		draft, accepted := *d, *a
+		record.DraftTokens, record.DraftAcceptedTokens = &draft, &accepted
 	}
 
 	record.PromptPerSecond = firstRate(timings.PromptPerSecond, rateOf(timings.PromptN, timings.PromptMS))
@@ -561,6 +581,10 @@ type inferenceTimings struct {
 	PredictedN         *int     `json:"predicted_n"`
 	PredictedMS        *float64 `json:"predicted_ms"`
 	PredictedPerSecond *float64 `json:"predicted_per_second"`
+	// Speculative decoding: tokens the draft proposed and how many of them the
+	// model accepted. llama-server reports both only while a draft is active.
+	DraftN         *int `json:"draft_n"`
+	DraftNAccepted *int `json:"draft_n_accepted"`
 }
 
 func (t *inferenceTrack) observe(chunk inferenceChunk) {
