@@ -288,10 +288,14 @@ real byte count after download and recompute rather than trusting the card.
 - **Acceptance collapses at particular `--ctx-size` values.** llama.cpp issue
   #23658 documents draft acceptance falling to near zero at specific context
   sizes on a ~2048-token period, with a 256-token difference separating 1.91x
-  from 1.12x, and 0% acceptance at some values. It is unfixed and independent of
-  quantization. Never assume a context size is fine: record the acceptance rate
-  at the exact `context_tokens` you ship, and if it is poor, try ±256 and ±2048
-  before concluding MTP does not work.
+  from 1.12x, and 0% acceptance at some values. It was independent of
+  quantization, and it was closed upstream on 2026-05-26; no build this
+  repository ships predates that by much, but none has been measured against it
+  either. Keep the habit until one has: record the acceptance rate at the exact
+  `context_tokens` you ship, and if it is poor, try ±256 and ±2048 before
+  concluding MTP does not work. `cia-edge` records `draft_tokens` and
+  `draft_accepted_tokens` for every speculative request, from the runtime's own
+  `timings`, so the rate is visible outside a benchmark too.
 
 ## 1.4 Context checkpoints on hybrid models: measured working on b10549
 
@@ -654,8 +658,10 @@ Check in this order; each step is cheap and rules out the next.
 
 1. **Is the Gated DeltaNet kernel running on the GPU?** This is the one failure
    that makes everything else pointless. `GGML_OP_GATED_DELTA_NET` merged with
-   CPU and CUDA backends only; Vulkan falls back to CPU and on gfx1151 the HIP
-   path measures at CPU speed. Run the `qwen38-27b-iq4xs-sanity` profile — no
+   CPU and CUDA backends only, and on gfx1151 the HIP path measured at CPU speed.
+   Vulkan has had its own chunked implementation since llama.cpp v1.1.0
+   (#30207, replay in #32721), so a Vulkan runtime older than that falls back to
+   the CPU and a newer one has to be measured, not assumed. Run the `qwen38-27b-iq4xs-sanity` profile — no
    offload, short context, no MTP — and compare against the 9B baselines in
    `benchmarks/`. A hybrid 27B landing near ~12 t/s with *nothing* offloaded is
    the signature of this failure, not of a memory problem.

@@ -7,6 +7,20 @@ pre-releases (`2.0.0-canary.N`).
 
 ## [Unreleased]
 
+### Added
+
+- A runtime can now use the Vulkan backend. `runtimes[].device.backend`
+  accepts `Vulkan` beside `ROCm`, and the new `device.llama_device` is the exact
+  `--device` value the generator emits. A ROCm runtime may omit it and keeps
+  `ROCm0`, so every existing command line is byte-identical; a Vulkan runtime
+  must declare it, because Vulkan also enumerates the integrated GPU. The
+  manifest test refuses a device that names the other backend
+  (`docs/ARCHITECTURE.md`, "Single GPU").
+- `cia-edge` records speculative decoding per request: `draft_tokens` and
+  `draft_accepted_tokens` from the runtime's `timings`, and their totals. They
+  appear only on requests the runtime decoded speculatively, and only as a
+  consistent pair.
+
 ### Security
 
 - Go 1.26.11 (from 1.26.6) and `github.com/klauspost/compress` 1.20.2 (from

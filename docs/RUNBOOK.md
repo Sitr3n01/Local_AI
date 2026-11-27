@@ -619,7 +619,7 @@ In the preview, confirm the new model's `cmd:` contains `--no-context-shift`, `-
 
 ### 11.5 Qualify
 
-Run the profiles in `model-test-matrix.json` (`qwen38-27b-*`), then the quality and stress evaluations. Record the MTP draft acceptance rate at the exact `context_tokens` you intend to ship: llama.cpp issue #23658 documents acceptance collapsing to near zero at specific context sizes on a ~2048-token period, unfixed and independent of quantization. If acceptance is poor, try +/-256 and +/-2048 before concluding MTP does not work here. Leave `function_calling` false until `run-profile-stress-eval.py` produces a valid forced tool call. Then follow `MODEL_PROMOTION.md` as usual.
+Run the profiles in `model-test-matrix.json` (`qwen38-27b-*`), then the quality and stress evaluations. Record the MTP draft acceptance rate at the exact `context_tokens` you intend to ship: llama.cpp issue #23658 documented acceptance collapsing to near zero at specific context sizes on a ~2048-token period, independent of quantization; it was closed upstream on 2026-05-26 and has not been re-measured here. If acceptance is poor, try +/-256 and +/-2048 before concluding MTP does not work here. Leave `function_calling` false until `run-profile-stress-eval.py` produces a valid forced tool call. Then follow `MODEL_PROMOTION.md` as usual.
 
 If throughput disappoints, do not re-quantize on instinct: `TUNING.md` gives the bandwidth ceiling for a given weight split, so you can tell whether the configuration is at its hardware limit or something is actually broken. On this hardware the first gibibyte of offload costs ~37% of decode throughput, which frequently makes a smaller fully-resident quant the faster choice.
 
