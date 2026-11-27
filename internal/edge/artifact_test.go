@@ -44,6 +44,28 @@ func TestCheckArtifactSeparatesMissingFromUnknownFromPresent(t *testing.T) {
 	}
 }
 
+// The declared size travels with the status so a page can describe loading
+// progress; an undeclared or non-positive size is not invented.
+func TestCheckArtifactReportsTheDeclaredSize(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "model.gguf")
+	if err := os.WriteFile(file, make([]byte, 64), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := checkArtifact(file, int64Ptr(64)); got.Bytes == nil || *got.Bytes != 64 {
+		t.Fatalf("present file bytes = %v", got.Bytes)
+	}
+	if got := checkArtifact(filepath.Join(dir, "gone.gguf"), int64Ptr(99)); got.Bytes == nil || *got.Bytes != 99 {
+		t.Fatalf("missing file bytes = %v", got.Bytes)
+	}
+	if got := checkArtifact(file, nil); got.Bytes != nil {
+		t.Fatalf("undeclared size reported as %d", *got.Bytes)
+	}
+	if got := checkArtifact(file, int64Ptr(0)); got.Bytes != nil {
+		t.Fatalf("zero size reported as %d", *got.Bytes)
+	}
+}
+
 func TestStatusReportsAMissingWeightsFileAndNeverItsPath(t *testing.T) {
 	dir := t.TempDir()
 	present := filepath.Join(dir, "present-Q4_K_M.gguf")

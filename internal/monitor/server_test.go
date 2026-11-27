@@ -171,14 +171,28 @@ func TestThePageNeedsNothingThePolicyForbids(t *testing.T) {
 // Everything the page shows comes from the edge and the machine, so it is
 // written as text. These are the calls that would parse it as markup instead.
 func TestTheScriptNeverParsesDataAsMarkup(t *testing.T) {
-	script, err := webFiles.ReadFile("web/assets/app.js")
+	entries, err := webFiles.ReadDir("web/assets")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, forbidden := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function", "setAttribute('style'", "setAttribute(\"style\""} {
-		if strings.Contains(string(script), forbidden) {
-			t.Errorf("app.js uses %s", forbidden)
+	scripts := 0
+	for _, entry := range entries {
+		if !strings.HasSuffix(entry.Name(), ".js") {
+			continue
 		}
+		scripts++
+		script, err := webFiles.ReadFile("web/assets/" + entry.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, forbidden := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function", "setAttribute('style'", "setAttribute(\"style\""} {
+			if strings.Contains(string(script), forbidden) {
+				t.Errorf("%s uses %s", entry.Name(), forbidden)
+			}
+		}
+	}
+	if scripts < 4 {
+		t.Fatalf("found %d scripts; the page ships theme, core, domain and app", scripts)
 	}
 }
 

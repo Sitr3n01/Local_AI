@@ -27,10 +27,6 @@ var (
 	procMessageBoxW        = user32DLL.NewProc("MessageBoxW")
 )
 
-// approvalTimeout is how long a confirmation dialog stays open. An approval
-// given long after the request describes a moment that has passed.
-const approvalTimeout = 45 * time.Second
-
 const (
 	mbOKCancel      = 0x00000001
 	mbIconWarning   = 0x00000030

@@ -13,10 +13,11 @@ import (
 	"github.com/Sitr3n01/local-ai-provider/internal/adminpipe"
 )
 
-// The monitor exposes exactly two mutations: switch to a model, and unload the
-// loaded one. Both travel over the edge's DACL-protected administrative pipe,
-// which the operating system authenticates, so the monitor still holds no
-// credential. What it adds is a route from a browser page to that pipe, and
+// The monitor exposes three mutations: switch to a model, unload the loaded
+// one, and end the process that holds another tool's model. The first two
+// travel over the edge's DACL-protected administrative pipe, which the
+// operating system authenticates, so the monitor still holds no credential;
+// the third is terminate.go's, behind the same confirmation. What it adds is a route from a browser page to that pipe, and
 // every control in this file and in server.go exists to keep that route from
 // being usable by anything but the operator in front of the machine:
 //
@@ -40,6 +41,18 @@ const (
 	// operationTimeout bounds the pipe exchange. A switch returns only once the
 	// new model has loaded, and the largest profiles take minutes to map.
 	operationTimeout = 5 * time.Minute
+
+	// approvalTimeout is how long a confirmation dialog stays open. An approval
+	// given long after the request describes a moment that has passed. The page
+	// counts it down from expires_at, so it lives here and not beside the
+	// Windows dialog.
+	approvalTimeout = 45 * time.Second
+
+	// operationHistory is how many finished operations the monitor remembers,
+	// so a result does not vanish when the page was not looking.
+	operationHistory = 32
+	// historyShown is how many of them a snapshot carries.
+	historyShown = 10
 )
 
 // Operation states, in order.
@@ -90,14 +103,23 @@ type adminExecutor interface {
 }
 
 type operationView struct {
-	ID          string `json:"id"`
-	Action      string `json:"action"`
-	Model       string `json:"model"`
+	ID     string `json:"id"`
+	Action string `json:"action"`
+	Model  string `json:"model"`
+	// Replaces is the model a switch unloads first, when one was loaded.
+	Replaces    string `json:"replaces,omitempty"`
 	Target      string `json:"target,omitempty"`
 	State       string `json:"state"`
 	Error       string `json:"error,omitempty"`
 	RequestedAt string `json:"requested_at"`
+	// ExpiresAt is when an unanswered confirmation dialog gives up, in the
+	// monitor's clock, so the page's countdown does not depend on its own.
+	ExpiresAt   string `json:"expires_at,omitempty"`
+	ConfirmedAt string `json:"confirmed_at,omitempty"`
 	FinishedAt  string `json:"finished_at,omitempty"`
+	// DurationMS is how long the confirmed operation itself took, from the
+	// confirmation to the end.
+	DurationMS *int64 `json:"duration_ms,omitempty"`
 }
 
 type controlView struct {
@@ -108,6 +130,8 @@ type controlView struct {
 	// turns every control off.
 	StopAvailable bool           `json:"stop_available"`
 	Operation     *operationView `json:"operation,omitempty"`
+	// History is the operations that have finished, newest first.
+	History []operationView `json:"history"`
 }
 
 // actionError is a refusal made before anything was attempted. Code is one of
@@ -126,6 +150,9 @@ type controller struct {
 	refresh     func()
 	now         func() time.Time
 	log         func(event string, fields map[string]any)
+	// notify hears every state an operation enters, for the timeline. Nil
+	// discards them.
+	notify func(operationView)
 
 	// Ending another tool's process: the sources discovery found, the means of
 	// ending one, and the monitor's own pid, which is never a target.
@@ -137,11 +164,12 @@ type controller struct {
 	nextID  uint64
 	pending bool
 	current *operationView
+	history []operationView // oldest first, at most operationHistory
 }
 
 func (c *controller) view() controlView {
 	if c == nil {
-		return controlView{Reason: "disabled"}
+		return controlView{Reason: "disabled", History: []operationView{}}
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -149,12 +177,37 @@ func (c *controller) view() controlView {
 		Available:     c.reason == "",
 		Reason:        c.reason,
 		StopAvailable: c.reason != "disabled" && c.terminator != nil && c.sources != nil,
+		History:       make([]operationView, 0, historyShown),
 	}
 	if c.current != nil {
 		operation := *c.current
 		out.Operation = &operation
 	}
+	for index := len(c.history) - 1; index >= 0 && len(out.History) < historyShown; index-- {
+		out.History = append(out.History, c.history[index])
+	}
 	return out
+}
+
+// running is the operation in progress, if any: the collector needs it to
+// describe a load it can see coming before the router reports one.
+func (c *controller) running() *operationView {
+	if c == nil {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.current == nil || !c.pending {
+		return nil
+	}
+	operation := *c.current
+	return &operation
+}
+
+func (c *controller) emit(view operationView) {
+	if c.notify != nil {
+		c.notify(view)
+	}
 }
 
 // start validates a request and, if it may proceed, begins it in the
@@ -201,18 +254,24 @@ func (c *controller) start(action, model string) (operationView, *actionError) {
 	}
 	c.pending = true
 	c.nextID++
+	requested := c.now().UTC()
 	operation := &operationView{
 		ID:          "op-" + strconv.FormatUint(c.nextID, 10),
 		Action:      action,
 		Model:       modelID,
 		State:       stateAwaitingConfirmation,
-		RequestedAt: c.now().UTC().Format(time.RFC3339Nano),
+		RequestedAt: requested.Format(time.RFC3339Nano),
+		ExpiresAt:   requested.Add(approvalTimeout).Format(time.RFC3339Nano),
+	}
+	if action == actionSwitch {
+		operation.Replaces = status.ActiveModel
 	}
 	c.current = operation
 	view := *operation
 	c.mu.Unlock()
 
 	c.log("operation", map[string]any{"id": view.ID, "action": action, "model": modelID, "state": view.State})
+	c.emit(view)
 	go c.run(operation, approvalRequest{
 		Environment: c.environment,
 		Action:      action,
@@ -248,20 +307,34 @@ func (c *controller) run(operation *operationView, request approvalRequest) {
 func (c *controller) setState(operation *operationView, state string) {
 	c.mu.Lock()
 	operation.State = state
+	if state == stateRunning {
+		operation.ConfirmedAt = c.now().UTC().Format(time.RFC3339Nano)
+	}
 	view := *operation
 	c.mu.Unlock()
 	c.log("operation", operationFields(view, ""))
+	c.emit(view)
 }
 
 func (c *controller) finish(operation *operationView, state, code string) {
 	c.mu.Lock()
+	finished := c.now().UTC()
 	operation.State = state
 	operation.Error = code
-	operation.FinishedAt = c.now().UTC().Format(time.RFC3339Nano)
+	operation.FinishedAt = finished.Format(time.RFC3339Nano)
+	if confirmed, err := time.Parse(time.RFC3339Nano, operation.ConfirmedAt); err == nil {
+		duration := finished.Sub(confirmed).Milliseconds()
+		operation.DurationMS = &duration
+	}
 	c.pending = false
 	view := *operation
+	c.history = append(c.history, view)
+	if len(c.history) > operationHistory {
+		c.history = append([]operationView(nil), c.history[len(c.history)-operationHistory:]...)
+	}
 	c.mu.Unlock()
 	c.log("operation", operationFields(view, code))
+	c.emit(view)
 	if c.refresh != nil {
 		// The page should see the new model at once, not at the next poll.
 		c.refresh()
@@ -328,18 +401,21 @@ func (c *controller) startStop(sourceID string) (operationView, *actionError) {
 	}
 	c.pending = true
 	c.nextID++
+	requested := c.now().UTC()
 	operation := &operationView{
 		ID:          "op-" + strconv.FormatUint(c.nextID, 10),
 		Action:      actionStopSource,
 		Target:      source.Label + " · " + source.StopTarget,
 		State:       stateAwaitingConfirmation,
-		RequestedAt: c.now().UTC().Format(time.RFC3339Nano),
+		RequestedAt: requested.Format(time.RFC3339Nano),
+		ExpiresAt:   requested.Add(approvalTimeout).Format(time.RFC3339Nano),
 	}
 	c.current = operation
 	view := *operation
 	c.mu.Unlock()
 
 	c.log("operation", operationFields(view, ""))
+	c.emit(view)
 	detail := ""
 	if source.VRAMDedicatedMiB != nil {
 		detail = ", " + strings.Replace(fmt.Sprintf("%.1f", *source.VRAMDedicatedMiB/1024), ".", ",", 1) + " GiB de VRAM"

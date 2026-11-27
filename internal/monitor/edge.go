@@ -67,9 +67,22 @@ type edgeCapacity struct {
 	RequiredPhysicalGiB *float64 `json:"required_physical_gib"`
 	RequiredVRAMGiB     *float64 `json:"required_vram_gib"`
 	DeviceVRAMGiB       *float64 `json:"device_vram_gib"`
-	Measured            bool     `json:"measured"`
-	Available           bool     `json:"available"`
-	Reason              string   `json:"reason"`
+	// The reserves are what the edge adds to a model's measured peak before
+	// comparing it with the machine; the page subtracts them again to know
+	// how much the model itself will hold while it loads.
+	ReserveCommitGiB   float64 `json:"reserve_commit_gib"`
+	ReservePhysicalGiB float64 `json:"reserve_physical_gib"`
+	ReserveVRAMGiB     float64 `json:"reserve_vram_gib"`
+	// Reclaimable* is what the loaded model gives back when the router swaps
+	// it out; both headroom figures already include it.
+	ReclaimableCommitGiB   *float64 `json:"reclaimable_commit_gib,omitempty"`
+	ReclaimablePhysicalGiB *float64 `json:"reclaimable_physical_gib,omitempty"`
+	// MissingProfileFields names the measurements a model's profile lacks;
+	// they are manifest field names, never values.
+	MissingProfileFields []string `json:"missing_profile_fields,omitempty"`
+	Measured             bool     `json:"measured"`
+	Available            bool     `json:"available"`
+	Reason               string   `json:"reason"`
 }
 
 type edgeGPUMemory struct {
@@ -106,8 +119,9 @@ type edgeCapabilities struct {
 // edge sees it. Both answers are absent when the edge could not tell, and an
 // edge that predates the report sends neither.
 type edgeArtifact struct {
-	Present     *bool `json:"present"`
-	SizeMatches *bool `json:"size_matches"`
+	Present     *bool  `json:"present"`
+	SizeMatches *bool  `json:"size_matches"`
+	Bytes       *int64 `json:"bytes,omitempty"`
 }
 
 type edgeModelStatus struct {

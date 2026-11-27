@@ -34,10 +34,11 @@ supersedes it, and the older record says so in its status.
 | [0016](0016-one-moe-and-the-four-function-roster.md) | Four functions, four artifacts, and one MoE | Proposed |
 | [0017](0017-claude-desktop-native-3p-gateway.md) | Claude Desktop uses a direct CIA gateway | Accepted; amended by 0022 |
 | [0018](0018-webview-operator-console.md) | WebView operator console alongside the native tray | Superseded by 0019 |
-| [0019](0019-browser-monitor.md) | A browser monitor replaces the console direction | Accepted |
-| [0020](0020-monitor-describes-the-machine.md) | The monitor describes the machine, not only the edge | Accepted |
+| [0019](0019-browser-monitor.md) | A browser monitor replaces the console direction | Accepted; extended by 0020, 0023 |
+| [0020](0020-monitor-describes-the-machine.md) | The monitor describes the machine, not only the edge | Accepted; extended by 0023 |
 | [0021](0021-ia-local-tray-owns-startup.md) | IA Local: one startup entry and a flyout in the monitor's design | Accepted; amended by 0022 |
 | [0022](0022-claude-local-beside-the-signed-in-instance.md) | Claude Local runs beside the signed-in instance; harnesses reach the server only on request | Accepted |
+| [0023](0023-monitor-explains-and-follows.md) | The monitor explains what it shows and follows what happens | Accepted |
 
 ## Writing a new record
 

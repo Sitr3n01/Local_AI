@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -59,8 +60,6 @@ const (
 	counterCPU       = `\Processor Information(_Total)\% Processor Utility`
 	counterDiskRead  = `\PhysicalDisk(_Total)\Disk Read Bytes/sec`
 	counterDiskWrite = `\PhysicalDisk(_Total)\Disk Write Bytes/sec`
-
-	modelProcessName = "llama-server.exe"
 
 	kmtQueryGetSegmentSize          = 3
 	kmtQueryAdapterRegistryInfo     = 8
@@ -151,6 +150,9 @@ type windowsSampler struct {
 	machine  machineInfo
 	sensors  sensorReader
 	paths    imagePaths
+
+	consumersAt   time.Time
+	lastConsumers []memoryConsumer
 }
 
 func newHardwareSampler() hardwareSampler {
@@ -223,9 +225,11 @@ func (s *windowsSampler) sample(preferredAdapter string) hardwareSample {
 			}
 			engines := formattedArray(s.counters[counterGPUEngine])
 			out.GPUUtil = adapterUtilization(engines, adapter)
+			out.GPUEngines = engineKinds(engines, adapter)
 			processVRAM = formattedArray(s.counters[counterProcessDedicated])
 			out.GPUProcesses = buildGPUProcesses(dedicatedByPID(processVRAM, adapter),
-				utilizationByPID(engines, adapter), table, func(pid uint32) string { return s.paths.lookup(pid, table[pid].Exe) })
+				utilizationByPID(engines, adapter), videoByPID(engines, adapter), table,
+				func(pid uint32) string { return s.paths.lookup(pid, table[pid].Exe) })
 			readings := s.sensors.read(identity.name)
 			out.PowerW, out.GPUTempC, out.GPUHotspotC = readings.PowerW, readings.TempC, readings.HotspotC
 			out.GPUClockMHz, out.MemClockMHz, out.PowerSource = readings.GPUClockMHz, readings.MemClockMHz, readings.Source
@@ -237,7 +241,29 @@ func (s *windowsSampler) sample(preferredAdapter string) hardwareSample {
 		out.DiskWriteBPS = formattedValue(s.counters[counterDiskWrite])
 	}
 	out.ModelProcess = readModelProcess(table, processVRAM, out.GPUAdapter)
+	out.MemoryConsumers = s.consumers(table)
 	return out
+}
+
+// consumers reads every process's memory every few seconds, not every second:
+// it opens each process for limited query access, and who holds the RAM does
+// not change from one second to the next.
+func (s *windowsSampler) consumers(table map[uint32]procEntry) []memoryConsumer {
+	now := time.Now()
+	if s.consumersAt.IsZero() || now.Sub(s.consumersAt) >= consumerInterval {
+		s.consumersAt = now
+		readings := make(map[uint32]processMemoryReading, len(table))
+		for pid := range table {
+			if pid == 0 {
+				continue
+			}
+			if counters, ok := processMemory(pid); ok {
+				readings[pid] = processMemoryReading{workingSet: float64(counters.WorkingSetSize), private: float64(counters.PrivateUsage)}
+			}
+		}
+		s.lastConsumers = topMemoryConsumers(table, readings, consumerLimit)
+	}
+	return s.lastConsumers
 }
 
 // identity is cached per adapter: a device's name and size do not change while

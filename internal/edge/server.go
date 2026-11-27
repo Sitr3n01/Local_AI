@@ -217,6 +217,13 @@ func (s *Server) logEvent(name string, fields map[string]any) {
 	_ = json.NewEncoder(s.cfg.LogOutput).Encode(line)
 }
 
+// quietPolls are the read-only routes a monitor polls on a timer. A successful
+// read of one is not an event.
+var quietPolls = map[string]bool{
+	inferenceTelemetryPath: true,
+	"/api/v1/status":       true,
+}
+
 func (s *Server) observe(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		started := time.Now()
@@ -229,10 +236,11 @@ func (s *Server) observe(next http.Handler) http.Handler {
 		if status == 0 {
 			status = http.StatusOK
 		}
-		// Reading the telemetry must not write to the event log: the monitor
-		// polls it every second, which would evict every real request from the
-		// hundred-entry ring within two minutes. Failures are still recorded.
-		if r.URL.Path == inferenceTelemetryPath && status < http.StatusBadRequest {
+		// Reading the telemetry or the status must not write to the event log:
+		// the monitor polls one every second and the other every two, which
+		// would evict every real request from the hundred-entry ring within
+		// minutes. Failures are still recorded.
+		if quietPolls[r.URL.Path] && status < http.StatusBadRequest {
 			return
 		}
 		s.events.add(event{

@@ -5,7 +5,10 @@ import { JSDOM } from 'jsdom';
 
 const webRoot = new URL('../../internal/monitor/web/', import.meta.url);
 const html = readFileSync(new URL('index.html', webRoot), 'utf8');
-const script = readFileSync(new URL('assets/app.js', webRoot), 'utf8');
+// The page loads three scripts in order; the test runs them the same way.
+const script = ['core.js', 'domain.js', 'app.js']
+  .map((name) => readFileSync(new URL(`assets/${name}`, webRoot), 'utf8'))
+  .join(';\n');
 const startedAt = '2026-09-29T12:00:00.000Z';
 
 function snapshot() {
@@ -48,7 +51,7 @@ function deferred() {
 // Fetch and time are local fakes: no request or action reaches a real service.
 async function page(t, snap = snapshot(), options = {}) {
   const dom = new JSDOM(html, {
-    url: 'http://127.0.0.1:18095/', runScripts: 'outside-only', pretendToBeVisual: true,
+    url: options.url || 'http://127.0.0.1:18095/', runScripts: 'outside-only', pretendToBeVisual: true,
   });
   t.after(() => dom.window.close());
   const { window } = dom;
@@ -113,10 +116,10 @@ for (const feed of ['requests', 'external_activity']) {
     snap[feed] = [record];
     snap.sources = [{ id: 'other-tool', models: [{ id: 'new-model', context_loaded: 32768 }] }];
     const p = await page(t, snap);
-    assert.equal(p.get('gauge-number').textContent, '50');
+    assert.equal(p.get('tile-context-value').textContent, '50');
     snap.sources = [];
     await p.advance(1000);
-    assert.equal(p.get('gauge-number').textContent, '50');
+    assert.equal(p.get('tile-context-value').textContent, '50');
   });
 }
 
@@ -128,7 +131,7 @@ test('unknown historical context is not invented from the current model', async 
   }];
   snap.sources = [{ id: 'other-tool', models: [{ id: 'new-model', context_loaded: 8192 }] }];
   const p = await page(t, snap);
-  assert.equal(p.get('gauge-number').textContent, '–');
+  assert.equal(p.get('tile-context-value').textContent, '–');
 });
 
 test('a restarted monitor clears an old local confirmation', async (t) => {
@@ -229,4 +232,59 @@ test('a late reply after timeout does not restore a stale confirmation', async (
   await p.settle();
   assert.equal(p.get('load-button').disabled, false);
   assert.equal(p.posts.length, 1);
+});
+
+// Two models: the public one does not fit, the other is loaded and serving.
+function servingAnotherModel() {
+  const snap = snapshot();
+  const status = snap.edge.status;
+  status.active_model = 'other-model';
+  status.models.push({ id: 'other-model', display_name: 'Other model | Q4 | 32k context', capabilities: {} });
+  status.model_statuses = [
+    { id: 'test-model', available: false, active: false, reason: 'insufficient_physical_memory', profile: {},
+      capacity: { required_physical_gib: 15.3, physical_headroom_gib: 12.9, required_commit_gib: 21.4, commit_headroom_gib: 31 } },
+    { id: 'other-model', available: true, active: true, process_state: 'ready', reason: 'model_already_running', profile: {}, capacity: {} },
+  ];
+  status.capacity = { model: 'test-model', available: false, reason: 'insufficient_physical_memory' };
+  status.ready = false;
+  snap.activity = { phase: 'ready', model: 'other-model', queued: 0 };
+  snap.hardware = {
+    ram_used_bytes: 18e9, ram_total_bytes: 33e9, commit_used_bytes: 30e9, commit_limit_bytes: 66e9,
+    model_process: { pid: 4242, count: 1, working_set_bytes: 3.6e9, private_bytes: 3.4e9, vram_dedicated_mib: 9000 },
+  };
+  return snap;
+}
+
+test('with another model serving, the page describes it and not the public model', async (t) => {
+  const p = await page(t, servingAnotherModel());
+  assert.match(p.get('status-label').textContent, /Servindo · Other model/);
+  assert.doesNotMatch(p.get('status-label').textContent, /pronto|Não pronto/i);
+  assert.match(p.get('fit-ram-name').textContent, /Other model/);
+  assert.doesNotMatch(p.get('fit-ram-sub').textContent, /15,3/);
+});
+
+test('a model that does not fit says by how much, in numbers', async (t) => {
+  const snap = servingAnotherModel();
+  const p = await page(t, snap, { url: 'http://127.0.0.1:18095/#modelos' });
+  const rows = [...p.get('model-rows').children];
+  const refused = rows.find((row) => /Test model/.test(row.textContent));
+  assert.match(refused.textContent, /Faltam 2,4 GiB de RAM física/);
+  refused.click();
+  await p.settle();
+  assert.match(p.get('detail-action').textContent, /pede 15,3 GiB · há 12,9 livres/);
+  assert.equal(p.get('detail-action').querySelector('button').disabled, true);
+});
+
+// A row is created once and updated in place: a headroom that moves with
+// every browser tab must not replace the button under the operator's cursor.
+test('model rows survive a poll that only moves the numbers', async (t) => {
+  const snap = servingAnotherModel();
+  const p = await page(t, snap, { url: 'http://127.0.0.1:18095/#modelos' });
+  const before = [...p.get('model-rows').children];
+  snap.edge.status.model_statuses[0].capacity.physical_headroom_gib = 13.4;
+  await p.advance(3000);
+  const after = [...p.get('model-rows').children];
+  assert.equal(after.length, before.length);
+  after.forEach((row, index) => assert.equal(row, before[index]));
+  assert.match(after[0].textContent, /Faltam 1,9 GiB/);
 });

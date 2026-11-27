@@ -122,11 +122,18 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if devRoute != nil && devRoute(w, r) {
+		return
+	}
 	switch r.URL.Path {
 	case "/":
 		h.serveAsset(w, r, h.index)
 	case "/api/snapshot":
 		h.serveSnapshot(w)
+	case "/api/history":
+		h.serveEncoded(w, "/api/history", h.collector.LongHistory)
+	case "/api/requests":
+		h.serveEncoded(w, "/api/requests", h.collector.RequestLog)
 	default:
 		if loaded, ok := h.assets[r.URL.Path]; ok {
 			h.serveAsset(w, r, loaded)
@@ -252,9 +259,44 @@ func writeActionJSON(w http.ResponseWriter, status int, value any) {
 	_, _ = w.Write(body)
 }
 
+// devRoute and devBody exist for the monitorfixtures build only
+// (fixtures_dev.go), which serves recorded snapshots to exercise the page. A
+// release binary leaves both nil.
+var (
+	devRoute func(http.ResponseWriter, *http.Request) bool
+	devBody  func(path string) ([]byte, bool)
+)
+
+// serveEncoded answers one of the read-only JSON routes other than the
+// snapshot.
+func (h *handler) serveEncoded(w http.ResponseWriter, route string, encode func() ([]byte, error)) {
+	w.Header().Set("Cache-Control", "no-store")
+	var body []byte
+	if devBody != nil {
+		body, _ = devBody(route)
+	}
+	if body == nil {
+		encoded, err := encode()
+		if err != nil {
+			plainError(w, http.StatusInternalServerError, "encode "+route)
+			return
+		}
+		body = encoded
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
+}
+
 func (h *handler) serveSnapshot(w http.ResponseWriter) {
 	w.Header().Set("Cache-Control", "no-store")
 	body := h.collector.Snapshot()
+	if devBody != nil {
+		if fixture, ok := devBody("/api/snapshot"); ok {
+			body = fixture
+		}
+	}
 	if body == nil {
 		w.Header().Set("Retry-After", "1")
 		plainError(w, http.StatusServiceUnavailable, "the first sample is still being taken")

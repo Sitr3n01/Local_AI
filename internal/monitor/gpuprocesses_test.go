@@ -43,6 +43,7 @@ func TestBuildGPUProcessesListsTheHeavyAndTheBusyLargestFirst(t *testing.T) {
 	list := buildGPUProcesses(
 		map[uint32]float64{100: 9000 * bytesPerMiB, 200: 1200 * bytesPerMiB, 300: 60 * bytesPerMiB, 400: 20 * bytesPerMiB, 500: 4000 * bytesPerMiB},
 		map[uint32]float64{100: 88, 300: 12, 400: 0.5},
+		nil,
 		table,
 		func(pid uint32) string {
 			if pid == 100 {
@@ -78,7 +79,7 @@ func TestBuildGPUProcessesIsBounded(t *testing.T) {
 	for pid := uint32(1); pid <= 40; pid++ {
 		dedicated[pid] = float64(pid) * 200 * bytesPerMiB
 	}
-	list := buildGPUProcesses(dedicated, nil, nil, nil)
+	list := buildGPUProcesses(dedicated, nil, nil, nil, nil)
 	if len(list) != gpuProcessLimit || list[0].PID != 40 {
 		t.Fatalf("got %d entries starting at pid %d", len(list), list[0].PID)
 	}

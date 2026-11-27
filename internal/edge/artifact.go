@@ -20,6 +20,10 @@ type ArtifactStatus struct {
 	// SizeMatches compares the file's size with the manifest's, which catches a
 	// truncated download or a file replaced by another quantization.
 	SizeMatches *bool `json:"size_matches"`
+	// Bytes is the size the manifest declares for the file. It is the number a
+	// page needs to describe loading progress, and it says nothing about the
+	// path, which stays out of the status on purpose.
+	Bytes *int64 `json:"bytes,omitempty"`
 }
 
 // Reasons the status route gives a model whose file is not what was deployed.
@@ -36,17 +40,22 @@ func checkArtifact(path string, expectedBytes *int64) ArtifactStatus {
 	if path == "" {
 		return ArtifactStatus{}
 	}
+	var declared *int64
+	if expectedBytes != nil && *expectedBytes > 0 {
+		size := *expectedBytes
+		declared = &size
+	}
 	info, err := os.Stat(path)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return ArtifactStatus{Present: boolValue(false)}
+			return ArtifactStatus{Present: boolValue(false), Bytes: declared}
 		}
-		return ArtifactStatus{}
+		return ArtifactStatus{Bytes: declared}
 	}
 	if info.IsDir() {
-		return ArtifactStatus{Present: boolValue(false)}
+		return ArtifactStatus{Present: boolValue(false), Bytes: declared}
 	}
-	status := ArtifactStatus{Present: boolValue(true)}
+	status := ArtifactStatus{Present: boolValue(true), Bytes: declared}
 	if expectedBytes != nil && *expectedBytes > 0 {
 		status.SizeMatches = boolValue(info.Size() == *expectedBytes)
 	}

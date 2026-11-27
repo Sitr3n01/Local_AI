@@ -82,6 +82,12 @@ type snapshot struct {
 	// first (bursts.go).
 	ExternalActivity []externalRecord `json:"external_activity"`
 	History          historyView      `json:"history"`
+	// Timeline is what happened, newest first (timeline.go).
+	Timeline []timelineEvent `json:"timeline"`
+	// Advisories are the conditions worth fixing now (advisories.go).
+	Advisories []advisory `json:"advisories"`
+	// LoadStats is what past loads of each model took (timeline.go).
+	LoadStats map[string]loadStat `json:"load_stats"`
 }
 
 // coverageView counts only sources detected on this machine. It cannot assert
@@ -143,6 +149,8 @@ type activity struct {
 	// model, when there is one. It is set beside the edge's own phase, so the
 	// page can say both.
 	External *externalView `json:"external,omitempty"`
+	// Progress describes a model being loaded or unloaded (progress.go).
+	Progress *loadProgress `json:"progress,omitempty"`
 }
 
 type externalView struct {
@@ -229,12 +237,23 @@ type Collector struct {
 
 	control *controller
 	encoded atomic.Pointer[[]byte]
+
+	// What the page needs beyond one second: the events, the conditions
+	// worth fixing, an hour of history and the run's requests.
+	timeline   timeline
+	observer   *observer
+	advisories advisoryTracker
+	long       longHistory
+	book       requestBook
 }
 
 // NewCollector prepares a collector; Run starts it.
 func NewCollector(options Options) *Collector {
 	collector := newCollector(options, newHardwareSampler(), time.Now)
 	collector.control = newController(options, collector)
+	collector.control.notify = func(view operationView) {
+		collector.timeline.add(operationEvent(view, collector.now()))
+	}
 	collector.sources = newDiscoverer(newHostView(), edgePorts(options), uint32(os.Getpid()))
 	collector.control.sources = collector.sources.snapshot
 	collector.control.terminator = newTerminator()
@@ -265,6 +284,7 @@ func newCollector(options Options, hardware hardwareSampler, now func() time.Tim
 		now:      now,
 		started:  now(),
 		machine:  hardware.info(),
+		observer: newObserver(),
 	}
 }
 
@@ -310,6 +330,8 @@ func newController(options Options, collector *Collector) *controller {
 // opened immediately after start is not left empty for a second.
 func (c *Collector) Run(ctx context.Context) {
 	defer c.hardware.close()
+	c.timeline.add(timelineEvent{At: c.now().UTC().Format(time.RFC3339Nano), Code: eventMonitorStarted,
+		Severity: severityNeutral, Detail: c.options.Version})
 	go c.pollStatus(ctx)
 	go c.sources.run(ctx, c.gpuProcesses)
 	c.refreshStatus(ctx)
@@ -332,6 +354,24 @@ func (c *Collector) Snapshot() []byte {
 		return *encoded
 	}
 	return nil
+}
+
+// LongHistory encodes the last hour at ten-second resolution.
+func (c *Collector) LongHistory() ([]byte, error) {
+	return json.Marshal(c.long.view())
+}
+
+// RequestLog encodes every request the monitor has kept for the run and the
+// whole timeline, newest first.
+func (c *Collector) RequestLog() ([]byte, error) {
+	return json.Marshal(map[string]any{
+		"generated_at": c.now().UTC().Format(time.RFC3339Nano),
+		"limit":        requestBookLength,
+		"requests":     c.book.all(),
+		// The whole timeline, not the snapshot's last fifty: a run's model
+		// spans are rebuilt from it.
+		"timeline": c.timeline.recent(timelineLength),
+	})
 }
 
 func (c *Collector) gpuProcesses() []gpuProcess {
@@ -422,8 +462,28 @@ func (c *Collector) tick(ctx context.Context) {
 
 	c.bursts.observe(now, sources, sample.PowerW)
 	current := deriveActivity(view.Reachable, status, inference, sources)
+
+	running := c.control.running()
+	c.observer.observe(now, view.Reachable, status, inference, sources, running, c.timeline.add)
+	stats := c.observer.loadStats()
+	if view.Reachable {
+		if progress := describeLoad(now, status, sample, running, c.observer.loadingSince, stats); progress != nil {
+			current.Progress = progress
+			switch current.Phase {
+			case phaseReady, phaseIdle, phaseExternalReady, phaseExternal:
+				// The edge is between two models: it is loading, whatever the
+				// router's last word was.
+				current.Phase, current.Model = phaseLoading, progress.Model
+			}
+		}
+	}
+	advisories := c.advisories.update(now, advisoryCandidates(advisoryInputs{
+		sample: sample, status: status, reachable: view.Reachable, statusAgeMS: view.StatusAgeMS,
+	}), c.timeline.add)
 	c.record(current, sample, now)
 
+	requests := combineMeasuredRequests(inference, c.sources.loggedRecords())
+	c.book.merge(requests)
 	external := c.externalActivity()
 	encoded, err := json.Marshal(snapshot{
 		GeneratedAt: now.UTC().Format(time.RFC3339Nano),
@@ -443,8 +503,11 @@ func (c *Collector) tick(ctx context.Context) {
 		Energy:           c.energyView(),
 		Sources:          sources,
 		Coverage:         coverageOf(view.Telemetry, sources),
-		Requests:         combineMeasuredRequests(inference, c.sources.loggedRecords()),
+		Requests:         requests,
 		ExternalActivity: external,
+		Timeline:         c.timeline.recent(timelineShown),
+		Advisories:       advisories,
+		LoadStats:        stats,
 		History: historyView{
 			TokensPerSecond:    c.history.tokens.ordered(),
 			GPUUtil:            c.history.gpu.ordered(),
@@ -464,6 +527,23 @@ func (c *Collector) tick(ctx context.Context) {
 }
 
 func (c *Collector) record(current activity, sample hardwareSample, now time.Time) {
+	var diskTotal *float64
+	if sample.DiskReadBPS != nil || sample.DiskWriteBPS != nil {
+		total := 0.0
+		if sample.DiskReadBPS != nil {
+			total += *sample.DiskReadBPS
+		}
+		if sample.DiskWriteBPS != nil {
+			total += *sample.DiskWriteBPS
+		}
+		diskTotal = &total
+	}
+	c.long.add(now, map[string]*float64{
+		"tokens_per_second": generationRate(current), "gpu_util": sample.GPUUtil,
+		"vram_dedicated_mib": sample.VRAMDedicatedMiB, "vram_shared_mib": sample.VRAMSharedMiB,
+		"cpu_util": sample.CPUUtil, "ram_used_bytes": sample.RAMUsedBytes, "commit_used_bytes": sample.CommitUsedBytes,
+		"disk_bytes_per_second": diskTotal, "power_w": sample.PowerW, "gpu_temp_c": sample.GPUTempC,
+	})
 	c.history.power.push(sample.PowerW)
 	c.logPower(sample.PowerW, now)
 	c.history.temp.push(sample.GPUTempC)

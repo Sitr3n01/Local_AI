@@ -32,6 +32,24 @@ type hardwareSample struct {
 	// GPUProcesses is who is using the adapter, whatever program it is. It is
 	// what makes the page independent of the tool running the model.
 	GPUProcesses []gpuProcess `json:"gpu_processes"`
+
+	// GPUEngines is the adapter's busiest engine of each kind - compute, 3d,
+	// copy, video, other - so "97% busy" can say what it is busy with.
+	GPUEngines map[string]float64 `json:"gpu_engines,omitempty"`
+
+	// MemoryConsumers is the programs holding the most physical memory,
+	// grouped by image name. It is what a page needs to say what to close
+	// when a model does not fit; it carries names and sizes only.
+	MemoryConsumers []memoryConsumer `json:"memory_consumers"`
+}
+
+// memoryConsumer is one program's share of physical memory: every process
+// with the same image name, added up.
+type memoryConsumer struct {
+	Name            string  `json:"name"`
+	Count           int     `json:"count"`
+	WorkingSetBytes float64 `json:"working_set_bytes"`
+	PrivateBytes    float64 `json:"private_bytes"`
 }
 
 // gpuProcess is one process's share of the adapter. Tool is set when the image
@@ -42,7 +60,10 @@ type gpuProcess struct {
 	Tool             string   `json:"tool,omitempty"`
 	VRAMDedicatedMiB float64  `json:"vram_dedicated_mib"`
 	GPUUtil          *float64 `json:"gpu_util"`
-	path             string
+	// VideoUtil is the process's busiest video engine: an encoder recording
+	// the screen holds the card while nothing else seems to.
+	VideoUtil *float64 `json:"video_util,omitempty"`
+	path      string
 }
 
 // processSample describes the llama-server process that holds the model. When
@@ -73,6 +94,9 @@ type hardwareSampler interface {
 }
 
 const bytesPerMiB = 1024 * 1024
+
+// modelProcessName is the image the router starts for a model.
+const modelProcessName = "llama-server.exe"
 
 func ptr(value float64) *float64 { return &value }
 

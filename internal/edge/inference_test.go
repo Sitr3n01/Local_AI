@@ -466,6 +466,26 @@ func TestInferenceTelemetryPollingDoesNotFillTheEventLog(t *testing.T) {
 	}
 }
 
+// The monitor reads the status every two seconds; those reads are not events
+// either, or the ring would hold nothing but them.
+func TestStatusPollingDoesNotFillTheEventLog(t *testing.T) {
+	server, _ := newTestServer(t, streamingUpstream(`{"running":[]}`))
+	for i := 0; i < 5; i++ {
+		request := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8091/api/v1/status", nil)
+		request.Host = "127.0.0.1:8091"
+		recorder := httptest.NewRecorder()
+		server.ControlHandler().ServeHTTP(recorder, request)
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("GET status = %d", recorder.Code)
+		}
+	}
+	for _, item := range server.events.recent() {
+		if item.Path == "/api/v1/status" {
+			t.Fatalf("a successful status read was recorded as an event: %+v", item)
+		}
+	}
+}
+
 func TestInferenceTelemetryMarksWarmRequestsAndUpstreamErrors(t *testing.T) {
 	server, _ := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/running" {

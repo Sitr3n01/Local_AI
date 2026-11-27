@@ -18,7 +18,7 @@ const eslint = new ESLint({
   }],
 });
 const results = [];
-for (const name of ['app.js', 'theme.js']) {
+for (const name of ['core.js', 'domain.js', 'app.js', 'theme.js']) {
   const file = new URL(`internal/monitor/web/assets/${name}`, root);
   results.push(...await eslint.lintText(readFileSync(file, 'utf8'), { filePath: fileURLToPath(file) }));
 }

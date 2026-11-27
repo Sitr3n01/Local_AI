@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 )
 
 // Windows publishes GPU activity per process, per adapter and per engine:
@@ -20,8 +21,87 @@ import (
 
 var (
 	adapterInstancePattern = regexp.MustCompile(`^luid_0x([0-9A-Fa-f]{8})_0x([0-9A-Fa-f]{8})_phys_\d+$`)
-	engineInstancePattern  = regexp.MustCompile(`^pid_(\d+)_(luid_0x[0-9A-Fa-f]{8}_0x[0-9A-Fa-f]{8}_phys_\d+)_eng_(\d+)_engtype_`)
+	engineInstancePattern  = regexp.MustCompile(`^pid_(\d+)_(luid_0x[0-9A-Fa-f]{8}_0x[0-9A-Fa-f]{8}_phys_\d+)_eng_(\d+)_engtype_(.*)$`)
 )
+
+// engineKind sorts the engine types drivers name - "3D", "Compute 0",
+// "VideoEncode", "Video Codec Engine", "Copy" - into the few a person reads.
+func engineKind(engineType string) string {
+	lower := strings.ToLower(engineType)
+	switch {
+	case strings.Contains(lower, "video"):
+		return "video"
+	case strings.Contains(lower, "compute"):
+		return "compute"
+	case strings.Contains(lower, "3d"):
+		return "3d"
+	case strings.Contains(lower, "copy"):
+		return "copy"
+	default:
+		return "other"
+	}
+}
+
+// engineKinds is the adapter's busiest engine of each kind, every process's
+// share summed per engine first, as adapterUtilization does.
+func engineKinds(engines map[string]float64, adapter string) map[string]float64 {
+	if adapter == "" {
+		return nil
+	}
+	perEngine := make(map[string]float64)
+	kinds := make(map[string]string)
+	for instance, value := range engines {
+		match := engineInstancePattern.FindStringSubmatch(instance)
+		if match == nil || match[2] != adapter {
+			continue
+		}
+		perEngine[match[3]] += value
+		kinds[match[3]] = engineKind(match[4])
+	}
+	if len(perEngine) == 0 {
+		return nil
+	}
+	out := make(map[string]float64)
+	for engine, value := range perEngine {
+		kind := kinds[engine]
+		if value > out[kind] {
+			out[kind] = clampPercent(value)
+		} else if _, ok := out[kind]; !ok {
+			out[kind] = clampPercent(value)
+		}
+	}
+	return out
+}
+
+// videoByPID is each process's busiest video engine on one adapter.
+func videoByPID(engines map[string]float64, adapter string) map[uint32]float64 {
+	perEngine := make(map[uint32]map[string]float64)
+	for instance, value := range engines {
+		match := engineInstancePattern.FindStringSubmatch(instance)
+		if match == nil || match[2] != adapter || engineKind(match[4]) != "video" {
+			continue
+		}
+		pid, err := strconv.ParseUint(match[1], 10, 32)
+		if err != nil {
+			continue
+		}
+		if perEngine[uint32(pid)] == nil {
+			perEngine[uint32(pid)] = make(map[string]float64)
+		}
+		perEngine[uint32(pid)][match[3]] += value
+	}
+	out := make(map[uint32]float64, len(perEngine))
+	for pid, engines := range perEngine {
+		busiest := 0.0
+		for _, value := range engines {
+			if value > busiest {
+				busiest = value
+			}
+		}
+		out[pid] = clampPercent(busiest)
+	}
+	return out
+}
 
 // chooseAdapter picks the adapter to describe. The edge's choice wins when it
 // is present, so the monitor and the pressure verdict talk about one device.
@@ -144,7 +224,7 @@ const (
 // buildGPUProcesses joins the two per-process counters with the process table.
 // path resolves an image path for the processes worth naming, and may return
 // "" for one that cannot be opened.
-func buildGPUProcesses(dedicated, utilization map[uint32]float64, table map[uint32]procEntry, path func(uint32) string) []gpuProcess {
+func buildGPUProcesses(dedicated, utilization, video map[uint32]float64, table map[uint32]procEntry, path func(uint32) string) []gpuProcess {
 	pids := make(map[uint32]struct{}, len(dedicated)+len(utilization))
 	for pid := range dedicated {
 		pids[pid] = struct{}{}
@@ -174,6 +254,9 @@ func buildGPUProcesses(dedicated, utilization map[uint32]float64, table map[uint
 		process := gpuProcess{PID: pid, Name: name, Tool: classifyTool(entry.Exe, imagePath), VRAMDedicatedMiB: mib, path: imagePath}
 		if hasUtil {
 			process.GPUUtil = ptr(util)
+		}
+		if busy, ok := video[pid]; ok && busy > 0 {
+			process.VideoUtil = ptr(busy)
 		}
 		list = append(list, process)
 	}

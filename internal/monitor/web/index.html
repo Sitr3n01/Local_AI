@@ -11,6 +11,8 @@
 <link rel="stylesheet" href="/assets/tokens.css">
 <link rel="stylesheet" href="/assets/components.css">
 <link rel="stylesheet" href="/assets/app.css">
+<script src="/assets/core.js" defer></script>
+<script src="/assets/domain.js" defer></script>
 <script src="/assets/app.js" defer></script>
 </head>
 <body>
@@ -40,7 +42,14 @@
   <symbol id="i-power" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12.8 7 9.4 12.6h4.2l-1.4 4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-thermo" viewBox="0 0 24 24"><path d="M10 14.4V5.8a2 2 0 1 1 4 0v8.6a4 4 0 1 1-4 0Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8 12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.5v.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5.5 21V4M5.5 4.5h11l-2.2 4 2.2 4h-11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
 </svg>
+
+<a class="skip-link" href="#main">Ir para o conteúdo</a>
 
 <header class="topbar">
   <div class="topbar-inner">
@@ -55,6 +64,9 @@
       </button>
       <button class="tab" role="tab" id="tab-modelos" aria-controls="panel-modelos" aria-selected="false" tabindex="-1" data-tab="modelos">
         <svg class="icon"><use href="#i-cube"/></svg><span>Modelos</span>
+      </button>
+      <button class="tab" role="tab" id="tab-rodada" aria-controls="panel-rodada" aria-selected="false" tabindex="-1" data-tab="rodada">
+        <svg class="icon"><use href="#i-flag"/></svg><span>Rodada</span>
       </button>
       <button class="tab" role="tab" id="tab-conexao" aria-controls="panel-conexao" aria-selected="false" tabindex="-1" data-tab="conexao">
         <svg class="icon"><use href="#i-plug"/></svg><span>Conexão</span>
@@ -72,36 +84,25 @@
   </div>
 </header>
 
-<main class="page">
+<main class="page" id="main">
   <section class="panel" id="panel-monitor" role="tabpanel" aria-labelledby="tab-monitor">
-    <article class="card state-card" id="state-card" data-phase="unknown">
-      <div class="state-top">
-        <ol class="phase-track" aria-label="Etapas de uma requisição">
-          <li class="badge" data-step="rest"><span id="rest-label">Ocioso</span></li>
-          <li class="badge" data-step="queued">Na fila</li>
-          <li class="badge" data-step="loading">Carregando</li>
-          <li class="badge" data-step="prompt">Lendo o prompt</li>
-          <li class="badge" data-step="generating">Gerando</li>
-        </ol>
-        <span class="chip" id="queue-chip" hidden></span>
-      </div>
-      <div class="state-body">
-        <div class="state-text">
-          <h1 class="state-title" id="state-title">Conectando ao monitor…</h1>
-          <p class="state-sub" id="state-sub">Aguardando a primeira amostra.</p>
+    <div class="advisories" id="advisories" aria-live="polite"></div>
+
+    <section class="card hero" id="hero" data-phase="unknown" aria-label="Estado">
+      <div class="hero-head">
+        <div class="hero-text">
+          <p class="eyebrow" id="hero-eyebrow" data-tone="muted">Conectando</p>
+          <h1 class="hero-title" id="hero-title">Conectando ao monitor…</h1>
+          <p class="hero-sub" id="hero-sub">Aguardando a primeira amostra.</p>
         </div>
-        <dl class="state-facts" id="state-facts" hidden>
-          <div><dt>Saída</dt><dd class="num" id="fact-output">–</dd></div>
-          <div><dt>Velocidade</dt><dd class="num" id="fact-rate">–</dd></div>
-          <div><dt>1º token</dt><dd class="num" id="fact-ttft">–</dd></div>
-          <div><dt>Decorrido</dt><dd class="num" id="fact-elapsed">–</dd></div>
-        </dl>
+        <dl class="hero-facts" id="hero-facts"></dl>
       </div>
-      <div class="progress" id="state-progress" hidden>
-        <div class="progress-track"><div class="progress-bar" id="state-progress-bar"></div></div>
-        <div class="progress-legend" id="state-progress-legend"></div>
+      <ol class="stepper" id="hero-steps" hidden></ol>
+      <div class="progress" id="hero-progress" hidden>
+        <div class="progress-track"><div class="progress-bar" id="hero-progress-bar"></div></div>
+        <p class="progress-legend" id="hero-progress-legend"></p>
       </div>
-      <div class="notices" id="state-notices"></div>
+      <div class="hero-notice" id="hero-notice" hidden></div>
       <div class="control" id="control" hidden>
         <div class="control-bar">
           <label class="control-label" for="model-select">Modelo</label>
@@ -110,133 +111,98 @@
             <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>
           </div>
           <button class="button" type="button" data-variant="primary" id="load-button">
-            <svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>Carregar</span>
+            <svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span id="load-label">Carregar</span>
           </button>
-          <button class="button" type="button" data-variant="danger" id="unload-button" hidden>
-            <svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg><span>Descarregar</span>
+          <button class="button" type="button" data-variant="danger-outline" id="unload-button" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg><span id="unload-label">Descarregar</span>
           </button>
+          <p class="control-note" id="control-note"></p>
         </div>
         <p class="control-status" id="control-status" role="status" hidden></p>
       </div>
       <span class="sr-only" id="phase-announcer" aria-live="polite"></span>
-    </article>
+    </section>
 
-    <div class="metrics">
-      <article class="card metric" data-metric="speed">
-        <header class="metric-head"><svg class="icon"><use href="#i-bolt"/></svg><h2>Velocidade</h2><span class="metric-tag" id="speed-tag"></span></header>
-        <p class="metric-value"><span class="num" id="speed-value">–</span><span class="unit">tok/s</span></p>
-        <p class="metric-sub" id="speed-sub">–</p>
+    <section class="fits" aria-label="Recursos">
+      <article class="card fit" id="fit-vram">
+        <header class="fit-head"><h2 class="fit-name" id="fit-vram-name">VRAM</h2><span class="chip" id="fit-vram-chip" hidden></span></header>
+        <p class="fit-value"><span class="num" id="fit-vram-value">–</span> <span class="unit" id="fit-vram-unit">GiB</span></p>
+        <div class="meter" aria-hidden="true"><span class="meter-seg" id="fit-vram-a"></span><span class="meter-seg" id="fit-vram-b"></span><span class="meter-seg" id="fit-vram-c"></span></div>
+        <p class="fit-sub" id="fit-vram-sub">–</p>
+      </article>
+      <article class="card fit" id="fit-ram">
+        <header class="fit-head"><h2 class="fit-name" id="fit-ram-name">RAM física</h2><span class="chip" id="fit-ram-chip" hidden></span></header>
+        <p class="fit-value"><span class="num" id="fit-ram-value">–</span> <span class="unit" id="fit-ram-unit">GiB</span></p>
+        <div class="meter" aria-hidden="true"><span class="meter-seg" id="fit-ram-a"></span><span class="meter-seg" id="fit-ram-b"></span><span class="meter-seg" id="fit-ram-c"></span></div>
+        <p class="fit-sub" id="fit-ram-sub">–</p>
+      </article>
+      <article class="card fit" id="fit-commit">
+        <header class="fit-head"><h2 class="fit-name" id="fit-commit-name">Commit</h2><span class="chip" id="fit-commit-chip" hidden></span></header>
+        <p class="fit-value"><span class="num" id="fit-commit-value">–</span> <span class="unit" id="fit-commit-unit">GiB</span></p>
+        <div class="meter" aria-hidden="true"><span class="meter-seg" id="fit-commit-a"></span><span class="meter-seg" id="fit-commit-b"></span><span class="meter-seg" id="fit-commit-c"></span></div>
+        <p class="fit-sub" id="fit-commit-sub">–</p>
+      </article>
+      <article class="card fit" id="fit-gpu">
+        <header class="fit-head"><h2 class="fit-name" id="fit-gpu-name">GPU</h2><span class="chip" id="fit-gpu-chip" hidden></span></header>
+        <p class="fit-value"><span class="num" id="fit-gpu-value">–</span> <span class="unit" id="fit-gpu-unit">%</span></p>
+        <div class="meter" aria-hidden="true"><span class="meter-seg" id="fit-gpu-a"></span><span class="meter-seg" id="fit-gpu-b"></span><span class="meter-seg" id="fit-gpu-c"></span></div>
+        <p class="fit-sub" id="fit-gpu-sub">–</p>
+      </article>
+    </section>
+
+    <section class="sensors" aria-label="Sensores">
+      <article class="tile" data-tile="speed">
+        <h2 class="tile-name"><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg>Velocidade<span class="chip" id="tile-speed-tag" hidden></span></h2>
+        <p class="tile-value"><span class="num" id="tile-speed-value">–</span> <span class="unit">tok/s</span></p>
         <svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path class="spark-area" id="spark-speed-area"/><path class="spark-line" id="spark-speed-line"/></svg>
+        <p class="tile-sub" id="tile-speed-sub">–</p>
       </article>
-      <article class="card metric" data-metric="gpu">
-        <header class="metric-head"><svg class="icon"><use href="#i-gpu"/></svg><h2>GPU</h2></header>
-        <p class="metric-value"><span class="num" id="gpu-value">–</span><span class="unit">%</span></p>
-        <p class="metric-sub" id="gpu-sub">–</p>
-        <svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path class="spark-area" id="spark-gpu-area"/><path class="spark-line" id="spark-gpu-line"/></svg>
+      <article class="tile" data-tile="context">
+        <h2 class="tile-name"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Contexto<span class="chip" id="tile-context-tag" hidden></span></h2>
+        <p class="tile-value"><span class="num" id="tile-context-value">–</span> <span class="unit">%</span></p>
+        <div class="meter tile-meter" aria-hidden="true"><span class="meter-seg" id="tile-context-cache"></span><span class="meter-seg" id="tile-context-new"></span><span class="meter-seg" id="tile-context-out"></span></div>
+        <p class="tile-sub" id="tile-context-sub">–</p>
       </article>
-      <article class="card metric" data-metric="power">
-        <header class="metric-head"><svg class="icon"><use href="#i-power"/></svg><h2>Energia</h2><span class="metric-tag" id="power-tag"></span></header>
-        <p class="metric-value"><span class="num" id="power-value">–</span><span class="unit">W</span></p>
-        <p class="metric-sub" id="power-sub">–</p>
+      <article class="tile" data-tile="power">
+        <h2 class="tile-name"><svg class="icon" aria-hidden="true"><use href="#i-power"/></svg>Energia<span class="chip" id="tile-power-tag" hidden></span></h2>
+        <p class="tile-value"><span class="num" id="tile-power-value">–</span> <span class="unit">W</span></p>
         <svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path class="spark-area" id="spark-power-area"/><path class="spark-line" id="spark-power-line"/></svg>
+        <p class="tile-sub" id="tile-power-sub">–</p>
       </article>
-      <article class="card metric" data-metric="temp">
-        <header class="metric-head"><svg class="icon"><use href="#i-thermo"/></svg><h2>Temperatura</h2><span class="metric-tag" id="temp-tag"></span></header>
-        <p class="metric-value"><span class="num" id="temp-value">–</span><span class="unit">°C</span></p>
-        <p class="metric-sub" id="temp-sub">–</p>
+      <article class="tile" data-tile="temp">
+        <h2 class="tile-name"><svg class="icon" aria-hidden="true"><use href="#i-thermo"/></svg>Temperatura<span class="chip" id="tile-temp-tag" hidden></span></h2>
+        <p class="tile-value"><span class="num" id="tile-temp-value">–</span> <span class="unit">°C</span></p>
         <svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path class="spark-area" id="spark-temp-area"/><path class="spark-line" id="spark-temp-line"/></svg>
+        <p class="tile-sub" id="tile-temp-sub">–</p>
       </article>
-      <article class="card metric" data-metric="vram">
-        <header class="metric-head"><svg class="icon"><use href="#i-vram"/></svg><h2>VRAM</h2><span class="metric-tag" id="vram-tag"></span></header>
-        <p class="metric-value"><span class="num" id="vram-value">–</span><span class="unit" id="vram-unit">GiB</span></p>
-        <p class="metric-sub" id="vram-sub">–</p>
-        <svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path class="spark-area" id="spark-vram-area"/><path class="spark-line" id="spark-vram-line"/></svg>
-      </article>
-      <article class="card metric" data-metric="shared">
-        <header class="metric-head"><svg class="icon"><use href="#i-swap"/></svg><h2>Memória compartilhada</h2><span class="metric-tag" id="shared-tag"></span></header>
-        <p class="metric-value"><span class="num" id="shared-value">–</span><span class="unit">GiB</span></p>
-        <p class="metric-sub" id="shared-sub">–</p>
-        <svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path class="spark-area" id="spark-shared-area"/><path class="spark-line" id="spark-shared-line"/></svg>
-      </article>
-      <article class="card metric" data-metric="cpu">
-        <header class="metric-head"><svg class="icon"><use href="#i-cpu"/></svg><h2>CPU</h2></header>
-        <p class="metric-value"><span class="num" id="cpu-value">–</span><span class="unit">%</span></p>
-        <p class="metric-sub" id="cpu-sub">–</p>
+      <article class="tile" data-tile="cpu">
+        <h2 class="tile-name"><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg>CPU</h2>
+        <p class="tile-value"><span class="num" id="tile-cpu-value">–</span> <span class="unit">%</span></p>
         <svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path class="spark-area" id="spark-cpu-area"/><path class="spark-line" id="spark-cpu-line"/></svg>
+        <p class="tile-sub" id="tile-cpu-sub">–</p>
       </article>
-      <article class="card metric" data-metric="ram">
-        <header class="metric-head"><svg class="icon"><use href="#i-ram"/></svg><h2>RAM</h2><span class="metric-tag" id="ram-tag"></span></header>
-        <p class="metric-value"><span class="num" id="ram-value">–</span><span class="unit" id="ram-unit">GiB</span></p>
-        <p class="metric-sub" id="ram-sub">–</p>
-        <svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path class="spark-area" id="spark-ram-area"/><path class="spark-line" id="spark-ram-line"/></svg>
-      </article>
-      <article class="card metric" data-metric="commit">
-        <header class="metric-head"><svg class="icon"><use href="#i-commit"/></svg><h2>Commit</h2><span class="metric-tag" id="commit-tag"></span></header>
-        <p class="metric-value"><span class="num" id="commit-value">–</span><span class="unit" id="commit-unit">GiB</span></p>
-        <p class="metric-sub" id="commit-sub">–</p>
-        <svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path class="spark-area" id="spark-commit-area"/><path class="spark-line" id="spark-commit-line"/></svg>
-      </article>
-      <article class="card metric" data-metric="disk">
-        <header class="metric-head"><svg class="icon"><use href="#i-disk"/></svg><h2>Disco</h2></header>
-        <p class="metric-value"><span class="num" id="disk-value">–</span><span class="unit" id="disk-unit">MB/s</span></p>
-        <p class="metric-sub" id="disk-sub">–</p>
+      <article class="tile" data-tile="disk">
+        <h2 class="tile-name"><svg class="icon" aria-hidden="true"><use href="#i-disk"/></svg>Disco</h2>
+        <p class="tile-value"><span class="num" id="tile-disk-value">–</span> <span class="unit" id="tile-disk-unit">MB/s</span></p>
         <svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path class="spark-area" id="spark-disk-area"/><path class="spark-line" id="spark-disk-line"/></svg>
+        <p class="tile-sub" id="tile-disk-sub">–</p>
       </article>
-    </div>
+      <article class="tile" data-tile="shared">
+        <h2 class="tile-name"><svg class="icon" aria-hidden="true"><use href="#i-swap"/></svg>Memória compartilhada<span class="chip" id="tile-shared-tag" hidden></span></h2>
+        <p class="tile-value"><span class="num" id="tile-shared-value">–</span> <span class="unit">GiB</span></p>
+        <svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path class="spark-area" id="spark-shared-area"/><path class="spark-line" id="spark-shared-line"/></svg>
+        <p class="tile-sub" id="tile-shared-sub">–</p>
+      </article>
+    </section>
 
-    <div class="zones">
-      <article class="card sources-card">
-        <header class="card-head"><svg class="icon"><use href="#i-cube"/></svg><h2>Fontes de inferência</h2><span class="card-hint" id="sources-hint"></span></header>
-        <p class="control-status" id="sources-status" role="status" hidden></p>
-        <div class="source-list" id="source-list"></div>
-        <p class="empty" id="sources-empty">Nenhuma outra ferramenta está usando um modelo neste PC. O painel reconhece LM Studio / Bionic, Ollama, llama.cpp e servidores compatíveis com OpenAI que rodem nesta máquina.</p>
-      </article>
-      <article class="card processes-card">
-        <header class="card-head"><svg class="icon"><use href="#i-gpu"/></svg><h2>Uso da GPU por processo</h2><span class="card-hint" id="processes-hint"></span></header>
-        <div class="table-wrap">
-          <table class="requests processes">
-            <thead>
-              <tr>
-                <th scope="col">Processo</th>
-                <th scope="col" class="n">VRAM</th>
-                <th scope="col" class="n">GPU</th>
-              </tr>
-            </thead>
-            <tbody id="process-body"></tbody>
-          </table>
-          <p class="empty" id="processes-empty">Nenhum processo relevante está usando a GPU.</p>
-        </div>
-      </article>
-      <article class="card context-card">
-        <header class="card-head"><svg class="icon"><use href="#i-layers"/></svg><h2>Contexto</h2><span class="card-hint" id="context-hint">última requisição</span></header>
-        <div class="gauge-wrap">
-          <svg class="gauge" viewBox="0 0 120 120" role="img" aria-labelledby="gauge-label">
-            <circle class="gauge-track" cx="60" cy="60" r="50" transform="rotate(135 60 60)"/>
-            <circle class="gauge-value" id="gauge-value" cx="60" cy="60" r="50" transform="rotate(135 60 60)"/>
-            <line class="gauge-tick" id="gauge-tick" x1="60" y1="60" x2="60" y2="60" visibility="hidden"/>
-          </svg>
-          <div class="gauge-center">
-            <span class="gauge-number"><span class="num" id="gauge-number">–</span><span class="unit">%</span></span>
-            <span class="gauge-caption" id="gauge-label">–</span>
-          </div>
-        </div>
-        <div class="bars">
-          <div class="bar-row" id="bar-cache">
-            <div class="bar-label"><span>Cache reaproveitado</span><span class="bar-figure" id="bar-cache-figure">–</span></div>
-            <div class="bar-track"><div class="bar-fill" data-tone="accent" id="bar-cache-fill"></div></div>
-          </div>
-          <div class="bar-row" id="bar-output">
-            <div class="bar-label"><span>Saída / limite</span><span class="bar-figure" id="bar-output-figure">–</span></div>
-            <div class="bar-track"><div class="bar-fill" data-tone="info" id="bar-output-fill"></div></div>
-          </div>
-          <div class="bar-row" id="bar-compact" hidden>
-            <div class="bar-label"><span>Até a compactação</span><span class="bar-figure" id="bar-compact-figure">–</span></div>
-            <div class="bar-track"><div class="bar-fill" data-tone="warn" id="bar-compact-fill"></div></div>
-          </div>
-        </div>
-      </article>
+    <section class="card sources-card" id="sources-card" aria-label="Outras ferramentas" hidden>
+      <header class="card-head"><svg class="icon"><use href="#i-cube"/></svg><h2>Outras ferramentas com modelo</h2><span class="card-hint" id="sources-hint"></span></header>
+      <p class="control-status" id="sources-status" role="status" hidden></p>
+      <div class="source-list" id="source-list"></div>
+    </section>
 
-      <article class="card requests-card">
+    <div class="split">
+      <section class="card requests-card" aria-label="Requisições recentes">
         <header class="card-head"><svg class="icon"><use href="#i-list"/></svg><h2>Requisições recentes</h2><span class="card-hint" id="requests-hint"></span></header>
         <div class="table-wrap">
           <table class="requests">
@@ -254,7 +220,7 @@
             </thead>
             <tbody id="requests-body"></tbody>
           </table>
-          <p class="empty" id="requests-empty">Nenhuma requisição desde que o edge iniciou.</p>
+          <p class="empty" id="requests-empty">Nenhuma requisição ainda.</p>
         </div>
         <dl class="totals" id="totals">
           <div><dt>Requisições</dt><dd class="num" id="total-requests">–</dd></div>
@@ -265,31 +231,145 @@
           <div><dt>Leitura média</dt><dd class="num" id="total-prompt-rate">–</dd></div>
           <div><dt>Geração média</dt><dd class="num" id="total-decode-rate">–</dd></div>
         </dl>
-      </article>
+      </section>
+      <section class="card timeline-card" aria-label="Linha do tempo">
+        <header class="card-head"><svg class="icon"><use href="#i-clock"/></svg><h2>Linha do tempo</h2><button class="link-button" type="button" id="timeline-more">ver na Rodada</button></header>
+        <ol class="timeline" id="timeline-list"></ol>
+        <p class="empty" id="timeline-empty">Nada aconteceu desde que o monitor iniciou.</p>
+      </section>
     </div>
   </section>
 
   <section class="panel" id="panel-modelos" role="tabpanel" aria-labelledby="tab-modelos" hidden>
-    <div class="panel-head">
-      <h1>Modelos</h1>
-      <p id="models-summary">–</p>
-    </div>
     <p class="notice" id="models-notice" hidden></p>
-    <div class="model-grid" id="model-grid"></div>
-    <div class="panel-head panel-subhead">
-      <h2>Em outras ferramentas</h2>
-      <p>Modelos que outras ferramentas deste PC têm carregados ou instalados. O painel os lê da própria API de cada uma; ele não os carrega.</p>
+    <div class="library">
+      <section class="model-list" aria-label="Modelos do IA Local">
+        <header class="section-head"><h1>Modelos</h1><span class="card-hint" id="models-hint"></span></header>
+        <div class="model-rows" id="model-rows"></div>
+        <details class="card other-tools" id="other-tools">
+          <summary id="other-tools-summary">Em outras ferramentas</summary>
+          <p class="control-status" id="other-status" role="status" hidden></p>
+          <div class="source-list" id="other-models"></div>
+          <p class="empty" id="other-models-empty">Nenhuma outra ferramenta com modelos foi encontrada neste PC. O painel reconhece LM Studio / Bionic, Ollama, llama.cpp e servidores compatíveis com OpenAI.</p>
+        </details>
+      </section>
+      <section class="card model-detail" id="model-detail" aria-label="Modelo escolhido">
+        <header class="detail-head">
+          <div><h2 class="detail-name" id="detail-name">–</h2><p class="detail-sub" id="detail-sub"></p></div>
+          <div class="badges" id="detail-badges"></div>
+        </header>
+        <div class="detail-action" id="detail-action"></div>
+        <div class="capabilities" id="detail-caps"></div>
+        <dl class="facts" id="detail-facts"></dl>
+      </section>
+      <aside class="machine" aria-label="Esta máquina">
+        <section class="card">
+          <header class="card-head"><svg class="icon"><use href="#i-server"/></svg><h2>Esta máquina</h2></header>
+          <div class="stacks" id="machine-stacks"></div>
+        </section>
+        <section class="card">
+          <header class="card-head"><svg class="icon"><use href="#i-gpu"/></svg><h2>Processos na GPU</h2><span class="card-hint" id="gpu-proc-hint"></span></header>
+          <div class="kv-list" id="gpu-proc-list"></div>
+          <p class="empty" id="gpu-proc-empty">Nenhum processo relevante está usando a GPU.</p>
+        </section>
+        <section class="card">
+          <header class="card-head"><svg class="icon"><use href="#i-ram"/></svg><h2>Quem ocupa a RAM</h2></header>
+          <div class="kv-list" id="ram-consumers"></div>
+          <p class="empty" id="ram-consumers-empty">Sem leitura dos processos.</p>
+        </section>
+      </aside>
     </div>
-    <p class="control-status" id="other-status" role="status" hidden></p>
-    <div class="source-list" id="other-models"></div>
-    <p class="empty" id="other-models-empty">Nenhuma outra ferramenta com modelos foi encontrada neste PC.</p>
+  </section>
+
+  <section class="panel" id="panel-rodada" role="tabpanel" aria-labelledby="tab-rodada" hidden>
+    <header class="run-head">
+      <div>
+        <p class="eyebrow" data-tone="muted">Rodada</p>
+        <h1 class="run-title" id="run-title">Rodada</h1>
+        <p class="run-since" id="run-since">–</p>
+      </div>
+      <div class="run-actions">
+        <button class="button" type="button" data-variant="secondary" id="run-mark"><svg class="icon" aria-hidden="true"><use href="#i-flag"/></svg><span>Marcar nova rodada</span></button>
+        <button class="button" type="button" data-variant="secondary" id="run-export-csv"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Exportar CSV</span></button>
+        <button class="button" type="button" data-variant="secondary" id="run-export-json"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Exportar JSON</span></button>
+      </div>
+    </header>
+    <p class="control-status" id="run-status" role="status" hidden></p>
+    <div class="run-row">
+      <section class="card preflight" aria-label="Pré-voo">
+        <header class="card-head"><svg class="icon"><use href="#i-check"/></svg><h2>Pré-voo</h2><span class="card-hint" id="preflight-score"></span></header>
+        <ul class="checklist" id="preflight-list"></ul>
+      </section>
+      <section class="card run-totals" aria-label="Totais da rodada">
+        <header class="card-head"><svg class="icon"><use href="#i-list"/></svg><h2>No período</h2><span class="card-hint" id="run-totals-hint"></span></header>
+        <dl class="stat-grid" id="run-totals"></dl>
+      </section>
+    </div>
+    <section class="card lanes-card" aria-label="Linha do tempo da rodada">
+      <header class="card-head"><svg class="icon"><use href="#i-clock"/></svg><h2>Linha do tempo</h2><span class="card-hint" id="lanes-hint"></span></header>
+      <div class="legend" id="lanes-legend"></div>
+      <div class="table-wrap">
+        <div class="lanes" id="lanes">
+          <span class="lane-label">Modelo</span>
+          <div class="lane" id="lane-model"></div>
+          <span class="lane-label">Requisições</span>
+          <div class="lane" id="lane-requests"></div>
+          <span class="lane-label">Energia da GPU</span>
+          <div class="lane lane-chart">
+            <svg viewBox="0 0 1000 56" preserveAspectRatio="none" aria-hidden="true"><path class="lane-area" id="lane-power-path"/></svg>
+            <span class="lane-note" id="lane-power-note"></span>
+          </div>
+          <span class="lane-label">VRAM</span>
+          <div class="lane lane-chart">
+            <svg viewBox="0 0 1000 56" preserveAspectRatio="none" aria-hidden="true"><path class="lane-limit" id="lane-vram-limit"/><path class="lane-line" id="lane-vram-path"/></svg>
+            <span class="lane-note" id="lane-vram-note"></span>
+          </div>
+          <span class="lane-label">Eventos</span>
+          <div class="lane" id="lane-events"></div>
+          <span class="lane-label"></span>
+          <div class="lane-axis" id="lane-axis"></div>
+        </div>
+      </div>
+    </section>
+    <div class="split">
+      <section class="card" aria-label="Requisições da rodada">
+        <header class="card-head"><svg class="icon"><use href="#i-list"/></svg><h2>Requisições</h2>
+          <div class="filter" role="group" aria-label="Filtro" id="run-filter">
+            <button type="button" class="filter-chip" data-filter="all" aria-pressed="true">Todas</button>
+            <button type="button" class="filter-chip" data-filter="edge" aria-pressed="false">Edge</button>
+            <button type="button" class="filter-chip" data-filter="external" aria-pressed="false">Externas</button>
+            <button type="button" class="filter-chip" data-filter="failed" aria-pressed="false">Falhas</button>
+          </div>
+        </header>
+        <div class="table-wrap">
+          <table class="requests">
+            <thead>
+              <tr>
+                <th scope="col">Hora</th>
+                <th scope="col" class="col-model">Modelo</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="n">Prompt</th>
+                <th scope="col" class="n">Cache</th>
+                <th scope="col" class="n">Saída</th>
+                <th scope="col" class="n">Tok/s</th>
+                <th scope="col" class="n">Duração</th>
+              </tr>
+            </thead>
+            <tbody id="run-requests-body"></tbody>
+          </table>
+          <p class="empty" id="run-requests-empty">Nenhuma requisição no período.</p>
+        </div>
+      </section>
+      <section class="card" aria-label="Eventos da rodada">
+        <header class="card-head"><svg class="icon"><use href="#i-clock"/></svg><h2>Eventos</h2><span class="card-hint" id="run-events-hint"></span></header>
+        <ol class="timeline" id="run-events"></ol>
+        <p class="empty" id="run-events-empty">Nenhum evento no período.</p>
+      </section>
+    </div>
   </section>
 
   <section class="panel" id="panel-conexao" role="tabpanel" aria-labelledby="tab-conexao" hidden>
-    <div class="panel-head">
-      <h1>Conexão</h1>
-      <p>Endereços para conectar clientes a este servidor local.</p>
-    </div>
+    <header class="section-head"><h1>Conexão</h1><span class="card-hint">Endereços para conectar clientes a este servidor local.</span></header>
     <div class="connection-grid">
       <article class="card">
         <header class="card-head"><svg class="icon"><use href="#i-plug"/></svg><h2>Endpoints</h2></header>
@@ -318,9 +398,9 @@
       <article class="card">
         <header class="card-head"><svg class="icon"><use href="#i-shield"/></svg><h2>Segurança</h2></header>
         <ul class="security-list">
-          <li>Duas ações apenas — carregar e descarregar um modelo —, cada uma confirmada numa janela do Windows que a página não consegue responder.</li>
-          <li>Só o navegador deste usuário, a partir desta página, pode pedir uma ação; ela segue pelo pipe administrativo do cia-edge, sem credencial nenhuma.</li>
-          <li>Nunca mostra conteúdo: prompts e respostas não saem do edge — apenas números.</li>
+          <li>Três ações apenas — carregar ou trocar um modelo, descarregá-lo, e encerrar o processo que segura o modelo de outra ferramenta —, cada uma confirmada numa janela do Windows que a página não consegue responder.</li>
+          <li>Só o navegador deste usuário, a partir desta página, pode pedir uma ação; carregar e descarregar seguem pelo pipe administrativo do cia-edge, sem credencial nenhuma.</li>
+          <li>Nunca mostra conteúdo: prompts e respostas não saem do edge — apenas números, nomes de modelos e nomes de programas.</li>
           <li>Escuta somente em <code id="monitor-listen">loopback</code>, recusa outros nomes de host e não pode ser embutido em outra página.</li>
         </ul>
       </article>
