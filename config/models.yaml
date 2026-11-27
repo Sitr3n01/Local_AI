@@ -84,7 +84,7 @@
     {
       "id": "gemma4-12b-qat-ud-q4xl-256k",
       "display_name": "Gemma 4 12B QAT | UD-Q4_K_XL | 256k context",
-      "state": "candidate",
+      "state": "enabled",
       "deployments": [
         "canary"
       ],
@@ -121,7 +121,7 @@
         "responses": true,
         "chat_completions": true,
         "streaming": true,
-        "function_calling": false,
+        "function_calling": true,
         "structured_output": false,
         "reasoning": true
       },
@@ -528,7 +528,7 @@
     {
       "id": "qwen36-35b-a3b-huge-256k",
       "display_name": "Qwen 3.6 35B-A3B | UD-Q2_K_XL | 256k context",
-      "state": "candidate",
+      "state": "enabled",
       "deployments": [
         "canary"
       ],
@@ -571,7 +571,7 @@
         "responses": false,
         "chat_completions": true,
         "streaming": true,
-        "function_calling": false,
+        "function_calling": true,
         "structured_output": false,
         "reasoning": true
       },
@@ -631,6 +631,63 @@
         "peak_vram_gib": 12.01,
         "peak_commit_gib": 15.3,
         "peak_ram_gib": 11.66
+      }
+    },
+    {
+      "id": "qwen38-27b-hauhaucs-agent-128k",
+      "display_name": "Qwen 3.8 27B HauhauCS Aggressive | Q3_K_P | 128k context",
+      "state": "enabled",
+      "deployments": [
+        "canary"
+      ],
+      "runtime": "amd-rocm-qwen38",
+      "artifact": {
+        "path": "C:\\IA\\models\\Qwen3.8-27B-HauhauCS-Aggressive-GGUF\\Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-Q3_K_P.gguf",
+        "bytes": 13441058944,
+        "sha256": "582B80812DF428AF61CD77891C703B4F0AC388FC22759A159A6C408886BA7A2B"
+      },
+      "source": {
+        "repository": "HauhauCS/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-MTP-GGUF",
+        "revision": "993a5971fda8f30dd1b7eb2654792ba4415c7460",
+        "filename": "Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-Q3_K_P.gguf",
+        "license": "Apache-2.0"
+      },
+      "context_tokens": 131072,
+      "max_output_tokens": 8192,
+      "n_predict": 8192,
+      "compact_threshold_tokens": 114688,
+      "cache_ram_mib": 4096,
+      "ctx_checkpoints": 32,
+      "checkpoint_min_step": 8192,
+      "cache_idle_slots": true,
+      "cache_type_k": "q4_0",
+      "cache_type_v": "q4_0",
+      "parallel": 1,
+      "batch_size": 2048,
+      "ubatch_size": 288,
+      "gpu_layers": 99,
+      "jinja": true,
+      "reasoning": "auto",
+      "context_shift": false,
+      "threads": 8,
+      "tensor_overrides": [
+        {
+          "pattern": "blk\\.(6[0-3])\\.ffn_.*",
+          "buffer": "CPU"
+        }
+      ],
+      "capabilities": {
+        "responses": true,
+        "chat_completions": true,
+        "streaming": true,
+        "function_calling": true,
+        "structured_output": false,
+        "reasoning": true
+      },
+      "resources": {
+        "peak_vram_gib": 11.67,
+        "peak_commit_gib": 13.66,
+        "peak_ram_gib": 13.55
       }
     }
   ]
