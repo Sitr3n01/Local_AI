@@ -67,11 +67,10 @@ function show(route) {
     threadInput.value = conversationDrafts.get(route) || "";
   }
   activeRoute = route;
-  const { view, title, context, project } = routes[route];
+  const { view, title, project } = routes[route];
   app.dataset.view = view;
   document.querySelectorAll(".view").forEach(el => { el.hidden = el.dataset.view !== view; });
   document.querySelector("#page-title").textContent = title;
-  document.querySelector("#page-context").textContent = context;
   document.querySelectorAll("[data-chat-route]").forEach(link => {
     if (link.dataset.chatRoute === route) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");

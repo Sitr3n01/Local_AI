@@ -2,6 +2,24 @@
 
 Prévia isolada em `C:\Users\Sitr3n\Documents\Github\IA_SH_2-ahri-ui`.
 
+## Ponto de design aprovado — 28/11/2026
+
+O dono aprovou o estado atual e pediu seu versionamento. Este commit consolida os seletores de modo, motor e modelo sem cápsula e o cabeçalho apenas com o nome do chat, junto à documentação e às capturas. A conversa sem avatares já estava salva em `1b30a6b`. Sintaxe de `painel.js` e diff conferidos novamente antes do commit; as validações no navegador estão registradas nas etapas abaixo. Integração no app principal continua pendente; sem push ou merge.
+
+## Revisão atual — cabeçalho só com o título
+
+O cabeçalho exibe apenas o nome do chat. O separador `/` e o contexto Espaço pessoal/Projeto foram retirados da marcação, junto da atualização do contexto no JavaScript. O título continua sendo atualizado pelo mecanismo existente de navegação.
+
+Prévia recarregada e cabeçalho conferido no navegador; `node --check apps/desktop/ui/painel.js` e `git diff --check` passaram. Sem novo commit ou alteração do backend.
+
+## Revisão atual — seletores sem formato oblongo
+
+A revisão da área de conversa foi salva primeiro no commit local `1b30a6b`, a pedido do dono. Depois, modo, motor e modelo passaram a usar apenas texto e seta, sem fundo, borda visível, sombra ou cápsula nos estados de hover e menu aberto. A cor do texto destaca o controle ativo, e o foco visível de teclado permanece.
+
+No navegador, os três menus abriram normalmente. Os botões apresentaram fundo e borda transparentes e raio de 0px. Escape devolveu o foco ao seletor; o contorno de foco de teclado permaneceu visível. Os temas claro e escuro foram conferidos e a preferência clara original foi restaurada. `git diff --check` passou. Este ajuste de seletores continua sem novo commit para revisão.
+
+Captura: [seletor aberto sem cápsula](../design/ahri/evidencias/seletores-sem-capsula-claro.jpg). As seções seguintes registram revisões anteriores.
+
 ## Revisão atual — conversa sem avatares e resposta sem cartão
 
 Revisão aprovada pelo dono para commit local em 28/11/2026, antes do próximo ajuste dos seletores. Código, documentação e capturas incluídos. As observações abaixo registram a validação da etapa; sem push ou merge.

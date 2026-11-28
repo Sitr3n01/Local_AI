@@ -2,6 +2,25 @@
 
 Este arquivo acompanha somente a worktree `codex/ahri-ui-preview-20261128`. O backlog geral continua na pasta principal do IA_SH_2 e não foi editado.
 
+## UI-AHRI-16 — Cabeçalho apenas com o nome do chat
+
+- **Estado:** feito em 28/11/2026 na prévia; aprovado pelo dono para versionamento como ponto de design.
+- **Pedido:** mostrar somente o nome do chat no cabeçalho, sem barra e contexto de espaço.
+- **Arquivos:** `apps/desktop/ui/{painel.html,painel.js}` e documentação de acompanhamento.
+- **Resultado:** removidos o separador `/`, o contexto ao lado do título e sua atualização no JavaScript.
+- **Validação:** prévia recarregada no navegador com apenas o título; sintaxe JavaScript e diff sem erros.
+- **O que ficou:** integração no app principal; revisão versionada localmente junto aos seletores, sem alteração do backend.
+
+## UI-AHRI-15 — Seletores sem cápsula
+
+- **Estado:** feito em 28/11/2026 na prévia; aprovado pelo dono para versionamento como ponto de design.
+- **Pedido:** salvar a revisão anterior em commit e retirar o formato oblongo dos seletores destacados.
+- **Base salva antes do ajuste:** `1b30a6b` — conversa sem avatares e resposta livre.
+- **Arquivos:** `apps/desktop/ui/ahri.css`, documentação e capturas da prévia.
+- **Resultado:** modo, motor e modelo sem preenchimento, contorno, sombra ou cantos arredondados no botão, inclusive no hover e com menu aberto. Destaque pelo texto; foco visível de teclado preservado.
+- **Validação:** três menus abriram; fundo/borda transparentes e raio de 0px conferidos no DOM. Escape retornou o foco ao seletor e o foco de teclado permaneceu visível. Temas claro/escuro e diff conferidos; tema claro original restaurado.
+- **O que ficou:** integração no app principal; revisão versionada localmente junto ao cabeçalho, sem push, merge ou alteração do backend.
+
 ## UI-AHRI-14 — Respostas livres, balão apenas do usuário
 
 - **Estado:** feito em 28/11/2026 na prévia; aprovado pelo dono para versionamento.
@@ -9,7 +28,7 @@ Este arquivo acompanha somente a worktree `codex/ahri-ui-preview-20261128`. O ba
 - **Arquivos:** `apps/desktop/ui/{painel.html,painel.js,ahri.css}`, documentação e capturas da prévia.
 - **Resultado:** respostas do assistente sobre o fundo, sem cartão, foto, nome ou cabeçalho de modelo. Usuário em balão arredondado à direita. Cópia compacta abaixo da resposta. Removidos o marcador de data em cápsula e o aviso repetido por resposta; indicação global de demonstração mantida. Mesma apresentação nos exemplos de agente e nas novas respostas.
 - **Validação:** estilos computados sem fundo, borda, sombra ou blur na resposta; sem avatares nas mensagens. Envio demonstrativo com streaming, troca de conversa e navegação ao agente passaram. Temas claro/escuro, console, sintaxe JavaScript e diff conferidos. Preferência clara restaurada.
-- **O que ficou:** integração no app principal; revisão salva em commit local, sem execução de motor, acesso ao servidor de IA ou alteração do backend.
+- **O que ficou:** integração no app principal; revisão salva no commit local `1b30a6b`, sem execução de motor, acesso ao servidor de IA ou alteração do backend.
 
 ## Versionamento — 28/11/2026
 

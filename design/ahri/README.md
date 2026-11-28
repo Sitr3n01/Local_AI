@@ -6,6 +6,8 @@ Os temas claro e escuro usam destaques em branco, preto e cinzas, sem rosa ou vi
 
 Na área de conversa não há avatares nem cabeçalho de perfil/modelo. Apenas as mensagens do usuário têm balão, alinhado à direita. As respostas do assistente aparecem diretamente no fundo, com ação de copiar abaixo. Esta revisão foi aprovada pelo dono para versionamento em 28/11/2026.
 
+A área de conversa está versionada em `1b30a6b`. Os ajustes seguintes retiram as cápsulas de modo, motor e modelo, inclusive com menu aberto e no hover, e deixam apenas o nome do chat no cabeçalho. O dono aprovou esse ponto de design para versionamento local em 28/11/2026.
+
 Variação atual: barra de aproximadamente 54px, com + antes do texto e envio à direita; modo, motor e modelo abaixo, com seletores e menus de mesmo estilo. O motor fica imediatamente antes do modelo e mostra o nome escolhido. Ambiente local saiu do cabeçalho. Avisos reunidos em uma linha no rodapé e conjunto mais próximo da base. O painel de recursos mantém a largura da caixa. Os refinamentos posteriores à base `1edabe0` foram aprovados pelo dono para versionamento em 28/11/2026.
 
 Perfil, configurações e tema estão juntos no rodapé compacto da sidebar, com ícones menores. O tema não fica mais no cabeçalho.
@@ -32,6 +34,8 @@ A interface usa dados de demonstração fora do Tauri. Enviar uma mensagem não 
 ## Evidências
 
 Versão atual:
+
+- [Seletores sem cápsula](evidencias/seletores-sem-capsula-claro.jpg).
 
 - [Conversa sem avatares: claro](evidencias/chat-resposta-livre-claro.jpg) e [escuro](evidencias/chat-resposta-livre-escuro.jpg).
 

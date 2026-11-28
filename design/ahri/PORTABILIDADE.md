@@ -1,5 +1,13 @@
 # Interface Ahri → IA_SH_2
 
+## Ponto de design aprovado — 28/11/2026
+
+O estado atual foi aprovado pelo dono para versionamento local, incluindo seletores sem cápsula e cabeçalho apenas com o título da conversa. As seções seguintes registram a evolução e os estados anteriores à aprovação. Integração no app principal continua pendente; sem push ou merge.
+
+## Revisão atual — seletores sem cápsula
+
+Conversa sem avatares versionada primeiro em `1b30a6b`. Em seguida, retirada a cápsula de modo, motor e modelo: botões sem fundo/contorno visível/sombra, inclusive no hover e com menu aberto. Mantidos menus contextuais e foco visível de teclado. Estados dos três seletores e temas claro/escuro conferidos no navegador. Evidência: [seletores-sem-capsula-claro.jpg](evidencias/seletores-sem-capsula-claro.jpg). Este ajuste permanece sem novo commit.
+
 ## Revisão atual — resposta livre e usuário em balão
 
 Área de conversa sem avatares ou cabeçalhos de perfil/modelo. Apenas o usuário fica em balão à direita; a resposta do assistente é texto sobre o fundo, sem cartão. Controle de cópia compacto abaixo da resposta. Montagem de novas respostas e conversas alternativas adaptada, incluindo o exemplo de agente. Streaming demonstrativo, navegação e temas claro/escuro conferidos; sem erros no console. Evidências: [claro](evidencias/chat-resposta-livre-claro.jpg) e [escuro](evidencias/chat-resposta-livre-escuro.jpg). Sem novo commit após `1dece1b`.
