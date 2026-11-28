@@ -1,5 +1,37 @@
 # Interface Ahri → IA_SH_2
 
+## Revisão atual — destaques neutros e imagens coloridas
+
+Monocromático se aplica à paleta do tema, preservando as cores das imagens. Filtro de cinza do avatar retirado; contraste de seleções e reflexos do vidro reforçado. Seletores abertos recebem fundo e borda de destaque neutros. Validado nos temas claro/escuro, com imagens sem filtros e console sem erros. Evidências: [claro](evidencias/tema-neutro-imagens-coloridas-claro.jpg) e [escuro](evidencias/tema-neutro-imagens-coloridas-escuro.jpg). Sem novo commit. A dessaturação descrita na revisão anterior foi desfeita.
+
+## Revisão atual — paleta monocromática
+
+Temas claro e escuro em branco, preto e tons de cinza. Rosa e violeta retirados dos tokens, superfícies, mensagens, controles, bordas, foco e sombras. Avatar decorativo da assistente em escala de cinza. Vidro preservado pelo desfoque e pelas transparências. Conversa, menu de modelo e configurações conferidos no navegador; console sem erros. Evidências: [claro](evidencias/tema-monocromatico-claro.jpg) e [escuro](evidencias/tema-monocromatico-escuro.jpg). Sem novo commit.
+
+## Revisão atual — sidebar estática e uniforme
+
+Destaque do item atual agora uniforme, no mesmo fundo discreto do botão de usuário. Novo, projeto e conversas com altura de 40px, fonte de 14px e raio de 8px. Cabeçalho apenas com apelido do perfil, sem logo nem frase. Animações e transições removidas da sidebar, incluindo a entrada e os movimentos de hover. Medidas, navegação, recolhimento, sincronização do apelido e temas conferidos no navegador. Evidência: [sidebar-uniforme.jpg](evidencias/sidebar-uniforme.jpg). Sem novo commit.
+
+## Revisão atual — menu do usuário e navegação direta
+
+Perfil agora abre menu contextual com acesso ao perfil local, configurações, submenu de aparência, memória e Sobre. Mantidos os atalhos compactos de configurações e tema. Sidebar sem Conversar, Trabalhar com agente e Minha memória: após Novo, vêm Projetos, Fixados e Recentes. As conversas e a fixação continuam demonstrativas. Ações, teclado, retorno de foco e temas conferidos no navegador; console sem erros. Evidência: [menu-usuario.jpg](evidencias/menu-usuario.jpg). Sem novo commit.
+
+## Revisão atual — rodapé compacto da sidebar
+
+Tema movido para junto do perfil e das configurações, em uma linha de 36px com avatar de 20px e ícones de 14px. Mantidos os fluxos de perfil e tema; o botão separado de configurações abre Preferências. Acessos, alternância e persistência do tema conferidos em aba de teste, com restauração da preferência original. Evidência: [sidebar-rodape.jpg](evidencias/sidebar-rodape.jpg). Sem novo commit.
+
+## Revisão atual — motor antes do modelo
+
+Ambiente foi substituído por um seletor de motor abaixo da barra, antes do modelo, com o mesmo componente de botão e menu. Exibe o motor escolhido e mantém sincronização nos dois sentidos com as configurações existentes, incluindo salvamento demonstrativo conferido após recarregar. OpenCode, Claude Agent e Codex são selecionáveis; Hermes continua indisponível. Nenhum motor foi executado. Evidência: [seletor-motor-detalhe.jpg](evidencias/seletor-motor-detalhe.jpg). Sem novo commit.
+
+## Revisão atual — barra compacta e rodapé único
+
+O + foi colocado antes do campo, na mesma linha do envio. A altura inicial caiu para aproximadamente 54px, mantendo expansão para várias linhas. Aviso de memória e indicação de prévia passaram a uma única linha no rodapé, com menos espaçamento para baixar o compositor. Abertura, conversa, expansão e envio demonstrativo conferidos em aba de teste separada; console sem erros. Evidência: [barra-compacta-detalhe.jpg](evidencias/barra-compacta-detalhe.jpg). Sem novo commit.
+
+## Revisão atual — modo com seletor e menu de modelo
+
+A base anterior foi salva em `1edabe0`. O seletor de modo agora usa as mesmas classes e o mesmo componente de menu do seletor de modelo, sem os ícones de chat e agente. Troca por clique e teclado, retorno de foco, rascunho preservado e viewport de 390px conferidos. `ligacao.js` teve apenas a adaptação do bloqueio de ativação de opções indisponíveis ao menu; os contratos da API continuam iguais. Evidência: [seletor-modo.jpg](evidencias/seletor-modo.jpg). Esta variação está sem commit para revisão.
+
 ## Revisão atual — painel alinhado e caixa mais fina
 
 O painel de recursos acompanha toda a largura da caixa, com bordas alinhadas e sem cobrir a área de texto. Ele escolhe o lado com espaço e adapta as duas colunas à largura disponível. A medição não usa a escala animada do vidro. A altura inicial da caixa caiu de aproximadamente 134 para 110px. Abertura, conversa e viewport de 390px conferidos; evidência em [recursos-alinhados.jpg](evidencias/recursos-alinhados.jpg). Segue sem novo commit para revisão.

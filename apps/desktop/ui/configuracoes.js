@@ -37,7 +37,8 @@ settingsSearch.addEventListener("keydown", event => {
 });
 dialog.addEventListener("close", () => {
   settingsSearch.value = ""; filterSettings();
-  if (settingsOpener && !settingsOpener.getClientRects().length && document.activeElement === document.body) document.querySelector("#open-nav").focus();
+  if (settingsOpener && settingsOpener.getClientRects().length) settingsOpener.focus();
+  else if (document.activeElement === document.body) document.querySelector("#open-nav").focus();
 });
 
 const profileNickname = document.querySelector("#profile-nickname");
@@ -52,7 +53,6 @@ function renderAvatar(element, url, nickname) {
 }
 function renderProfile() {
   document.querySelectorAll("[data-profile-nickname]").forEach(element => { element.textContent = currentNickname; });
-  document.querySelector("#profile-settings").setAttribute("aria-label", currentNickname + " — abrir configurações");
   document.querySelectorAll("[data-profile-avatar]").forEach(element => {
     renderAvatar(element, profileAvatarUrl, currentNickname);
   });

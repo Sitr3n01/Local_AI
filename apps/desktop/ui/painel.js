@@ -98,20 +98,21 @@ function updateForms() {
 }
 function setMode(value) {
   mode = value;
-  document.querySelectorAll("[data-composer-mode]").forEach(group => { group.dataset.mode = value; });
+  document.querySelectorAll("[data-composer-mode]").forEach(trigger => {
+    trigger.dataset.mode = value;
+    trigger.querySelector(".mode-name").textContent = value;
+    trigger.setAttribute("aria-label", "Escolher modo: " + value);
+  });
   document.querySelectorAll("[data-mode-option]").forEach(option => {
     const selected = option.dataset.modeOption === value;
     option.setAttribute("aria-checked", String(selected));
-    option.tabIndex = selected ? 0 : -1;
+    option.tabIndex = -1;
   });
 }
 document.querySelectorAll("[data-mode-option]").forEach(option => {
-  option.addEventListener("click", () => setMode(option.dataset.modeOption));
-  option.addEventListener("keydown", event => {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-    event.preventDefault();
-    setMode(event.key === "Home" ? "Chat" : event.key === "End" ? "Agente" : mode === "Chat" ? "Agente" : "Chat");
-    option.closest("[data-composer-mode]").querySelector('[data-mode-option="' + mode + '"]').focus();
+  option.addEventListener("click", () => {
+    setMode(option.dataset.modeOption);
+    closeComposerMenu("#mode-menu");
   });
 });
 function positionMenu(menu, trigger) {
@@ -141,8 +142,8 @@ function positionMenu(menu, trigger) {
   const below = anchor.bottom + 8;
   let top = below + bounds.height <= innerHeight - 16 ? below : Math.max(16, anchor.top - bounds.height - 8);
   let left = menu.dataset.align === "end" ? anchor.right - bounds.width : anchor.left;
-  if (menu.id === "effort-menu") {
-    const parent = document.querySelector("#model-menu").getBoundingClientRect();
+  if (["effort-menu", "appearance-menu"].includes(menu.id)) {
+    const parent = trigger.closest(".composer-menu").getBoundingClientRect();
     const rightFits = parent.right + 8 + bounds.width <= innerWidth - 16;
     const leftFits = parent.left - bounds.width - 8 >= 16;
     menu.dataset.overlay = String(!rightFits && !leftFits);
@@ -182,10 +183,10 @@ document.querySelectorAll(".composer-menu").forEach(menu => {
   });
   menu.addEventListener("keydown", event => {
     if (event.target.closest(".composer-menu") !== menu) return;
-    if (event.key === "Escape" || (menu.id === "effort-menu" && event.key === "ArrowLeft")) {
+    if (event.key === "Escape" || (["effort-menu", "appearance-menu"].includes(menu.id) && event.key === "ArrowLeft")) {
       event.preventDefault(); event.stopPropagation(); menu.hidePopover(); menuInvokers.get(menu.id).focus(); return;
     }
-    if (event.key === "ArrowRight" && document.activeElement.id === "model-effort") {
+    if (event.key === "ArrowRight" && document.activeElement.getAttribute("aria-haspopup") === "menu") {
       event.preventDefault(); document.activeElement.click(); return;
     }
     const options = menuItems(menu);
@@ -203,6 +204,15 @@ function closeComposerMenu(menuId, triggerId) {
   menu.hidePopover();
   (triggerId ? document.querySelector(triggerId) : menuInvokers.get(menu.id)).focus();
 }
+document.querySelectorAll("[data-engine-option]").forEach(option => option.addEventListener("click", () => {
+  const select = document.querySelector("#engine-select");
+  const chosen = [...select.options].find(item => item.value === option.dataset.engineOption);
+  if (!chosen || chosen.disabled) return;
+  select.value = chosen.value;
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+  closeComposerMenu("#engine-menu");
+}));
+
 document.querySelectorAll("[data-model-option]").forEach(option => option.addEventListener("click", () => {
   document.querySelector("#model-select").value = option.dataset.modelOption;
   syncEnvironment(); closeComposerMenu("#model-menu");
@@ -241,6 +251,13 @@ document.querySelectorAll("[data-resource]").forEach(item => {
 function closeComposerMenus() {
   [...document.querySelectorAll(".composer-menu:popover-open")].reverse().forEach(menu => { if (menu.matches(":popover-open")) menu.hidePopover(); });
 }
+
+document.querySelectorAll("[data-account-route]").forEach(button => button.addEventListener("click", () => {
+  closeComposerMenus();
+  navigate(button.dataset.accountRoute);
+  document.querySelector("#main").focus();
+}));
+document.querySelector("[data-theme-back]").addEventListener("click", () => closeComposerMenu("#appearance-menu"));
 document.querySelector("#scroll-area").addEventListener("scroll", closeComposerMenus);
 window.addEventListener("resize", closeComposerMenus);
 document.querySelectorAll("[data-new]").forEach(el => el.addEventListener("click", () => {
@@ -287,8 +304,11 @@ document.querySelectorAll(".pg-composer").forEach(form => form.addEventListener(
   requestAnimationFrame(() => { const area = document.querySelector("#scroll-area"); area.scrollTop = area.scrollHeight; });
 }));
 function openSettings(section = "conta") {
-  settingsOpener = document.activeElement;
+  const focused = document.activeElement;
+  const menu = focused.closest(".composer-menu");
+  settingsOpener = menu ? menuInvokers.get(menu.id) || focused : focused;
   closeComposerMenus(); closeNavigation();
+  if (settingsOpener.getClientRects().length) settingsOpener.focus();
   settingsSearch.value = ""; filterSettings(); showSettings(section);
   dialog.showModal();
 }
@@ -300,7 +320,15 @@ document.querySelectorAll("[data-close]").forEach(el => el.addEventListener("cli
 dialog.addEventListener("click", event => { if (event.target === dialog) { const rect = dialog.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close(); } });
 function syncEnvironment() {
   const model = document.querySelector("#model-select").value;
-  const engine = document.querySelector("#engine-select").value;
+  const engineSelect = document.querySelector("#engine-select");
+  const engine = engineSelect.value;
+  document.querySelectorAll(".engine-name").forEach(el => { el.textContent = engine; });
+  document.querySelectorAll('[popovertarget="engine-menu"]').forEach(trigger => trigger.setAttribute("aria-label", "Escolher motor: " + engine));
+  document.querySelectorAll("[data-engine-option]").forEach(option => {
+    const source = [...engineSelect.options].find(item => item.value === option.dataset.engineOption);
+    option.setAttribute("aria-checked", String(Boolean(source && source.selected)));
+    option.setAttribute("aria-disabled", String(!source || source.disabled));
+  });
   document.querySelectorAll(".model-name").forEach(el => { el.textContent = model; });
   document.querySelectorAll('[popovertarget="model-menu"]').forEach(trigger => trigger.setAttribute("aria-label", "Escolher modelo: " + model));
   document.querySelectorAll("[data-model-option]").forEach(option => option.setAttribute("aria-checked", String(option.dataset.modelOption === model)));

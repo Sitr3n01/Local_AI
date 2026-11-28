@@ -2,6 +2,86 @@
 
 Prévia isolada em `C:\Users\Sitr3n\Documents\Github\IA_SH_2-ahri-ui`.
 
+## Versionamento aprovado — 28/11/2026
+
+Por pedido do dono, os refinamentos acumulados desde `1edabe0` foram reunidos para versionamento: compositor compacto, seletores abaixo da barra, navegação e menu do usuário, sidebar estática e destaques monocromáticos preservando as cores das imagens. Foram incluídas documentação e capturas das etapas. As verificações de sintaxe dos quatro JavaScripts alterados e de whitespace do diff foram repetidas antes do commit. As conferências visuais e funcionais no navegador estão descritas nas revisões abaixo. Sem push, merge, compilação Tauri ou acesso ao servidor de IA.
+
+## Revisão atual — destaque monocromático, imagens com cor
+
+O dono esclareceu que monocromático descreve a paleta e os destaques do tema, sem dessaturar imagens. O filtro de cinza do avatar foi retirado. Os destaques preto/branco receberam mais contraste; os seletores abertos têm fundo e borda neutros visíveis, as ações preenchidas têm hover definido e o vidro escuro tem reflexos ligeiramente mais presentes. A sidebar continua sem animações.
+
+Imagem colorida conferida visualmente nos temas claro e escuro; avatar e ancestrais com filtro computado `none`. Menu de modelo aberto apresentou fundo e borda neutros de destaque. Console e `git diff --check` passaram; preferência clara restaurada. A versão corrigida ficou em uma nova aba, preservando a conversa demonstrativa do dono na anterior. Sem novo commit.
+
+Capturas: [claro com imagem colorida](../design/ahri/evidencias/tema-neutro-imagens-coloridas-claro.jpg) e [escuro com menu aberto](../design/ahri/evidencias/tema-neutro-imagens-coloridas-escuro.jpg). As seções seguintes registram revisões anteriores, inclusive a dessaturação que foi desfeita.
+
+## Revisão atual — temas monocromáticos
+
+Os dois temas agora usam apenas branco, preto e tons de cinza. A revisão inclui superfícies, textos, ícones, destaques de seleção, bordas, foco, sombras e sobreposições. O tema claro combina fundo cinza muito claro com vidro branco; o escuro combina fundo próximo do preto e superfícies em cinza escuro. O envio é preto com ícone branco no claro e branco com ícone escuro no escuro.
+
+Mensagens do usuário usam uma superfície cinza uniforme, substituindo o degradê rosa. O avatar decorativo da assistente recebe escala de cinza em CSS. As superfícies mantêm o desfoque de vidro, sem intensificação de saturação. Tokens semânticos de aviso e superfícies também foram ligados à paleta neutra.
+
+No navegador, conversa e menu de modelo não apresentaram cores computadas com canais RGB diferentes em texto, fundo, bordas ou sombras. Temas claro/escuro foram inspecionados visualmente; configurações abriram com superfícies e item ativo neutros. Console e `git diff --check` passaram. A preferência clara original foi restaurada. A revisão altera apenas a apresentação da prévia, sem novo commit nem acesso ao servidor de IA.
+
+Capturas: [tema claro](../design/ahri/evidencias/tema-monocromatico-claro.jpg) e [tema escuro](../design/ahri/evidencias/tema-monocromatico-escuro.jpg). As seções seguintes registram revisões anteriores.
+
+## Revisão atual — sidebar estática e uniforme
+
+O item atual usa o mesmo fundo discreto do botão de usuário, sem degradê, faixa lateral ou sombra. Novo, projetos e conversas têm altura de 40px, fonte de 14px, linha de 20px, padding de 10px e raio de 8px. Rótulos de seção passam a 13px com espaçamento uniforme. O rodapé mantém os controles pequenos em uma linha de 40px.
+
+No topo, apenas o apelido do usuário substitui nome do projeto, logo e frase. Ele usa o mesmo vínculo de atualização do perfil e reticências para nomes longos. A animação de entrada saiu do ancestral de toda a interface e passou ao conteúdo principal, deixando a sidebar estática. Transições e animações internas da sidebar foram desativadas; os deslocamentos de hover foram retirados.
+
+Conferidos no navegador: medidas idênticas de todos os itens visíveis, nenhum elemento da sidebar com animação ou transição ativa, destaque sem imagem de fundo nem sombra e hover sem transformação. Recolher/reabrir, expandir projeto, navegar para conversa e atualizar/restaurar o apelido passaram. Temas claro e escuro inspecionados; preferência clara original restaurada. Console e `git diff --check` sem erros. Apenas a prévia foi alterada, sem novo commit ou acesso ao servidor de IA.
+
+Capturas: [sidebar clara](../design/ahri/evidencias/sidebar-uniforme.jpg) e [sidebar escura](../design/ahri/evidencias/sidebar-uniforme-escura.jpg). As seções seguintes registram revisões anteriores.
+
+## Revisão atual — menu do usuário e sidebar simplificada
+
+O botão do usuário abre um menu contextual ancorado acima do rodapé, com cabeçalho de perfil local, separadores e ícones pequenos. O cabeçalho abre Conta; as outras ações levam a Preferências, ao submenu de aparência, à página de memória e a Sobre. Foram usados apenas destinos existentes do aplicativo. O submenu de aparência acompanha a seleção do tema e o atalho do rodapé.
+
+Os atalhos Conversar, Trabalhar com agente e Minha memória foram removidos da sidebar. Após Novo, aparecem Projetos, Fixados e Recentes. A conversa demonstrativa sobre a interface passou a Fixados; as outras duas continuam em Recentes. Esta é uma organização da prévia, sem implementação nova de fixação persistente.
+
+Em aba de teste, o perfil abriu o menu sem abrir configurações. Conta, Preferências e Sobre abriram as categorias corretas e o fechamento devolveu o foco ao usuário. Memória abriu a página existente. ArrowRight abriu aparência, ArrowLeft retornou ao menu e Escape devolveu o foco ao botão. Tema e rótulos foram sincronizados; a preferência clara original foi restaurada. Inspeção visual dos temas claro/escuro, console, sintaxe JavaScript e `git diff --check` passaram. Sem novo commit e sem acesso ao servidor de IA.
+
+Capturas: [menu do usuário](../design/ahri/evidencias/menu-usuario.jpg) e [sidebar sem atalhos](../design/ahri/evidencias/sidebar-projetos-fixados.jpg). As seções seguintes registram as revisões anteriores.
+
+## Revisão atual — rodapé compacto da sidebar
+
+Perfil, configurações e tema passaram a uma única linha no rodapé da sidebar. A linha tem 36px, avatar de 20px e botões de 28px com ícones de 14px. Nome com truncamento para preservar o espaço dos controles. O ícone irregular de configurações foi substituído nesse trecho por ajustes com traço fino; os controles não têm os círculos grandes anteriores. Uma linha discreta separa o rodapé da navegação.
+
+O perfil continua abrindo Conta. O botão separado de configurações abre Preferências. O controle de tema saiu do cabeçalho e mantém o comportamento e salvamento existentes. Em aba de teste, os dois acessos abriram as categorias previstas; o tema escuro permaneceu após recarregar e a preferência original clara foi restaurada. Medidas conferidas no DOM e console sem erros. `git diff --check` passou. Sem novo commit.
+
+Capturas: [claro](../design/ahri/evidencias/sidebar-rodape.jpg), [escuro](../design/ahri/evidencias/sidebar-rodape-escuro.jpg) e [interface](../design/ahri/evidencias/sidebar-compacta.jpg). As seções seguintes registram as revisões anteriores.
+
+## Revisão atual — seletor de motor junto ao modelo
+
+Ambiente local saiu do cabeçalho. Abaixo da caixa, o motor aparece imediatamente antes do modelo, com o nome selecionado e a mesma seta, estilo e menu contextual dos outros seletores. A disposição vale para abertura e conversas, inclusive enquanto o modo atual é Chat.
+
+O menu altera o campo existente `#engine-select` e dispara seu evento de mudança. Assim, reaproveita a sincronização e o salvamento já existentes. Alterar o motor nas configurações também atualiza os dois botões da barra. Os itens refletem a seleção e a indisponibilidade do campo existente; Hermes continua indisponível. Não houve alteração do backend ou dos contratos da API.
+
+Em aba de teste, escolher Claude Agent atualizou os botões e a configuração; recarregar a página preservou a escolha no armazenamento demonstrativo. Trocar para Codex nas configurações atualizou os botões. O motor original OpenCode foi restaurado. Na conversa de agente, o motor permaneceu antes do modelo e os estilos computados dos dois botões coincidiram. Abertura por teclado e fechamento por Escape passaram; console sem erros. `node --check apps/desktop/ui/painel.js` e `git diff --check` passaram. Nenhum motor foi executado.
+
+Capturas: [detalhe](../design/ahri/evidencias/seletor-motor-detalhe.jpg), [interface](../design/ahri/evidencias/seletor-motor.jpg) e [menu](../design/ahri/evidencias/seletor-motor-menu.jpg). Sem novo commit; as seções seguintes registram revisões anteriores.
+
+## Revisão atual — barra compacta junto à base
+
+A caixa passa a uma linha com + antes do campo de texto e envio à direita. A altura inicial caiu de aproximadamente 110 para 54px. A área continua crescendo ao digitar várias linhas; os seletores permanecem abaixo.
+
+O aviso de memória saiu da área inicial e passou ao rodapé compartilhado, na mesma linha da indicação de prévia. Foram reduzidos os intervalos e o preenchimento inferior para aproximar a barra da base. Em largura estreita, a indicação de prévia usa um rótulo curto e o aviso de memória é preservado.
+
+A conferência foi feita em uma aba de teste separada. Na abertura e na conversa, o + ficou antes do campo e a altura inicial foi de aproximadamente 54px. Três linhas ampliaram a caixa para aproximadamente 98px. Uma mensagem recebeu a resposta demonstrativa em streaming e a barra da conversa voltou à altura compacta. O rodapé mediu 22px, com uma única linha de conteúdo e sem quebra. Console e `git diff --check` sem erros.
+
+Capturas: [barra compacta](../design/ahri/evidencias/barra-compacta.jpg) e [detalhe](../design/ahri/evidencias/barra-compacta-detalhe.jpg). Esta revisão permanece sem commit; as seções seguintes descrevem as comparações anteriores.
+
+## Revisão atual — seletor de modo igual ao de modelo
+
+A versão aprovada de painel alinhado e caixa mais fina foi salva no commit local `1edabe0`. A variação seguinte troca o slider Chat/Agente por um botão de texto com seta, usando as mesmas classes, dimensões, fonte, borda e estados do seletor de modelo. Os símbolos de chat e agente foram removidos do seletor.
+
+O menu usa o mesmo componente `composer-menu`: opções com descrição, check da opção atual, foco, navegação por setas, Enter e Escape. Os dois compositores compartilham o menu de modos. A troca atualiza os dois rótulos e a lista de modelos pelo mecanismo existente. O bloqueio visual de modos indisponíveis foi adaptado para clique, Enter e Espaço, mantendo as setas para navegar no menu; os contratos da API e o backend Rust não mudaram.
+
+No navegador, clique e teclado selecionaram os modos, Escape devolveu o foco e o rascunho continuou intacto. Foram conferidos os estilos dos dois botões em repouso e a largura de 296px dos dois menus. Não há mais slider no DOM. Em 390×844, o menu ficou inteiro dentro da tela e não houve overflow horizontal. Console sem erros. Sintaxe de `painel.js` e `ligacao.js` e `git diff --check` passaram.
+
+Capturas: [seletor-modo.jpg](../design/ahri/evidencias/seletor-modo.jpg) e [versão estreita](../design/ahri/evidencias/seletor-modo-mobile.jpg). Esta variação está sem commit para revisão; as seções seguintes registram as revisões anteriores.
+
 ## Revisão atual — painel alinhado e caixa mais fina
 
 O painel de recursos usa a largura e a borda esquerda do compositor que abriu o +. A medição usa o formulário sem transformação para que a animação de entrada do vidro não desloque o painel. Ele abre acima ou abaixo da caixa conforme o espaço disponível, com 8px de intervalo e altura limitada à tela. O layout interno passa a uma coluna quando a largura da caixa é menor que 560px.

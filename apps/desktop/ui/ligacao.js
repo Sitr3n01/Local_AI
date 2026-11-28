@@ -120,14 +120,11 @@ function applyModeState(state) {
 }
 function pollModeState() { Api.modeState().then(applyModeState).catch(() => {}); }
 ["click", "keydown"].forEach(type => document.addEventListener(type, event => {
-  const blocked = document.querySelector('[data-mode-option][aria-disabled="true"]');
-  if (!blocked) return;
   const option = event.target.closest && event.target.closest("[data-mode-option]");
-  if (!option) return;
-  if (type === "click" && option.getAttribute("aria-disabled") !== "true") return;
-  if (type === "keydown" && !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+  if (!option || option.getAttribute("aria-disabled") !== "true") return;
+  if (type === "keydown" && !["Enter", " "].includes(event.key)) return;
   event.stopPropagation(); event.preventDefault();
-  if (type === "click") toast(blocked.title);
+  toast(option.title || "Indisponível no momento.");
 }, true));
 
 /* ---- Envio, stream e cancelamento ---- */
