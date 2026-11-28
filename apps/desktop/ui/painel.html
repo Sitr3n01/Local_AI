@@ -99,13 +99,23 @@
         <h1 class="sr-only">Nova conversa</h1>
         <form class="pg-composer ahri-composer" id="home-form">
           <label class="sr-only" for="home-input">Sua mensagem</label>
-          <div class="pg-composer__bar composer-controls"><div class="pg-mode-slider" id="home-mode" data-composer-mode data-mode="Chat" role="radiogroup" aria-label="Modo da conversa">
-              <button type="button" class="pg-mode-slider__option" role="radio" aria-checked="true" data-mode-option="Chat" tabindex="0"><svg class="pg-icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
-              <button type="button" class="pg-mode-slider__option" role="radio" aria-checked="false" data-mode-option="Agente" tabindex="-1"><svg class="pg-icon" aria-hidden="true"><use href="#i-agent"/></svg>Agente</button>
-            </div><span class="composer-spacer"></span><button type="button" class="pg-chip model-trigger" id="home-model" popovertarget="model-menu" aria-haspopup="menu" aria-controls="model-menu" aria-expanded="false" aria-label="Escolher modelo: Qwen 3.8"><span class="model-name">Qwen 3.8</span><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
           <div class="ahri-dock">
             <div class="attachment-label" id="home-attachment" hidden></div>
-            <div class="ahri-input-row"><button type="button" class="pg-icon-btn composer-add" id="home-add" popovertarget="resources-menu" aria-haspopup="menu" aria-controls="resources-menu" aria-expanded="false" aria-label="Adicionar arquivos e recursos"><svg class="pg-icon" aria-hidden="true"><use href="#i-attach"/></svg></button><textarea class="pg-composer__input" id="home-input" rows="1" placeholder="Escreva uma mensagem..."></textarea><button type="button" class="pg-composer__stop" aria-label="Parar resposta" title="Parar (Esc)" hidden><svg class="pg-icon" aria-hidden="true"><use href="#i-stop"/></svg></button><button type="submit" class="pg-composer__send" aria-label="Enviar mensagem" disabled><svg class="pg-icon" aria-hidden="true"><use href="#i-send"/></svg></button></div>
+            <textarea class="pg-composer__input" id="home-input" rows="1" placeholder="Escreva uma mensagem..."></textarea>
+            <div class="ahri-dock-actions">
+              <button type="button" class="pg-icon-btn composer-add" id="home-add" popovertarget="resources-menu" aria-haspopup="menu" aria-controls="resources-menu" aria-expanded="false" aria-label="Adicionar arquivos e recursos"><svg class="pg-icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+              <span class="composer-spacer"></span>
+              <button type="button" class="pg-composer__stop" aria-label="Parar resposta" title="Parar (Esc)" hidden><svg class="pg-icon" aria-hidden="true"><use href="#i-stop"/></svg></button>
+              <button type="submit" class="pg-composer__send" aria-label="Enviar mensagem" disabled><svg class="pg-icon" aria-hidden="true"><use href="#i-send"/></svg></button>
+            </div>
+          </div>
+          <div class="pg-composer__bar composer-controls">
+            <div class="pg-mode-slider" id="home-mode" data-composer-mode data-mode="Chat" role="radiogroup" aria-label="Modo da conversa">
+              <button type="button" class="pg-mode-slider__option" role="radio" aria-checked="true" data-mode-option="Chat" tabindex="0"><svg class="pg-icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
+              <button type="button" class="pg-mode-slider__option" role="radio" aria-checked="false" data-mode-option="Agente" tabindex="-1"><svg class="pg-icon" aria-hidden="true"><use href="#i-agent"/></svg>Agente</button>
+            </div>
+            <span class="composer-spacer"></span>
+            <button type="button" class="pg-chip model-trigger" id="home-model" popovertarget="model-menu" aria-haspopup="menu" aria-controls="model-menu" aria-expanded="false" aria-label="Escolher modelo: Qwen 3.8"><span class="model-name">Qwen 3.8</span><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
           </div>
         </form>
         <p class="privacy-note"><svg class="pg-icon" aria-hidden="true"><use href="#i-lock"/></svg>Sua memória só entra na conversa quando você permite.</p>
@@ -149,13 +159,23 @@
     <div class="conversation-footer" id="conversation-footer" hidden>
         <form class="pg-composer ahri-composer" id="thread-form">
           <label class="sr-only" for="thread-input">Mensagem</label>
-          <div class="pg-composer__bar composer-controls"><div class="pg-mode-slider" id="thread-mode" data-composer-mode data-mode="Chat" role="radiogroup" aria-label="Modo da conversa">
-              <button type="button" class="pg-mode-slider__option" role="radio" aria-checked="true" data-mode-option="Chat" tabindex="0"><svg class="pg-icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
-              <button type="button" class="pg-mode-slider__option" role="radio" aria-checked="false" data-mode-option="Agente" tabindex="-1"><svg class="pg-icon" aria-hidden="true"><use href="#i-agent"/></svg>Agente</button>
-            </div><span class="composer-spacer"></span><button type="button" class="pg-chip model-trigger" id="thread-model" popovertarget="model-menu" aria-haspopup="menu" aria-controls="model-menu" aria-expanded="false" aria-label="Escolher modelo: Qwen 3.8"><span class="model-name">Qwen 3.8</span><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
           <div class="ahri-dock">
             <div class="attachment-label" id="thread-attachment" hidden></div>
-            <div class="ahri-input-row"><button type="button" class="pg-icon-btn composer-add" id="thread-add" popovertarget="resources-menu" aria-haspopup="menu" aria-controls="resources-menu" aria-expanded="false" aria-label="Adicionar arquivos e recursos"><svg class="pg-icon" aria-hidden="true"><use href="#i-attach"/></svg></button><textarea class="pg-composer__input" id="thread-input" rows="1" placeholder="Continue a conversa"></textarea><button type="button" class="pg-composer__stop" aria-label="Parar resposta" title="Parar (Esc)" hidden><svg class="pg-icon" aria-hidden="true"><use href="#i-stop"/></svg></button><button type="submit" class="pg-composer__send" aria-label="Enviar mensagem" disabled><svg class="pg-icon" aria-hidden="true"><use href="#i-send"/></svg></button></div>
+            <textarea class="pg-composer__input" id="thread-input" rows="1" placeholder="Continue a conversa"></textarea>
+            <div class="ahri-dock-actions">
+              <button type="button" class="pg-icon-btn composer-add" id="thread-add" popovertarget="resources-menu" aria-haspopup="menu" aria-controls="resources-menu" aria-expanded="false" aria-label="Adicionar arquivos e recursos"><svg class="pg-icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+              <span class="composer-spacer"></span>
+              <button type="button" class="pg-composer__stop" aria-label="Parar resposta" title="Parar (Esc)" hidden><svg class="pg-icon" aria-hidden="true"><use href="#i-stop"/></svg></button>
+              <button type="submit" class="pg-composer__send" aria-label="Enviar mensagem" disabled><svg class="pg-icon" aria-hidden="true"><use href="#i-send"/></svg></button>
+            </div>
+          </div>
+          <div class="pg-composer__bar composer-controls">
+            <div class="pg-mode-slider" id="thread-mode" data-composer-mode data-mode="Chat" role="radiogroup" aria-label="Modo da conversa">
+              <button type="button" class="pg-mode-slider__option" role="radio" aria-checked="true" data-mode-option="Chat" tabindex="0"><svg class="pg-icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
+              <button type="button" class="pg-mode-slider__option" role="radio" aria-checked="false" data-mode-option="Agente" tabindex="-1"><svg class="pg-icon" aria-hidden="true"><use href="#i-agent"/></svg>Agente</button>
+            </div>
+            <span class="composer-spacer"></span>
+            <button type="button" class="pg-chip model-trigger" id="thread-model" popovertarget="model-menu" aria-haspopup="menu" aria-controls="model-menu" aria-expanded="false" aria-label="Escolher modelo: Qwen 3.8"><span class="model-name">Qwen 3.8</span><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
           </div>
         </form>
     </div>

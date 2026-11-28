@@ -1,5 +1,17 @@
 # Interface Ahri → IA_SH_2
 
+## Revisão atual — painel alinhado e caixa mais fina
+
+O painel de recursos acompanha toda a largura da caixa, com bordas alinhadas e sem cobrir a área de texto. Ele escolhe o lado com espaço e adapta as duas colunas à largura disponível. A medição não usa a escala animada do vidro. A altura inicial da caixa caiu de aproximadamente 134 para 110px. Abertura, conversa e viewport de 390px conferidos; evidência em [recursos-alinhados.jpg](evidencias/recursos-alinhados.jpg). Segue sem novo commit para revisão.
+
+## Variação atual — seletores abaixo
+
+Chat/Agente e modelo agora ficam abaixo e fora do vidro da caixa de mensagem. O + e o envio permanecem dentro. A posição externa, a troca de modo, o menu de modelo e a largura de 390px foram conferidos no navegador. Esta variação ainda está sem commit para revisão. Evidência: [barra-abaixo.jpg](evidencias/barra-abaixo.jpg).
+
+## Variação anterior — controles dentro da caixa
+
+Depois do versionamento da base em `51fb164`, Chat/Agente e o modelo foram movidos para a faixa inferior interna da caixa de mensagem, ao lado do + e do envio. O texto fica acima. A estrutura foi aplicada aos dois compositores, mantendo seus IDs e eventos. Troca de modo, seleção de modelo, envio demonstrativo em streaming e layout de 390px foram conferidos no navegador. Esta variação ainda está sem commit, para revisão visual. Evidência: [barra-interna.jpg](evidencias/barra-interna.jpg).
+
 ## Revisão atual — fundo neutro
 
 Em 28/11/2026, por pedido do dono, foram removidos as partículas e os fundos ilustrados da interface. As imagens de fundo permanecem guardadas entre os assets, sem referência no HTML/CSS ativo. O botão lateral passou a “Novo”, com borda zero, fundo transparente em repouso e sem sombra. O vidro e as animações de interação foram preservados. O controle de modo foco foi retirado porque apenas alternava os efeitos removidos.

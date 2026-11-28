@@ -115,6 +115,27 @@ document.querySelectorAll("[data-mode-option]").forEach(option => {
   });
 });
 function positionMenu(menu, trigger) {
+  if (menu.id === "resources-menu") {
+    const glass = trigger.closest(".ahri-dock");
+    // O formulário não anima: a escala de entrada do vidro não desloca o painel.
+    const composer = glass.closest(".ahri-composer").getBoundingClientRect();
+    const dock = { left: composer.left, top: composer.top, width: composer.width,
+      bottom: composer.top + glass.offsetHeight };
+    const gap = 8;
+    const edge = 8;
+    menu.style.width = dock.width + "px";
+    menu.style.maxHeight = (innerHeight - edge * 2) + "px";
+    menu.dataset.compact = String(dock.width < 560);
+    const naturalHeight = menu.getBoundingClientRect().height;
+    const above = Math.max(0, dock.top - gap - edge);
+    const below = Math.max(0, innerHeight - dock.bottom - gap - edge);
+    const opensBelow = below >= naturalHeight || below > above;
+    menu.style.maxHeight = (opensBelow ? below : above) + "px";
+    const height = menu.getBoundingClientRect().height;
+    menu.style.left = dock.left + "px";
+    menu.style.top = (opensBelow ? dock.bottom + gap : dock.top - gap - height) + "px";
+    return;
+  }
   const anchor = trigger.getBoundingClientRect();
   const bounds = menu.getBoundingClientRect();
   const below = anchor.bottom + 8;
