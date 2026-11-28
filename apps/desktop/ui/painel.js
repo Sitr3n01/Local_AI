@@ -2,7 +2,7 @@
 const app = document.querySelector("#app");
 const dialog = document.querySelector("#settings-dialog");
 const routes = {
-  inicio: { view: "inicio", title: "Nova seção", context: "Espaço pessoal" },
+  inicio: { view: "inicio", title: "Nova conversa", context: "Espaço pessoal" },
   conversa: { view: "conversa", title: "Pensar a interface do projeto", context: "Espaço pessoal" },
   agente: { view: "agente", title: "Revisar o projeto IA_SH_2", context: "Projeto IA_SH_2", project: true },
   plano: { view: "conversa", title: "Um plano para a próxima versão", context: "Projeto IA_SH_2", project: true,

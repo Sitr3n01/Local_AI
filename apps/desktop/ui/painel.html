@@ -3,17 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Prévia interativa da interface IA_SH_2, com o design system Pergaminho.">
-<title>IA_SH_2 · Seu espaço de ideias</title>
+<meta name="description" content="Interface IA_SH_2 com o visual do Ahri: vidro, animações e temas. Prévia isolada.">
+<title>IA_SH_2 · Ahri — prévia da interface</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='none' stroke='%2327251e' stroke-width='2' d='M6 6h20v20H6zM6 16h20M16 6v20M6 6l20 20M26 6L6 26'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="components/bundle.css">
 <link rel="stylesheet" href="painel.css">
 <link rel="stylesheet" href="configuracoes.css">
+<link rel="stylesheet" href="ahri.css">
 <script src="painel.js" defer></script>
 <script src="configuracoes.js" defer></script>
 <script src="api.js" defer></script>
 <script src="ligacao.js" defer></script>
+<script src="ahri.js" defer></script>
 </head>
 <body>
 <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -53,10 +55,11 @@
   <button class="nav-scrim" id="nav-scrim" aria-label="Fechar navegação" hidden></button>
   <aside class="pg-nav app-nav" id="sidebar" aria-label="Barra lateral">
     <div class="brand-row">
-      <a href="#inicio" class="pg-nav__brand"><svg class="pg-icon brand-mark" aria-hidden="true"><use href="#i-mark"/></svg>IA_SH_2</a>
+      <a href="#inicio" class="pg-nav__brand"><svg class="pg-icon brand-mark" aria-hidden="true"><use href="#i-mark"/></svg><span>IA_SH_2<span class="ahri-brand-caption">Seu espaço de ideias</span></span></a>
       <button class="pg-icon-btn" id="collapse-nav" aria-label="Recolher barra lateral" aria-expanded="true" aria-controls="sidebar"><svg class="pg-icon" aria-hidden="true"><use href="#i-panel"/></svg></button>
     </div>
-    <button class="pg-btn pg-nav__new" data-new><svg class="pg-icon" aria-hidden="true"><use href="#i-plus"/></svg>Nova seção<kbd>Ctrl K</kbd></button>
+    <button class="pg-btn pg-nav__new" data-new><svg class="pg-icon" aria-hidden="true"><use href="#i-plus"/></svg>Novo<kbd>Ctrl K</kbd></button>
+    <nav class="ahri-shortcuts" aria-label="Seu espaço"><a class="pg-nav__item" href="#conversa" data-chat-route="conversa"><svg class="pg-icon" aria-hidden="true"><use href="#i-chat"/></svg>Conversar</a><a class="pg-nav__item" href="#agente" data-chat-route="agente"><svg class="pg-icon" aria-hidden="true"><use href="#i-agent"/></svg>Trabalhar com agente</a><a class="pg-nav__item" href="#memoria" data-chat-route="memoria"><svg class="pg-icon" aria-hidden="true"><use href="#i-memory"/></svg>Minha memória</a></nav>
     <details class="pg-nav__future">
       <summary class="pg-nav__future-toggle">Recursos futuros<svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
       <div class="pg-nav__tools">
@@ -82,50 +85,36 @@
       <a class="pg-nav__item" href="#motores" data-chat-route="motores" title="Comparar os motores de agente"><span class="pg-nav__text">Comparar os motores de agente</span></a>
     </section>
     <div class="nav-bottom">
-      <button class="pg-profile-button" id="profile-settings" data-settings="conta" aria-haspopup="dialog" aria-controls="settings-dialog" aria-label="Usuário — abrir configurações"><span class="pg-avatar" data-profile-avatar aria-hidden="true">U</span><span data-profile-nickname>Usuário</span></button>
+      <button class="pg-profile-button" id="profile-settings" data-settings="conta" aria-haspopup="dialog" aria-controls="settings-dialog" aria-label="Usuário — abrir configurações"><span class="pg-avatar" data-profile-avatar aria-hidden="true">U</span><span data-profile-nickname>Usuário</span><svg class="pg-icon ahri-profile-settings" aria-hidden="true"><use href="#i-settings"/></svg></button>
     </div>
   </aside>
   <main id="main" class="app-main" tabindex="-1">
     <header class="app-top">
-      <div class="top-heading"><button class="pg-icon-btn" id="open-nav" aria-label="Abrir barra lateral" aria-expanded="false" aria-controls="sidebar"><svg class="pg-icon" aria-hidden="true"><use href="#i-panel"/></svg></button><div class="top-titles"><span id="page-title">Nova seção</span><span class="top-divider">/</span><span class="top-context" id="page-context">Espaço pessoal</span></div></div>
+      <div class="top-heading"><button class="pg-icon-btn" id="open-nav" aria-label="Abrir barra lateral" aria-expanded="false" aria-controls="sidebar"><svg class="pg-icon" aria-hidden="true"><use href="#i-panel"/></svg></button><div class="top-titles"><span id="page-title">Nova conversa</span><span class="top-divider">/</span><span class="top-context" id="page-context">Espaço pessoal</span></div></div>
       <span class="pg-status" id="server-pill" role="status" hidden><span class="pg-status__dot" aria-hidden="true"></span><span id="server-pill-text"></span></span>
-      <button class="local-label" data-settings="ambiente"><svg class="pg-icon" aria-hidden="true"><use href="#i-lock"/></svg>Ambiente local<svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+      <div class="ahri-top-actions"><button class="ahri-theme-button" id="ahri-theme" type="button" aria-label="Usar tema escuro" aria-pressed="false"><svg class="pg-icon theme-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"/></svg><svg class="pg-icon theme-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button><button class="local-label" data-settings="ambiente"><svg class="pg-icon" aria-hidden="true"><use href="#i-lock"/></svg>Ambiente local<svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
     </header>
     <div class="app-scroll" id="scroll-area">
-      <section class="home view" data-view="inicio" aria-label="Nova seção">
-        <div class="home-intro"><svg class="hero-mark pg-icon" aria-hidden="true"><use href="#i-mark"/></svg><h1>O que vamos explorar hoje?</h1><p>Um espaço para pensar, criar e fazer.</p></div>
-        <form class="pg-composer" id="home-form">
+      <section class="home view" data-view="inicio" aria-label="Nova conversa">
+        <h1 class="sr-only">Nova conversa</h1>
+        <form class="pg-composer ahri-composer" id="home-form">
           <label class="sr-only" for="home-input">Sua mensagem</label>
-          <textarea class="pg-composer__input" id="home-input" rows="2" placeholder="Pergunte algo ou descreva uma tarefa"></textarea>
-          <div class="attachment-label" id="home-attachment" hidden></div>
-          <div class="pg-composer__bar composer-controls">
-            <button type="button" class="pg-icon-btn composer-add" id="home-add" popovertarget="resources-menu" aria-haspopup="menu" aria-controls="resources-menu" aria-expanded="false" aria-label="Adicionar arquivos e recursos"><svg class="pg-icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
-            <div class="pg-mode-slider" id="home-mode" data-composer-mode data-mode="Chat" role="radiogroup" aria-label="Modo da conversa">
+          <div class="pg-composer__bar composer-controls"><div class="pg-mode-slider" id="home-mode" data-composer-mode data-mode="Chat" role="radiogroup" aria-label="Modo da conversa">
               <button type="button" class="pg-mode-slider__option" role="radio" aria-checked="true" data-mode-option="Chat" tabindex="0"><svg class="pg-icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
               <button type="button" class="pg-mode-slider__option" role="radio" aria-checked="false" data-mode-option="Agente" tabindex="-1"><svg class="pg-icon" aria-hidden="true"><use href="#i-agent"/></svg>Agente</button>
-            </div>
-            <span class="composer-spacer"></span>
-            <button type="button" class="pg-chip model-trigger" id="home-model" popovertarget="model-menu" aria-haspopup="menu" aria-controls="model-menu" aria-expanded="false" aria-label="Escolher modelo: Qwen 3.8"><span class="model-name">Qwen 3.8</span><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
-            <button type="button" class="pg-composer__stop" aria-label="Parar resposta" title="Parar (Esc)" hidden><svg class="pg-icon" aria-hidden="true"><use href="#i-stop"/></svg></button>
-            <button type="submit" class="pg-composer__send" aria-label="Enviar mensagem" disabled><svg class="pg-icon" aria-hidden="true"><use href="#i-send"/></svg></button>
+            </div><span class="composer-spacer"></span><button type="button" class="pg-chip model-trigger" id="home-model" popovertarget="model-menu" aria-haspopup="menu" aria-controls="model-menu" aria-expanded="false" aria-label="Escolher modelo: Qwen 3.8"><span class="model-name">Qwen 3.8</span><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
+          <div class="ahri-dock">
+            <div class="attachment-label" id="home-attachment" hidden></div>
+            <div class="ahri-input-row"><button type="button" class="pg-icon-btn composer-add" id="home-add" popovertarget="resources-menu" aria-haspopup="menu" aria-controls="resources-menu" aria-expanded="false" aria-label="Adicionar arquivos e recursos"><svg class="pg-icon" aria-hidden="true"><use href="#i-attach"/></svg></button><textarea class="pg-composer__input" id="home-input" rows="1" placeholder="Escreva uma mensagem..."></textarea><button type="button" class="pg-composer__stop" aria-label="Parar resposta" title="Parar (Esc)" hidden><svg class="pg-icon" aria-hidden="true"><use href="#i-stop"/></svg></button><button type="submit" class="pg-composer__send" aria-label="Enviar mensagem" disabled><svg class="pg-icon" aria-hidden="true"><use href="#i-send"/></svg></button></div>
           </div>
         </form>
-        <div class="suggestions">
-          <div class="section-heading"><h2>Um ponto de partida</h2><span>O resto é com a sua curiosidade.</span></div>
-          <div class="pg-grid2">
-            <button class="pg-card" data-prompt="Me ajude a explorar uma ideia para o meu projeto."><svg class="pg-icon" aria-hidden="true"><use href="#i-chat"/></svg><span><span class="pg-card__title">Explorar uma ideia</span><span class="pg-card__desc">Encontre novas perspectivas para uma ideia.</span></span></button>
-            <button class="pg-card" data-prompt="Me ajude a escrever um texto claro e bem organizado."><svg class="pg-icon" aria-hidden="true"><use href="#i-pencil"/></svg><span><span class="pg-card__title">Escrever com clareza</span><span class="pg-card__desc">Dê forma a um texto e organize seus argumentos.</span></span></button>
-            <button class="pg-card" data-prompt="Revise a estrutura do projeto IA_SH_2 e sugira os próximos passos." data-agent><svg class="pg-icon" aria-hidden="true"><use href="#i-code"/></svg><span><span class="pg-card__title">Construir um projeto</span><span class="pg-card__desc">Planeje os próximos passos com um agente.</span></span></button>
-            <button class="pg-card" data-prompt="Me ajude a organizar minhas referências em um resumo."><svg class="pg-icon" aria-hidden="true"><use href="#i-book"/></svg><span><span class="pg-card__title">Conectar conhecimentos</span><span class="pg-card__desc">Reúna referências e conecte o que aprendeu.</span></span></button>
-          </div>
-        </div>
         <p class="privacy-note"><svg class="pg-icon" aria-hidden="true"><use href="#i-lock"/></svg>Sua memória só entra na conversa quando você permite.</p>
       </section>
       <section class="conversation view content-column" data-view="conversa" hidden aria-label="Conversa">
         <div class="thread-date">Hoje</div>
         <div class="pg-thread" id="chat-messages">
           <article class="pg-msg pg-msg--user"><p>Como podemos deixar a interface do projeto mais tranquila de usar?</p></article>
-          <article class="pg-msg"><div class="assistant-heading"><svg class="pg-icon" aria-hidden="true"><use href="#i-mark"/></svg>IA_SH_2<span>Qwen 3.8</span></div><p>Podemos começar pelo essencial: dar espaço ao conteúdo e deixar os controles aparecerem na hora certa.</p><p>Um fundo de papel quente, texto em tinta escura e um único acento para indicar a seleção criam uma base consistente. A caixa de mensagem fica no centro da experiência.</p><div class="answer-list"><p><strong>Menos ruído visual.</strong> Bordas finas e superfícies planas separam os elementos.</p><p><strong>Uma hierarquia tranquila.</strong> Tamanho, cor e espaço organizam a leitura.</p><p><strong>Você no controle.</strong> O agente apresenta cada ação antes de executá-la.</p></div><div class="message-actions"><button class="pg-icon-btn" data-copy aria-label="Copiar resposta"><svg class="pg-icon" aria-hidden="true"><use href="#i-copy"/></svg></button><span>Resposta de demonstração</span></div></article>
+          <article class="pg-msg"><div class="assistant-heading"><svg class="pg-icon" aria-hidden="true"><use href="#i-mark"/></svg>IA_SH_2<span>Qwen 3.8</span></div><p>Podemos trazer a atmosfera do Ahri para este espaço e manter a conversa no centro da experiência.</p><p>A conversa e o compositor flutuam sobre um fundo neutro, em superfícies de vidro com animações suaves e reflexos discretos.</p><div class="answer-list"><p><strong>Leveza.</strong> Transparência, profundidade e espaço para a conversa respirar.</p><p><strong>Espaço para se concentrar.</strong> O fundo neutro mantém a atenção no conteúdo da conversa.</p><p><strong>Você no controle.</strong> O agente continua apresentando cada ação antes de executá-la.</p></div><div class="message-actions"><button class="pg-icon-btn" data-copy aria-label="Copiar resposta"><svg class="pg-icon" aria-hidden="true"><use href="#i-copy"/></svg></button><span>Resposta de demonstração</span></div></article>
         </div>
       </section>
       <section class="agent view content-column" data-view="agente" hidden aria-label="Agente">
@@ -158,24 +147,19 @@
       </section>
     </div>
     <div class="conversation-footer" id="conversation-footer" hidden>
-      <form class="pg-composer" id="thread-form">
-        <label class="sr-only" for="thread-input">Mensagem</label>
-        <textarea class="pg-composer__input" id="thread-input" rows="1" placeholder="Continue a conversa"></textarea>
-        <div class="attachment-label" id="thread-attachment" hidden></div>
-          <div class="pg-composer__bar composer-controls">
-            <button type="button" class="pg-icon-btn composer-add" id="thread-add" popovertarget="resources-menu" aria-haspopup="menu" aria-controls="resources-menu" aria-expanded="false" aria-label="Adicionar arquivos e recursos"><svg class="pg-icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
-            <div class="pg-mode-slider" id="thread-mode" data-composer-mode data-mode="Chat" role="radiogroup" aria-label="Modo da conversa">
+        <form class="pg-composer ahri-composer" id="thread-form">
+          <label class="sr-only" for="thread-input">Mensagem</label>
+          <div class="pg-composer__bar composer-controls"><div class="pg-mode-slider" id="thread-mode" data-composer-mode data-mode="Chat" role="radiogroup" aria-label="Modo da conversa">
               <button type="button" class="pg-mode-slider__option" role="radio" aria-checked="true" data-mode-option="Chat" tabindex="0"><svg class="pg-icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
               <button type="button" class="pg-mode-slider__option" role="radio" aria-checked="false" data-mode-option="Agente" tabindex="-1"><svg class="pg-icon" aria-hidden="true"><use href="#i-agent"/></svg>Agente</button>
-            </div>
-            <span class="composer-spacer"></span>
-            <button type="button" class="pg-chip model-trigger" id="thread-model" popovertarget="model-menu" aria-haspopup="menu" aria-controls="model-menu" aria-expanded="false" aria-label="Escolher modelo: Qwen 3.8"><span class="model-name">Qwen 3.8</span><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
-            <button type="button" class="pg-composer__stop" aria-label="Parar resposta" title="Parar (Esc)" hidden><svg class="pg-icon" aria-hidden="true"><use href="#i-stop"/></svg></button>
-            <button type="submit" class="pg-composer__send" aria-label="Enviar mensagem" disabled><svg class="pg-icon" aria-hidden="true"><use href="#i-send"/></svg></button>
+            </div><span class="composer-spacer"></span><button type="button" class="pg-chip model-trigger" id="thread-model" popovertarget="model-menu" aria-haspopup="menu" aria-controls="model-menu" aria-expanded="false" aria-label="Escolher modelo: Qwen 3.8"><span class="model-name">Qwen 3.8</span><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
+          <div class="ahri-dock">
+            <div class="attachment-label" id="thread-attachment" hidden></div>
+            <div class="ahri-input-row"><button type="button" class="pg-icon-btn composer-add" id="thread-add" popovertarget="resources-menu" aria-haspopup="menu" aria-controls="resources-menu" aria-expanded="false" aria-label="Adicionar arquivos e recursos"><svg class="pg-icon" aria-hidden="true"><use href="#i-attach"/></svg></button><textarea class="pg-composer__input" id="thread-input" rows="1" placeholder="Continue a conversa"></textarea><button type="button" class="pg-composer__stop" aria-label="Parar resposta" title="Parar (Esc)" hidden><svg class="pg-icon" aria-hidden="true"><use href="#i-stop"/></svg></button><button type="submit" class="pg-composer__send" aria-label="Enviar mensagem" disabled><svg class="pg-icon" aria-hidden="true"><use href="#i-send"/></svg></button></div>
           </div>
-      </form>
+        </form>
     </div>
-    <footer class="preview-footer"><span>Prévia interativa · conteúdo ilustrativo</span></footer>
+    <footer class="preview-footer"><span>Prévia Ahri · conteúdo de demonstração</span></footer>
   </main>
 </div>
 <input type="file" id="file-input" hidden>
@@ -245,7 +229,7 @@
         </section>
         <section class="settings-panel" id="settings-preferencias" data-settings-panel="preferencias" aria-label="Preferências" hidden>
           <section class="settings-section"><h2>Conversas</h2><div class="settings-card"><div class="settings-row"><label for="send-shortcut">Enviar mensagem com<small>Shift + Enter insere uma nova linha.</small></label><div class="select-wrap"><select id="send-shortcut"><option value="enter">Enter</option><option value="ctrl-enter">Ctrl + Enter</option></select><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></div></div></div></section>
-          <section class="settings-section"><h2>Acessibilidade</h2><div class="settings-card"><label class="settings-row" for="reduce-motion"><span>Reduzir movimento<small>Desativa a animação do seletor Chat/Agente.</small></span><input class="settings-switch" type="checkbox" role="switch" id="reduce-motion"></label></div></section>
+          <section class="settings-section"><h2>Acessibilidade</h2><div class="settings-card"><label class="settings-row" for="reduce-motion"><span>Reduzir movimento<small>Desativa as animações da interface.</small></span><input class="settings-switch" type="checkbox" role="switch" id="reduce-motion"></label></div></section>
         </section>
         <section class="settings-panel" id="settings-personalizacao" data-settings-panel="personalizacao" aria-label="Personalização" hidden>
           <section class="settings-section"><h2>Como você gosta de conversar?</h2><div class="settings-card"><label class="settings-field" for="custom-instructions">Instruções pessoais<small>Preferências de estilo e contexto que você gostaria de informar ao modelo.</small><textarea class="settings-input" id="custom-instructions" rows="5" placeholder="Por exemplo: prefiro respostas em português, com exemplos práticos."></textarea></label><p class="settings-note">Campo de demonstração. As instruções não são enviadas a um modelo nesta prévia.</p></div></section>
