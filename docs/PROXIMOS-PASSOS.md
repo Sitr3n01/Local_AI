@@ -2,6 +2,15 @@
 
 Este arquivo acompanha somente a worktree `codex/ahri-ui-preview-20261128`. O backlog geral continua na pasta principal do IA_SH_2 e não foi editado.
 
+## UI-AHRI-14 — Respostas livres, balão apenas do usuário
+
+- **Estado:** feito em 28/11/2026 na prévia; aprovado pelo dono para versionamento.
+- **Pedido:** nenhum avatar na área de conversa; somente as mensagens do usuário em balões, conforme a referência fornecida.
+- **Arquivos:** `apps/desktop/ui/{painel.html,painel.js,ahri.css}`, documentação e capturas da prévia.
+- **Resultado:** respostas do assistente sobre o fundo, sem cartão, foto, nome ou cabeçalho de modelo. Usuário em balão arredondado à direita. Cópia compacta abaixo da resposta. Removidos o marcador de data em cápsula e o aviso repetido por resposta; indicação global de demonstração mantida. Mesma apresentação nos exemplos de agente e nas novas respostas.
+- **Validação:** estilos computados sem fundo, borda, sombra ou blur na resposta; sem avatares nas mensagens. Envio demonstrativo com streaming, troca de conversa e navegação ao agente passaram. Temas claro/escuro, console, sintaxe JavaScript e diff conferidos. Preferência clara restaurada.
+- **O que ficou:** integração no app principal; revisão salva em commit local, sem execução de motor, acesso ao servidor de IA ou alteração do backend.
+
 ## Versionamento — 28/11/2026
 
 O dono aprovou o versionamento dos refinamentos UI-AHRI-06 a UI-AHRI-13: compositor compacto, seletores de modo/motor/modelo, menu do usuário, sidebar simplificada e estática, temas com destaques neutros e imagens coloridas. Código, documentação e capturas incluídos no commit desta revisão. As anotações de ausência de commit nos cards abaixo registram o estado durante cada comparação. Integração no app principal continua pendente; sem push ou merge.

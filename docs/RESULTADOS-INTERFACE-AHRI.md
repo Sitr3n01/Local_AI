@@ -2,6 +2,18 @@
 
 Prévia isolada em `C:\Users\Sitr3n\Documents\Github\IA_SH_2-ahri-ui`.
 
+## Revisão atual — conversa sem avatares e resposta sem cartão
+
+Revisão aprovada pelo dono para commit local em 28/11/2026, antes do próximo ajuste dos seletores. Código, documentação e capturas incluídos. As observações abaixo registram a validação da etapa; sem push ou merge.
+
+As mensagens da área de conversa não exibem fotos ou cabeçalhos de perfil/modelo. O assistente responde diretamente sobre o fundo, sem preenchimento, borda, sombra, desfoque ou padding de cartão. Apenas o usuário mantém um balão à direita, com preenchimento neutro, cantos de 18px e sem borda/sombra. O texto do assistente usa a largura da coluna e os parágrafos têm espaçamento de leitura.
+
+O botão de copiar ficou em 28px abaixo da resposta. O marcador Hoje e o aviso repetido de demonstração por resposta foram retirados; a indicação geral no rodapé permanece. O exemplo de texto foi ajustado à nova apresentação. Os pontos de montagem de novas respostas e de conversas alternativas foram adaptados para não depender do antigo cabeçalho; seleção de modelo e streaming continuam pelos mesmos contratos. A mudança de avatares é restrita às mensagens; o perfil da sidebar e das configurações mantém sua apresentação existente.
+
+Conferidos no navegador: resposta com fundo transparente, borda de 0px, sombra e blur ausentes; nenhuma foto ou avatar nas mensagens; envio demonstrativo concluído em streaming; conversa alternativa e página de agente sem falhas. Temas claro/escuro inspecionados e preferência clara restaurada. Console, `node --check apps/desktop/ui/painel.js` e `git diff --check` passaram. Nenhum servidor de IA ou motor real foi chamado. Sem novo commit após a base `1dece1b`.
+
+Capturas: [claro](../design/ahri/evidencias/chat-resposta-livre-claro.jpg) e [escuro](../design/ahri/evidencias/chat-resposta-livre-escuro.jpg). As seções seguintes registram revisões anteriores.
+
 ## Versionamento aprovado — 28/11/2026
 
 Por pedido do dono, os refinamentos acumulados desde `1edabe0` foram reunidos para versionamento: compositor compacto, seletores abaixo da barra, navegação e menu do usuário, sidebar estática e destaques monocromáticos preservando as cores das imagens. Foram incluídas documentação e capturas das etapas. As verificações de sintaxe dos quatro JavaScripts alterados e de whitespace do diff foram repetidas antes do commit. As conferências visuais e funcionais no navegador estão descritas nas revisões abaixo. Sem push, merge, compilação Tauri ou acesso ao servidor de IA.

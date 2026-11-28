@@ -48,10 +48,9 @@ function renderConversation(route) {
     const sample = threadTemplate.cloneNode(true);
     sample.querySelector(".pg-msg--user p").textContent = routes[route].question;
     const assistant = sample.querySelector(".pg-msg:not(.pg-msg--user)");
-    const heading = assistant.querySelector(".assistant-heading");
     const actions = assistant.querySelector(".message-actions");
     const answer = document.createElement("p"); answer.textContent = routes[route].answer;
-    assistant.replaceChildren(heading, answer, actions);
+    assistant.replaceChildren(answer, actions);
     conversationThreads.set(route, [...sample.childNodes]);
   }
   thread.replaceChildren(...conversationThreads.get(route));
@@ -277,13 +276,13 @@ function addMessage(text) {
   const thread = document.querySelector("#chat-messages");
   const user = document.createElement("article");
   user.className = "pg-msg pg-msg--user";
+  user.setAttribute("aria-label", "Sua mensagem");
   const p = document.createElement("p"); p.textContent = text; user.append(p); thread.append(user);
   const reply = document.createElement("article"); reply.className = "pg-msg";
-  const heading = document.querySelector("#chat-messages .assistant-heading").cloneNode(true);
-  heading.querySelector("span").textContent = document.querySelector("#model-select").value;
+  reply.setAttribute("aria-label", "Resposta do assistente");
   const answer = document.createElement("p");
   const actions = document.querySelector("#chat-messages .message-actions").cloneNode(true);
-  reply.append(heading, answer, actions); thread.append(reply);
+  reply.append(answer, actions); thread.append(reply);
   return answer;
 }
 document.querySelectorAll(".pg-composer").forEach(form => form.addEventListener("submit", event => {
@@ -333,7 +332,6 @@ function syncEnvironment() {
   document.querySelectorAll('[popovertarget="model-menu"]').forEach(trigger => trigger.setAttribute("aria-label", "Escolher modelo: " + model));
   document.querySelectorAll("[data-model-option]").forEach(option => option.setAttribute("aria-checked", String(option.dataset.modelOption === model)));
   document.querySelector(".agent-heading .pg-badge").textContent = "Agente · " + engine;
-  document.querySelector(".agent .assistant-heading span").textContent = model;
   document.querySelector(".permission-heading .pg-ask__who").textContent = engine + " · " + model + " · no projeto IA_SH_2";
 }
 document.querySelector("#model-select").addEventListener("change", syncEnvironment);

@@ -1,5 +1,9 @@
 # Interface Ahri → IA_SH_2
 
+## Revisão atual — resposta livre e usuário em balão
+
+Área de conversa sem avatares ou cabeçalhos de perfil/modelo. Apenas o usuário fica em balão à direita; a resposta do assistente é texto sobre o fundo, sem cartão. Controle de cópia compacto abaixo da resposta. Montagem de novas respostas e conversas alternativas adaptada, incluindo o exemplo de agente. Streaming demonstrativo, navegação e temas claro/escuro conferidos; sem erros no console. Evidências: [claro](evidencias/chat-resposta-livre-claro.jpg) e [escuro](evidencias/chat-resposta-livre-escuro.jpg). Sem novo commit após `1dece1b`.
+
 ## Revisão atual — destaques neutros e imagens coloridas
 
 Monocromático se aplica à paleta do tema, preservando as cores das imagens. Filtro de cinza do avatar retirado; contraste de seleções e reflexos do vidro reforçado. Seletores abertos recebem fundo e borda de destaque neutros. Validado nos temas claro/escuro, com imagens sem filtros e console sem erros. Evidências: [claro](evidencias/tema-neutro-imagens-coloridas-claro.jpg) e [escuro](evidencias/tema-neutro-imagens-coloridas-escuro.jpg). Sem novo commit. A dessaturação descrita na revisão anterior foi desfeita.
