@@ -796,6 +796,20 @@ two MoE candidates is in
 [FINAL-ROSTER-20260825](reports/FINAL-ROSTER-20260825.md); the reasoning is in
 [ADR 0016](adr/0016-one-moe-and-the-four-function-roster.md).
 
+### Candidate profiles added 2026-11-28 (untested)
+
+Five more ids exist in the manifest as `candidate` on canary, for GPU testing
+only after the owner's explicit start: `gptoss-20b-mxfp4-128k`,
+`qwen38-27b-swift15-iq3s-128k`, `qwen38-27b-byteshape-iq3s-128k`,
+`gemma4-26b-a4b-agentic-iq3m-128k` and `gemma4-12b-uncensored-q4km-256k`
+(chat only). Their memory figures are estimates and `responses`,
+`function_calling`, `structured_output` and `reasoning` are all `false`, so none
+of them is a daily-default candidate yet. Each flag flips only after its own
+contract passes for that exact file (`docs/MODEL_PROMOTION.md`). Context, cache,
+runtime choice, the arithmetic and the deployment caveat (a canary release
+publishes every listed artifact) are in
+[ROSTER-CANDIDATES-20261128](reports/ROSTER-CANDIDATES-20261128.md).
+
 **The Huge profile's `reasoning_budget` is load-bearing.** Measured without one,
 Qwen3.6 Q2_K_XL spends an entire 8,192-token output budget inside
 `reasoning_content` and returns an empty answer on three of thirty-four

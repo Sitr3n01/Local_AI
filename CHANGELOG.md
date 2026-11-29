@@ -7,6 +7,28 @@ pre-releases (`2.0.0-canary.N`).
 
 ## [Unreleased]
 
+### Added
+
+- Five untested candidate profiles on the canary deployment, for GPU testing
+  only on the owner's explicit start: `gptoss-20b-mxfp4-128k`,
+  `qwen38-27b-swift15-iq3s-128k`, `qwen38-27b-byteshape-iq3s-128k`,
+  `gemma4-26b-a4b-agentic-iq3m-128k` and `gemma4-12b-uncensored-q4km-256k`
+  (chat only, refusals removed). All are `candidate` with `responses`,
+  `function_calling`, `structured_output` and `reasoning` set to `false`, and
+  their resource figures are estimates; context, cache, runtime and the
+  arithmetic are in `docs/reports/ROSTER-CANDIDATES-20261128.md`. The Codex and
+  OpenCode catalogs were regenerated. A canary release now publishes five more
+  artifacts (about 55 GB), so they must be verified on disk first.
+
+### Fixed
+
+- `TestRepositoryManifestExposesCanaryModels` listed four canary models while
+  the manifest had five since the Eigent roster (dfa7668); it now lists the ten
+  current ones in manifest order.
+- `Test-V2Manifest.ps1` assumed the first manifest entry is a candidate and
+  stopped exercising the candidate-to-final refusal once the public model became
+  `enabled`; the fixture now sets the state it tests.
+
 ### Security
 
 - Go 1.26.11 (from 1.26.6) and `github.com/klauspost/compress` 1.20.2 (from

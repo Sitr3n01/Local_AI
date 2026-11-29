@@ -131,6 +131,18 @@ Four models, four jobs. A client selects one by model id; switching is a model s
 | **`qwen38-27b-agent-128k`** | Qwen3.8 27B UD-Q3_K_XL | `q4_0`/`q4_0` | 128k | 8k | **Default for coding agents** (Codex, Claude Code, OpenCode): refactors, repository investigation |
 | `qwen36-35b-a3b-huge-256k` | Qwen3.6 35B-A3B UD-Q2_K_XL | `q4_0`/`q4_0` | 256k | 16k | Huge active context. Sparse MoE: 35B parameters, 3B active per token |
 
+Beyond these four, the manifest also carries the owner-enabled HauhauCS Agent and five **untested candidates** added on 2026-11-28 for later GPU testing. They are `candidate` on the canary deployment with every capability that needs inference evidence set to `false`, so the edge refuses tools and reasoning requests for them until each contract passes:
+
+| Model id | Weights | KV cache | Context | Intended job |
+|---|---|---|---:|---|
+| `gptoss-20b-mxfp4-128k` | gpt-oss 20B MXFP4 (MoE, 3.6B active) | `q8_0`/`q8_0` | 128k | Chat and agent; candidate to replace the public model |
+| `qwen38-27b-swift15-iq3s-128k` | Qwen3.8 27B Swift 1.5 GSQ-RCO IQ3_S | `q4_0`/`q4_0` | 128k | Chat and agent; custom Swift Open License (free below US$1M revenue) |
+| `qwen38-27b-byteshape-iq3s-128k` | Qwen3.8 27B ByteShape IQ3_S 3.23bpw | `q4_0`/`q4_0` | 128k | Alternative file for the Qwen3.8 line, to compare at equal bytes |
+| `gemma4-26b-a4b-agentic-iq3m-128k` | Gemma 4 26B-A4B agentic IQ3_M (MoE) | `q8_0`/`q8_0` | 128k | Agent |
+| `gemma4-12b-uncensored-q4km-256k` | Gemma 4 12B Uncensored Q4_K_M | `q4_0`/`q4_0` | 256k | Chat only, refusals removed; not for agents |
+
+Context, cache, runtime and every resource figure for them are estimates with the arithmetic in [ROSTER-CANDIDATES-20261128](docs/reports/ROSTER-CANDIDATES-20261128.md).
+
 Selection rule: **reasoning reliability → Deep. Normal agent work → Agent. Huge active context → Huge.** Choose Huge when the *working set* exceeds Agent's, not when the task is merely hard. The default for agents is Agent, not Deep: a coding harness spends tens of thousands of tokens on the system prompt, tool definitions, files, logs, and history before the problem arrives.
 
 Gemma and Huge carry `reasoning_budget: 6144` under a 16,384-token server ceiling (`n_predict`). That is not decoration: without the budget, a thinking model can spend its whole allowance reasoning and return an empty answer — measured on the hardest coding tasks. Huge became an MoE on 2026-08-25, because a model that activates 3B of 35B parameters holds the same window with more throughput at depth; the head-to-head that decided it is in [FINAL-ROSTER-20260825](docs/reports/FINAL-ROSTER-20260825.md) and [ADR 0016](docs/adr/0016-one-moe-and-the-four-function-roster.md).

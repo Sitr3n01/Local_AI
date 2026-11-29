@@ -131,6 +131,18 @@ Quatro modelos, quatro funções. O cliente escolhe pelo id do modelo; trocar é
 | **`qwen38-27b-agent-128k`** | Qwen3.8 27B UD-Q3_K_XL | `q4_0`/`q4_0` | 128k | 8k | **Padrão para agentes de código** (Codex, Claude Code, OpenCode): refactors, investigação de repositório |
 | `qwen36-35b-a3b-huge-256k` | Qwen3.6 35B-A3B UD-Q2_K_XL | `q4_0`/`q4_0` | 256k | 16k | Contexto ativo enorme. MoE esparso: 35B de parâmetros, 3B ativos por token |
 
+Além desses quatro, o manifesto também traz o Agent HauhauCS habilitado pelo dono e cinco **candidatos não testados** adicionados em 2026-11-28 para teste posterior na GPU. Eles são `candidate` no canary, com toda capacidade que exige evidência de inferência em `false`; o edge recusa ferramentas e pedidos de raciocínio nesses ids até cada contrato passar:
+
+| Id do modelo | Pesos | Cache KV | Contexto | Função pretendida |
+|---|---|---|---:|---|
+| `gptoss-20b-mxfp4-128k` | gpt-oss 20B MXFP4 (MoE, 3,6B ativos) | `q8_0`/`q8_0` | 128k | Chat e agente; candidato a substituir o modelo público |
+| `qwen38-27b-swift15-iq3s-128k` | Qwen3.8 27B Swift 1.5 GSQ-RCO IQ3_S | `q4_0`/`q4_0` | 128k | Chat e agente; licença própria Swift Open License (gratuita abaixo de US$1M de receita) |
+| `qwen38-27b-byteshape-iq3s-128k` | Qwen3.8 27B ByteShape IQ3_S 3,23bpw | `q4_0`/`q4_0` | 128k | Arquivo alternativo da linha Qwen3.8, para comparar com os mesmos bytes |
+| `gemma4-26b-a4b-agentic-iq3m-128k` | Gemma 4 26B-A4B agentic IQ3_M (MoE) | `q8_0`/`q8_0` | 128k | Agente |
+| `gemma4-12b-uncensored-q4km-256k` | Gemma 4 12B Uncensored Q4_K_M | `q4_0`/`q4_0` | 256k | Somente chat, recusas removidas; não para agentes |
+
+Contexto, cache, runtime e todos os números de recursos são estimativas, com a conta em [ROSTER-CANDIDATES-20261128](docs/reports/ROSTER-CANDIDATES-20261128.md).
+
 Regra de seleção: **confiabilidade de raciocínio → Deep. Trabalho normal de agente → Agent. Contexto ativo enorme → Huge.** Escolha Huge quando o *working set* excede o do Agent, não quando a tarefa é apenas difícil. O padrão para agentes é o Agent, não o Deep: um harness de código gasta dezenas de milhares de tokens em system prompt, definições de ferramentas, arquivos, logs e histórico antes de o problema chegar.
 
 Gemma e Huge carregam `reasoning_budget: 6144` sob um teto de 16.384 tokens no servidor (`n_predict`). Isso não é enfeite: sem o orçamento, um modelo que pensa pode gastar toda a cota raciocinando e devolver resposta vazia — medido nas tarefas de código mais difíceis. O Huge virou um MoE em 2026-08-25, porque um modelo que ativa 3B de 35B parâmetros segura a mesma janela com mais throughput em profundidade; o confronto que decidiu isso está em [FINAL-ROSTER-20260825](docs/reports/FINAL-ROSTER-20260825.md) e na [ADR 0016](docs/adr/0016-one-moe-and-the-four-function-roster.md).

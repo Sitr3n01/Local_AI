@@ -93,6 +93,11 @@ Assert-V2SemanticRejection -Candidate $invalidArtifactHash -ExpectedMessage 'inv
 
 $candidateFinalModel = Copy-V2ManifestForSemanticTest -Value $manifest
 $candidateFinalModel.models[0].deployments = @('final')
+# The fixture states the model state it tests instead of inheriting it from
+# whichever profile happens to be first: the public model became 'enabled' when
+# the Eigent roster was added, and this assertion silently stopped exercising
+# the candidate-to-final refusal it is named for.
+$candidateFinalModel.models[0].state = 'candidate'
 Set-V2FirstModelRuntimeState -Candidate $candidateFinalModel -State 'qualified'
 Assert-V2SemanticRejection -Candidate $candidateFinalModel -ExpectedMessage "while state is 'candidate'"
 

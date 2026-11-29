@@ -63,6 +63,56 @@
             "context": 131072,
             "output": 8192
           }
+        },
+        "gptoss-20b-mxfp4-128k": {
+          "name": "gpt-oss 20B | MXFP4 | 128k context",
+          "tool_call": false,
+          "reasoning": false,
+          "attachment": false,
+          "limit": {
+            "context": 131072,
+            "output": 8192
+          }
+        },
+        "qwen38-27b-swift15-iq3s-128k": {
+          "name": "Qwen 3.8 27B Swift 1.5 GSQ-RCO | IQ3_S | 128k context",
+          "tool_call": false,
+          "reasoning": false,
+          "attachment": false,
+          "limit": {
+            "context": 131072,
+            "output": 8192
+          }
+        },
+        "qwen38-27b-byteshape-iq3s-128k": {
+          "name": "Qwen 3.8 27B ByteShape | IQ3_S 3.23bpw | 128k context",
+          "tool_call": false,
+          "reasoning": false,
+          "attachment": false,
+          "limit": {
+            "context": 131072,
+            "output": 8192
+          }
+        },
+        "gemma4-26b-a4b-agentic-iq3m-128k": {
+          "name": "Gemma 4 26B-A4B Agentic | IQ3_M | 128k context",
+          "tool_call": false,
+          "reasoning": false,
+          "attachment": false,
+          "limit": {
+            "context": 131072,
+            "output": 8192
+          }
+        },
+        "gemma4-12b-uncensored-q4km-256k": {
+          "name": "Gemma 4 12B Uncensored | Q4_K_M | 256k context",
+          "tool_call": false,
+          "reasoning": false,
+          "attachment": false,
+          "limit": {
+            "context": 262144,
+            "output": 8192
+          }
         }
       }
     }

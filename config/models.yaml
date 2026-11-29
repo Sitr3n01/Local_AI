@@ -689,6 +689,281 @@
         "peak_commit_gib": 13.66,
         "peak_ram_gib": 13.55
       }
+    },
+    {
+      "id": "gptoss-20b-mxfp4-128k",
+      "display_name": "gpt-oss 20B | MXFP4 | 128k context",
+      "state": "candidate",
+      "deployments": [
+        "canary"
+      ],
+      "runtime": "amd-rocm-qwen38",
+      "artifact": {
+        "path": "C:\\IA\\models\\gpt-oss-20b-GGUF\\gpt-oss-20b-MXFP4.gguf",
+        "bytes": 12109566624,
+        "sha256": "27CD6C432C7672CB812A92F611CF3BA7BBC35928262BB1E1253FF4EE6AE35901"
+      },
+      "source": {
+        "repository": "ggml-org/gpt-oss-20b-GGUF",
+        "revision": "41e8a94d15d62070b36cf4553a0250717ecf46b8",
+        "filename": "gpt-oss-20b-MXFP4.gguf",
+        "license": "Apache-2.0"
+      },
+      "context_tokens": 131072,
+      "max_output_tokens": 8192,
+      "n_predict": 16384,
+      "compact_threshold_tokens": 114688,
+      "cache_ram_mib": 4096,
+      "ctx_checkpoints": 32,
+      "checkpoint_min_step": 8192,
+      "cache_idle_slots": true,
+      "cache_type_k": "q8_0",
+      "cache_type_v": "q8_0",
+      "parallel": 1,
+      "batch_size": 2048,
+      "ubatch_size": 512,
+      "gpu_layers": 99,
+      "jinja": true,
+      "reasoning": "auto",
+      "context_shift": false,
+      "threads": 8,
+      "moe_offload": {
+        "cpu_layers": 7
+      },
+      "capabilities": {
+        "responses": false,
+        "chat_completions": true,
+        "streaming": true,
+        "function_calling": false,
+        "structured_output": false,
+        "reasoning": false
+      },
+      "resources": {
+        "peak_vram_gib": 11.12,
+        "peak_commit_gib": 20.31,
+        "peak_ram_gib": 15.97
+      }
+    },
+    {
+      "id": "qwen38-27b-swift15-iq3s-128k",
+      "display_name": "Qwen 3.8 27B Swift 1.5 GSQ-RCO | IQ3_S | 128k context",
+      "state": "candidate",
+      "deployments": [
+        "canary"
+      ],
+      "runtime": "amd-rocm-qwen38",
+      "artifact": {
+        "path": "C:\\IA\\models\\Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF\\Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S.gguf",
+        "bytes": 11771546912,
+        "sha256": "1333C6EA70EF348D4AC6D62732772E8AD6571AC5B3754C14ED54F1A0D904A786"
+      },
+      "source": {
+        "repository": "ukisai/Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF",
+        "revision": "d74895bbe5db4bec1e0024e7cc87d59c02d7631a",
+        "filename": "Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S.gguf",
+        "license": "Swift Open License v1.0 (custom; Commercial Use limited above US$1,000,000 gross revenue; Qwen components Apache-2.0)"
+      },
+      "context_tokens": 131072,
+      "max_output_tokens": 8192,
+      "n_predict": 8192,
+      "compact_threshold_tokens": 114688,
+      "cache_ram_mib": 4096,
+      "ctx_checkpoints": 32,
+      "checkpoint_min_step": 8192,
+      "cache_idle_slots": true,
+      "cache_type_k": "q4_0",
+      "cache_type_v": "q4_0",
+      "parallel": 1,
+      "batch_size": 2048,
+      "ubatch_size": 288,
+      "gpu_layers": 99,
+      "jinja": true,
+      "reasoning": "auto",
+      "context_shift": false,
+      "threads": 8,
+      "tensor_overrides": [
+        {
+          "pattern": "blk\\.(6[0-3])\\.ffn_.*",
+          "buffer": "CPU"
+        }
+      ],
+      "capabilities": {
+        "responses": false,
+        "chat_completions": true,
+        "streaming": true,
+        "function_calling": false,
+        "structured_output": false,
+        "reasoning": false
+      },
+      "resources": {
+        "peak_vram_gib": 11.39,
+        "peak_commit_gib": 13.38,
+        "peak_ram_gib": 13.27
+      }
+    },
+    {
+      "id": "qwen38-27b-byteshape-iq3s-128k",
+      "display_name": "Qwen 3.8 27B ByteShape | IQ3_S 3.23bpw | 128k context",
+      "state": "candidate",
+      "deployments": [
+        "canary"
+      ],
+      "runtime": "amd-rocm-qwen38",
+      "artifact": {
+        "path": "C:\\IA\\models\\Qwen3.8-27B-byteshape-GGUF\\Qwen3.8-27B-IQ3_S-3.23bpw.gguf",
+        "bytes": 11035354496,
+        "sha256": "40171062ABB191D5FB8A04B19EFEA377A16DAEBF1FD17D5E8B25808537AA782F"
+      },
+      "source": {
+        "repository": "byteshape/Qwen3.8-27B-GGUF",
+        "revision": "3fdfbd9b4a618303ad36edb151e95d134ece8c18",
+        "filename": "Qwen3.8-27B-IQ3_S-3.23bpw.gguf",
+        "license": "Apache-2.0"
+      },
+      "context_tokens": 131072,
+      "max_output_tokens": 8192,
+      "n_predict": 8192,
+      "compact_threshold_tokens": 114688,
+      "cache_ram_mib": 4096,
+      "ctx_checkpoints": 32,
+      "checkpoint_min_step": 8192,
+      "cache_idle_slots": true,
+      "cache_type_k": "q4_0",
+      "cache_type_v": "q4_0",
+      "parallel": 1,
+      "batch_size": 2048,
+      "ubatch_size": 288,
+      "gpu_layers": 99,
+      "jinja": true,
+      "reasoning": "auto",
+      "context_shift": false,
+      "threads": 8,
+      "tensor_overrides": [
+        {
+          "pattern": "blk\\.(6[0-3])\\.ffn_.*",
+          "buffer": "CPU"
+        }
+      ],
+      "capabilities": {
+        "responses": false,
+        "chat_completions": true,
+        "streaming": true,
+        "function_calling": false,
+        "structured_output": false,
+        "reasoning": false
+      },
+      "resources": {
+        "peak_vram_gib": 11.39,
+        "peak_commit_gib": 13.38,
+        "peak_ram_gib": 13.27
+      }
+    },
+    {
+      "id": "gemma4-26b-a4b-agentic-iq3m-128k",
+      "display_name": "Gemma 4 26B-A4B Agentic | IQ3_M | 128k context",
+      "state": "candidate",
+      "deployments": [
+        "canary"
+      ],
+      "runtime": "amd-rocm-qwen38",
+      "artifact": {
+        "path": "C:\\IA\\models\\gemma-4-26B-A4B-agentic-GGUF\\gemma-4-26B-A4B-agentic-IQ3_M.gguf",
+        "bytes": 12753464032,
+        "sha256": "C5010CBFD7CEB28823A591C603D40E38437EB46D7DC6D372EDB8E7790F390EA5"
+      },
+      "source": {
+        "repository": "ManniX-ITA/gemma-4-26B-A4B-agentic-GGUF",
+        "revision": "ab7a9b329ae52a912036edfb4c16db50b26c5e3e",
+        "filename": "gemma-4-26B-A4B-agentic-IQ3_M.gguf",
+        "license": "Apache-2.0"
+      },
+      "context_tokens": 131072,
+      "max_output_tokens": 8192,
+      "n_predict": 16384,
+      "reasoning_budget": 6144,
+      "reasoning_budget_message": "Thinking budget reached. Stop analysing and write the final answer now.",
+      "compact_threshold_tokens": 114688,
+      "cache_ram_mib": 4096,
+      "ctx_checkpoints": 32,
+      "checkpoint_min_step": 8192,
+      "cache_idle_slots": true,
+      "cache_type_k": "q8_0",
+      "cache_type_v": "q8_0",
+      "parallel": 1,
+      "batch_size": 2048,
+      "ubatch_size": 288,
+      "gpu_layers": 99,
+      "jinja": true,
+      "reasoning": "auto",
+      "context_shift": false,
+      "threads": 8,
+      "moe_offload": {
+        "cpu_layers": 9
+      },
+      "capabilities": {
+        "responses": false,
+        "chat_completions": true,
+        "streaming": true,
+        "function_calling": false,
+        "structured_output": false,
+        "reasoning": false
+      },
+      "resources": {
+        "peak_vram_gib": 11.05,
+        "peak_commit_gib": 18.03,
+        "peak_ram_gib": 13.03
+      }
+    },
+    {
+      "id": "gemma4-12b-uncensored-q4km-256k",
+      "display_name": "Gemma 4 12B Uncensored | Q4_K_M | 256k context",
+      "state": "candidate",
+      "deployments": [
+        "canary"
+      ],
+      "runtime": "unsloth-runtime-candidate",
+      "artifact": {
+        "path": "C:\\IA\\models\\Gemma-4-12B-Uncensored-GGUF\\Gemma-4-12B-Uncensored-Q4_K_M.gguf",
+        "bytes": 7381383072,
+        "sha256": "76C9F7F175015E6D05380205253E0FB1B8391D8C42D851C2B5B201C4A090C341"
+      },
+      "source": {
+        "repository": "abacusai/Gemma-4-12B-Uncensored-GGUF",
+        "revision": "e7cc1ac11291a5a32ad209886f53577711554b1a",
+        "filename": "Gemma-4-12B-Uncensored-Q4_K_M.gguf",
+        "license": "Apache-2.0"
+      },
+      "context_tokens": 262144,
+      "max_output_tokens": 8192,
+      "n_predict": 16384,
+      "reasoning_budget": 6144,
+      "reasoning_budget_message": "Thinking budget reached. Stop analysing and write the final answer now.",
+      "cache_ram_mib": 4096,
+      "ctx_checkpoints": 32,
+      "checkpoint_min_step": 8192,
+      "cache_idle_slots": true,
+      "cache_type_k": "q4_0",
+      "cache_type_v": "q4_0",
+      "parallel": 1,
+      "batch_size": 2048,
+      "ubatch_size": 512,
+      "gpu_layers": 99,
+      "jinja": true,
+      "reasoning": "auto",
+      "context_shift": false,
+      "capabilities": {
+        "responses": false,
+        "chat_completions": true,
+        "streaming": true,
+        "function_calling": false,
+        "structured_output": false,
+        "reasoning": false
+      },
+      "resources": {
+        "peak_vram_gib": 10.29,
+        "peak_commit_gib": 15.53,
+        "peak_ram_gib": 10.56
+      }
     }
   ]
 }

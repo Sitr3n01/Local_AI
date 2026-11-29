@@ -30,6 +30,14 @@ recovery, artifact identity, and resource-admission checks remain required.
 This exception does not waive measured resource reserves or authorize inferred
 capabilities. Historical soak requirements below apply to other promotion work.
 
+Candidates added after that decision (2026-11-28: `gptoss-20b-mxfp4-128k`,
+`qwen38-27b-swift15-iq3s-128k`, `qwen38-27b-byteshape-iq3s-128k`,
+`gemma4-26b-a4b-agentic-iq3m-128k`, `gemma4-12b-uncensored-q4km-256k`) follow
+the ordinary gates below from the first step: `candidate`, every
+inference-dependent capability `false`, resources recorded as estimates until
+a cold-cache measurement replaces them. See
+[ROSTER-CANDIDATES-20261128](reports/ROSTER-CANDIDATES-20261128.md).
+
 ## Promotion gates
 
 ### Candidate

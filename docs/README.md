@@ -37,6 +37,7 @@ errata or addenda rather than by rewriting what was measured.
 | [Qualification campaign](reports/QUALIFICATION-CAMPAIGN-20260823.md) | Full quality and retention battery across the profiles (2026-08-23) |
 | [Post-qualification hardening](reports/HARDENING-post-qualification-20260823.md) | Fixes that came out of the campaign (2026-08-23) |
 | [Final roster](reports/FINAL-ROSTER-20260825.md) | The MoE head-to-head and the roster it produced (2026-08-25) |
+| [Roster candidates](reports/ROSTER-CANDIDATES-20261128.md) | Five untested candidates: gpt-oss-20b, Swift 1.5, ByteShape, Gemma 4 26B-A4B agentic, Gemma 4 12B Uncensored; estimates and runtime support (2026-11-28) |
 | [2026-08-29 frontend sprint closure](reports/2026-08-29-frontend-sprint-closure.md) | Closure of the WebView console sprint (console since removed) |
 | [2026-09-02 sprint 9 documentation](reports/2026-09-02-frontend-sprint9-documentation.md) | Documentation and stabilization of the console (since removed) |
 | [Gemma 4 agentic qualification](reports/GEMMA4-AGENTIC-QUALIFICATION-20260929.md) | Gemma 4 12B agentic variant at 256k (2026-09-29) |

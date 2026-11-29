@@ -83,11 +83,24 @@ func TestRepositoryManifestExposesCanaryModels(t *testing.T) {
 	// Retired or manually removed models must not leak into this list. Historical
 	// benchmark references can remain elsewhere, but the runtime allowlist is the
 	// current inventory only.
+	//
+	// The list is the manifest order. Five untested candidates joined the four
+	// original profiles and the HauhauCS Agent that the Eigent roster added
+	// (dfa7668, which left this assertion at four and failing); they are
+	// candidates on the canary deployment per docs/MODEL_PROMOTION.md, so they
+	// belong to the allowlist even though no capability beyond plain chat has
+	// been demonstrated for them.
 	want := []string{
 		"gemma4-12b-qat-ud-q4xl-256k",
 		"qwen38-27b-deep-32k",
 		"qwen38-27b-agent-128k",
 		"qwen36-35b-a3b-huge-256k",
+		"qwen38-27b-hauhaucs-agent-128k",
+		"gptoss-20b-mxfp4-128k",
+		"qwen38-27b-swift15-iq3s-128k",
+		"qwen38-27b-byteshape-iq3s-128k",
+		"gemma4-26b-a4b-agentic-iq3m-128k",
+		"gemma4-12b-uncensored-q4km-256k",
 	}
 	if len(models) != len(want) {
 		t.Fatalf("repository allowlist = %+v, want %d canary models", models, len(want))
