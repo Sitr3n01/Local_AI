@@ -83,6 +83,20 @@ Both reserves are enforced in `internal/edge/capacity.go`. The commit requiremen
 
 A third axis, physical RAM, is enforced separately against `resources.peak_ram_gib` with a 2 GiB reserve. It is deliberately smaller than the 4 GiB commit reserve because the two axes overlap — every allocation charged to commit is charged here too once it is touched — and charging 4 GiB twice would refuse configurations that actually fit. The physical check exists for a failure the commit check cannot see: a model whose weights are partially resident in system RAM can satisfy commit and still have those weights paged out, which turns every token into an SSD read. A model with no measured `peak_ram_gib` is not subject to the check.
 
+## Resources per context tier
+
+A model that declares `placements` (ADR 0024) carries a resource envelope per
+tier, each with `provenance: estimated|measured`. The model-level `resources`
+describe the largest non-experimental tier and must agree with it. Measure every
+tier the way the model-level envelope is measured, below; until a tier is
+measured it stays `estimated`, and an estimated envelope is neither promotion
+evidence nor a substitute for the measurement a final deployment needs. A tier
+that offloads weights or reserves host cache must state its envelope even while
+it is an estimate, because capacity admission refuses an unknown one. An
+experimental tier (served only when asked for by name) is not part of the
+promotion decision and becomes admissible only after it has been measured and a
+long-context retrieval check has passed at its depth.
+
 ## Measuring the resource envelope
 
 The three peaks are not interchangeable and are not all read from the same place:

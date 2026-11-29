@@ -378,12 +378,21 @@ function Assert-V2ManifestSemantics {
         }
     }
 
+    # Sampling profiles are validated once, before any model refers to them, so a
+    # bad range is reported against the profile that carries it.
+    Assert-V2SamplingProfiles -Manifest $Manifest
+
     $modelIds = @{}
     foreach ($model in @($Manifest.models)) {
         if ($modelIds.ContainsKey($model.id)) {
             throw "Duplicate model id '$($model.id)'."
         }
         $modelIds[$model.id] = $model
+        # <id>--<tier> is a llama-swap router key. A model id that already
+        # contains the separator could collide with another model's tier key.
+        if (([string]$model.id).Contains('--')) {
+            throw "Model id '$($model.id)' contains '--', which is reserved as the separator in router keys (<id>--<tier>)."
+        }
         if (-not $runtimeIds.ContainsKey($model.runtime)) {
             throw "Model '$($model.id)' references unknown runtime '$($model.runtime)'."
         }
@@ -511,6 +520,11 @@ function Assert-V2ManifestSemantics {
             }
         }
 
+        # Context tiers and the sampling/reasoning profile. Both are optional, and
+        # a model that declares neither is not looked at again below.
+        Assert-V2ModelPlacements -Model $model
+        Assert-V2ModelSamplingConfiguration -Manifest $Manifest -Model $model
+
         $deployments = @($model.deployments)
         if ($deployments.Count -gt 0) {
             if ($model.state -eq 'retired') {
@@ -560,6 +574,695 @@ function Assert-V2ManifestSemantics {
         $publicRuntime.state -notin @('qualified', 'enabled')) {
         throw "provider.public_model '$($publicModel.id)' is served by fork runtime '$($publicRuntime.id)' in state '$($publicRuntime.state)'. Qualify the fork before it can serve the public model."
     }
+}
+
+# --------------------------------------------------------------------------
+# Context tiers (placements) and per-model sampling/reasoning profiles
+# --------------------------------------------------------------------------
+# A model may declare placements[]: context tiers that all serve the same public
+# model id. The model-level fields keep describing the largest non-experimental
+# tier, so every consumer that predates tiers reads the same values it always
+# did; a tier overrides only what it states. The generator emits one llama-swap
+# block per tier, keyed <id>--<name> (docs/adr/0024).
+
+# The fields a placement may override. Everything else (artifact, runtime,
+# batch size, GPU layers, ...) is the model's and the same for every tier.
+$script:V2PlacementOverlayFields = @(
+    'cache_type_k', 'cache_type_v', 'ubatch_size', 'tensor_overrides', 'moe_offload', 'threads',
+    'n_predict', 'reasoning_budget', 'compact_threshold_tokens', 'cache_ram_mib', 'ctx_checkpoints',
+    'rope_scaling', 'rope_scale', 'yarn_orig_ctx'
+)
+
+# The widest window every GGUF in the roster was trained for (a 262144-token
+# ceiling for gemma4, qwen35 and qwen35moe; gpt-oss is 131072 and is not served
+# above it). Kept as one number on purpose: it is the simple form of the rule
+# "serving above the trained context needs YaRN", not a per-file reading of the
+# GGUF header.
+$script:V2NativeContextTokens = 262144
+
+$script:V2EffortLevels = @('low', 'medium', 'high', 'xhigh', 'max')
+
+function Get-V2PlacementRouterKey {
+    <#
+    .SYNOPSIS
+    The llama-swap model key for one context tier: <model id>--<tier name>.
+
+    .DESCRIPTION
+    Mirrored by internal/edge/placements.go and pinned by testdata/router-keys.json,
+    which both test suites read. The key is itself a model id as far as llama-swap
+    and the edge are concerned, so it has to satisfy the id pattern, and the
+    separator is reserved: a model id that contains it is refused by
+    Assert-V2ManifestSemantics, so two different (id, tier) pairs can never share
+    a key.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][AllowEmptyString()][string]$Id,
+        [Parameter(Mandatory = $true)][AllowEmptyString()][string]$Name
+    )
+
+    if ($Id -cnotmatch '^[a-z0-9][a-z0-9._-]{1,63}\z') {
+        throw "Model id '$Id' is not a valid model id, so it cannot form a router key."
+    }
+    if ($Id.Contains('--')) {
+        throw "Model id '$Id' contains '--', which is reserved as the separator in router keys (<id>--<tier>)."
+    }
+    if ($Name -cnotmatch '^[0-9]+k\z') {
+        throw "Tier name '$Name' of model '$Id' is not a tier name (digits followed by k, for example 32k)."
+    }
+    $key = '{0}--{1}' -f $Id, $Name
+    if ($key.Length -gt 64) {
+        throw "Router key '$key' is $($key.Length) characters; the id pattern allows 64."
+    }
+    if ($key -cnotmatch '^[a-z0-9][a-z0-9._-]{1,63}\z') {
+        throw "Router key '$key' does not match the model id pattern."
+    }
+    return $key
+}
+
+function Set-V2ObjectProperty {
+    param(
+        [Parameter(Mandatory = $true)][object]$Object,
+        [Parameter(Mandatory = $true)][string]$Name,
+        [AllowNull()]$Value
+    )
+
+    $property = $Object.PSObject.Properties[$Name]
+    if ($null -eq $property) {
+        $Object | Add-Member -NotePropertyName $Name -NotePropertyValue $Value
+    }
+    else {
+        $property.Value = $Value
+    }
+}
+
+function Get-V2ModelPlacements {
+    <#
+    .SYNOPSIS
+    Overlays each declared placement on the model, one effective model per context tier.
+
+    .DESCRIPTION
+    Returns an empty array for a model without placements, which is how every
+    caller tells "one block, byte-identical to before" from "one block per tier".
+    Each result carries the tier name, its router key, whether it is experimental,
+    and Model: a copy of the model whose context_tokens, resources and any
+    overridden field are the tier's. Model.id stays the public id, so
+    New-V2LlamaServerArguments emits --alias <public id> for every tier.
+
+    The model is cloned through JSON, so a caller may mutate a result freely.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][object]$Model
+    )
+
+    $declared = Get-V2ModelSetting -Model $Model -Name 'placements'
+    if ($null -eq $declared) {
+        return @()
+    }
+
+    $result = [System.Collections.Generic.List[object]]::new()
+    foreach ($placement in @($declared)) {
+        $effective = $Model | ConvertTo-Json -Depth 20 | ConvertFrom-Json
+        [void]$effective.PSObject.Properties.Remove('placements')
+        Set-V2ObjectProperty -Object $effective -Name 'context_tokens' -Value ([int]$placement.context_tokens)
+        foreach ($field in $script:V2PlacementOverlayFields) {
+            if (Test-V2ModelSettingDeclared -Model $placement -Name $field) {
+                $copy = ConvertTo-Json -InputObject $placement.$field -Depth 20 -Compress | ConvertFrom-Json
+                Set-V2ObjectProperty -Object $effective -Name $field -Value $copy
+            }
+        }
+        Set-V2ObjectProperty -Object $effective -Name 'resources' -Value $placement.resources
+        $result.Add([pscustomobject]@{
+                Name          = [string]$placement.name
+                RouterKey     = Get-V2PlacementRouterKey -Id ([string]$Model.id) -Name ([string]$placement.name)
+                Experimental  = [bool](Get-V2ModelSetting -Model $placement -Name 'experimental' -Default $false)
+                ContextTokens = [int]$placement.context_tokens
+                Model         = $effective
+            })
+    }
+    return $result.ToArray()
+}
+
+function Test-V2OffloadsToCpu {
+    # True when part of the model lives outside VRAM for this (effective) model:
+    # a real MoE offload or any tensor override. Mirrors the rule the model-level
+    # checks apply, so a tier is held to the same standard as the model.
+    param([Parameter(Mandatory = $true)][object]$Model)
+
+    $moe = Get-V2ModelSetting -Model $Model -Name 'moe_offload'
+    if ($null -ne $moe) {
+        if ((Test-V2ModelSettingDeclared -Model $moe -Name 'cpu_all') -and [bool]$moe.cpu_all) { return $true }
+        if ((Test-V2ModelSettingDeclared -Model $moe -Name 'cpu_layers') -and [int]$moe.cpu_layers -gt 0) { return $true }
+    }
+    return (@(Get-V2ModelSetting -Model $Model -Name 'tensor_overrides' -Default @()).Count -gt 0)
+}
+
+function Assert-V2EffortBudgetsFit {
+    <#
+    .SYNOPSIS
+    Applies the answer-reserve rule to every effort level that is a token budget.
+
+    .DESCRIPTION
+    When reasoning_control.effort translates a level to a reasoning budget, each
+    level is a reasoning_budget the server may be asked to honour, so each one has
+    to leave the same minimum answer reserve the model-level reasoning_budget
+    does. Evaluated against the n_predict of the model or tier given, because the
+    ceiling differs per tier.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][object]$Model,
+        [Parameter(Mandatory = $true)][string]$Label
+    )
+
+    $control = Get-V2ModelSetting -Model $Model -Name 'reasoning_control'
+    if ($null -eq $control) { return }
+    $effort = Get-V2ModelSetting -Model $control -Name 'effort'
+    if ($null -eq $effort -or [string](Get-V2ModelSetting -Model $effort -Name 'via' -Default '') -ne 'reasoning_budget') { return }
+    $nPredict = Get-V2ModelSetting -Model $Model -Name 'n_predict'
+    if ($null -eq $nPredict -or [int]$nPredict -le 0) { return }
+
+    foreach ($level in $effort.levels.PSObject.Properties) {
+        # A level that is not a number is refused, with a better message, by
+        # Assert-V2ModelSamplingConfiguration; it has no budget to check here.
+        if ($level.Value -is [string] -or $level.Value -is [bool] -or $level.Value -isnot [ValueType]) { continue }
+        $budget = [int]$level.Value
+        if ($budget -gt [int]$nPredict) {
+            throw "$Label declares effort level '$($level.Name)' with a reasoning budget of $budget, greater than n_predict $nPredict."
+        }
+        $verdict = Test-V2AnswerReserve -RequestCeiling ([int]$nPredict) -ReasoningBudget $budget
+        if (-not $verdict.ok) {
+            throw "$Label leaves only $($verdict.answer_reserve) answer tokens after the '$($level.Name)' effort budget of $budget (n_predict $nPredict); effort levels must reserve at least $($verdict.minimum_reserve) answer tokens."
+        }
+    }
+}
+
+function Assert-V2ModelPlacements {
+    param(
+        [Parameter(Mandatory = $true)][object]$Model
+    )
+
+    $declared = Get-V2ModelSetting -Model $Model -Name 'placements'
+    if ($null -eq $declared) { return }
+
+    $id = [string]$Model.id
+    $tiers = @($declared)
+    if ($tiers.Count -lt 2) {
+        throw "Model '$id' declares $($tiers.Count) placement(s); context tiers need at least 2. A single window is the model-level context_tokens."
+    }
+
+    # Shape of the tier list: unique names, each equal to context/1024 + 'k',
+    # strictly ascending.
+    $seen = @{}
+    $previous = [int64]0
+    foreach ($tier in $tiers) {
+        $name = [string]$tier.name
+        $context = [int64]$tier.context_tokens
+        if ($seen.ContainsKey($name)) {
+            throw "Model '$id' declares placement name '$name' twice."
+        }
+        $seen[$name] = $true
+        if (($context % 1024) -ne 0 -or $name -cne ('{0}k' -f [int64]($context / 1024))) {
+            throw "Model '$id' placement '$name' does not match its context_tokens $context; the name must be context_tokens / 1024 followed by k."
+        }
+        if ($context -le $previous) {
+            throw "Model '$id' placements must be sorted by ascending context_tokens; '$name' ($context) does not follow $previous."
+        }
+        $previous = $context
+    }
+
+    $stable = @($tiers | Where-Object { -not [bool](Get-V2ModelSetting -Model $_ -Name 'experimental' -Default $false) })
+    if ($stable.Count -eq 0) {
+        throw "Model '$id' declares only experimental placements; at least one non-experimental tier must exist."
+    }
+    $top = $stable[$stable.Count - 1]
+    if ([int64]$Model.context_tokens -ne [int64]$top.context_tokens) {
+        throw "Model '$id' context_tokens $($Model.context_tokens) must equal its largest non-experimental placement '$($top.name)' ($($top.context_tokens))."
+    }
+    # The model-level resources describe that same tier, so they must agree with
+    # what the tier declares or two parts of one manifest quote two envelopes.
+    foreach ($field in @('peak_vram_gib', 'peak_commit_gib', 'peak_ram_gib')) {
+        $modelValue = Get-V2ModelSetting -Model $Model.resources -Name $field
+        $tierValue = Get-V2ModelSetting -Model $top.resources -Name $field
+        $same = ($null -eq $modelValue -and $null -eq $tierValue) -or
+            ($null -ne $modelValue -and $null -ne $tierValue -and [double]$modelValue -eq [double]$tierValue)
+        if (-not $same) {
+            throw "Model '$id' resources.$field disagrees with its largest non-experimental placement '$($top.name)'; the model-level resources describe that tier."
+        }
+    }
+
+    # Per-tier rules, against the tier as it will actually be launched.
+    $baseKv = '{0}/{1}' -f (Get-V2ModelSetting -Model $Model -Name 'cache_type_k' -Default ''), (Get-V2ModelSetting -Model $Model -Name 'cache_type_v' -Default '')
+    foreach ($tier in @(Get-V2ModelPlacements -Model $Model)) {
+        $effective = $tier.Model
+        $label = "Model '$id' placement '$($tier.Name)'"
+        $raw = @($tiers | Where-Object { [string]$_.name -eq $tier.Name })[0]
+        $context = [int64]$tier.ContextTokens
+        $maxOutput = Get-V2ModelSetting -Model $effective -Name 'max_output_tokens'
+        $nPredict = Get-V2ModelSetting -Model $effective -Name 'n_predict'
+        $reasoningBudget = Get-V2ModelSetting -Model $effective -Name 'reasoning_budget'
+        $compact = Get-V2ModelSetting -Model $effective -Name 'compact_threshold_tokens'
+
+        if ($null -ne $nPredict -and $null -ne $maxOutput -and [int]$nPredict -lt [int]$maxOutput) {
+            throw "$label declares n_predict lower than max_output_tokens."
+        }
+        if ($null -ne $reasoningBudget -and $null -ne $nPredict -and [int]$reasoningBudget -gt 0 -and [int]$reasoningBudget -gt [int]$nPredict) {
+            throw "$label declares reasoning_budget greater than n_predict."
+        }
+        if ($null -ne $reasoningBudget -and $null -ne $nPredict -and [int]$reasoningBudget -gt 0) {
+            $verdict = Test-V2AnswerReserve -RequestCeiling ([int]$nPredict) -ReasoningBudget ([int]$reasoningBudget)
+            if (-not $verdict.ok) {
+                throw "$label leaves only $($verdict.answer_reserve) tokens after reasoning_budget; profiles with reasoning must reserve at least $($verdict.minimum_reserve) answer tokens."
+            }
+        }
+        Assert-V2EffortBudgetsFit -Model $effective -Label $label
+
+        if ($null -ne $compact) {
+            if ([int64]$compact -ge $context) {
+                throw "$label declares compact_threshold_tokens greater than or equal to its context_tokens."
+            }
+            if ($null -ne $maxOutput -and ([int64]$compact + [int64]$maxOutput) -ge $context) {
+                throw "$label lets compact_threshold_tokens invade the max_output_tokens reserve."
+            }
+        }
+
+        # A tier that moves weights off the GPU, or reserves host cache, is only
+        # admissible with a declared envelope, exactly as at model level.
+        if (Test-V2OffloadsToCpu -Model $effective) {
+            foreach ($field in @('peak_vram_gib', 'peak_commit_gib', 'peak_ram_gib')) {
+                if ($null -eq (Get-V2ModelSetting -Model $tier.Model.resources -Name $field)) {
+                    throw "$label offloads weights to the CPU without resources.$field; state the envelope (estimated is allowed) before offloading."
+                }
+            }
+        }
+        $cacheRam = Get-V2ModelSetting -Model $effective -Name 'cache_ram_mib'
+        if ($null -ne $cacheRam -and [int]$cacheRam -gt 0 -and $null -eq (Get-V2ModelSetting -Model $tier.Model.resources -Name 'peak_commit_gib')) {
+            throw "$label declares cache_ram_mib without resources.peak_commit_gib; admission control cannot account for the prompt cache."
+        }
+        if (Test-V2ModelSettingDeclared -Model $raw -Name 'tensor_overrides') {
+            foreach ($override in @($raw.tensor_overrides)) {
+                if ([string]$override.pattern -match '\s') {
+                    throw "$label has a tensor_overrides pattern containing whitespace, which would split into separate llama-server arguments."
+                }
+                try { [void][regex]::new([string]$override.pattern) }
+                catch { throw "$label has an invalid tensor_overrides regex '$($override.pattern)': $($_.Exception.Message)" }
+            }
+        }
+
+        # YaRN: the three fields travel together, and a tier above the trained
+        # context cannot be served without them.
+        $rope = [string](Get-V2ModelSetting -Model $effective -Name 'rope_scaling' -Default '')
+        $ropeScale = Get-V2ModelSetting -Model $effective -Name 'rope_scale'
+        $yarnOrig = Get-V2ModelSetting -Model $effective -Name 'yarn_orig_ctx'
+        if ($rope -ne '') {
+            if ($null -eq $ropeScale -or $null -eq $yarnOrig) {
+                throw "$label sets rope_scaling without both rope_scale and yarn_orig_ctx."
+            }
+        }
+        elseif ($null -ne $ropeScale -or $null -ne $yarnOrig) {
+            throw "$label sets rope_scale or yarn_orig_ctx without rope_scaling."
+        }
+        if ($tier.Experimental -and $context -gt $script:V2NativeContextTokens -and $rope -eq '') {
+            throw "$label is experimental at $context tokens, above the trained context of $($script:V2NativeContextTokens), and must set rope_scaling (yarn) with rope_scale and yarn_orig_ctx."
+        }
+
+        $tierKv = '{0}/{1}' -f (Get-V2ModelSetting -Model $effective -Name 'cache_type_k' -Default ''), (Get-V2ModelSetting -Model $effective -Name 'cache_type_v' -Default '')
+        if ($tierKv -ne $baseKv) {
+            Write-Warning "$label uses KV cache types $tierKv while the model-level tier uses $baseKv; a tier change then cannot restore a saved slot."
+        }
+    }
+}
+
+function Get-V2SamplingValueError {
+    # $null when the value is legal for the sampling field, otherwise what is
+    # wrong with it. Ranges are the contract ranges (CONTRATO-PERFIS.md) and the
+    # ones config/models.schema.json declares for sampling_set.
+    param(
+        [Parameter(Mandatory = $true)][string]$Field,
+        $Value
+    )
+
+    if ($null -eq $Value -or $Value -is [bool] -or $Value -isnot [ValueType]) {
+        return 'must be a number'
+    }
+    $number = [double]$Value
+    switch ($Field) {
+        'temperature' { if ($number -lt 0 -or $number -gt 2) { return 'must be within 0..2' } }
+        'top_p' { if ($number -le 0 -or $number -gt 1) { return 'must be above 0 and at most 1' } }
+        'top_k' { if ($number -lt 0 -or $number -gt 200 -or $number -ne [Math]::Floor($number)) { return 'must be an integer within 0..200' } }
+        'min_p' { if ($number -lt 0 -or $number -gt 1) { return 'must be within 0..1' } }
+        'presence_penalty' { if ($number -lt -2 -or $number -gt 2) { return 'must be within -2..2' } }
+        'repeat_penalty' { if ($number -lt 0.5 -or $number -gt 2) { return 'must be within 0.5..2' } }
+        default { return 'is not a sampling field' }
+    }
+    return $null
+}
+
+function Assert-V2EffortLists {
+    param(
+        [Parameter(Mandatory = $true)][object]$Lists,
+        [Parameter(Mandatory = $true)][string]$Label
+    )
+
+    $selectable = @(Get-V2ModelSetting -Model $Lists -Name 'selectable' -Default @())
+    $experimental = @(Get-V2ModelSetting -Model $Lists -Name 'experimental' -Default @())
+    $default = [string](Get-V2ModelSetting -Model $Lists -Name 'default' -Default '')
+    foreach ($level in @($default) + $selectable + $experimental) {
+        if ($script:V2EffortLevels -cnotcontains [string]$level) {
+            throw "$Label names effort level '$level', which is not one of $($script:V2EffortLevels -join ', ')."
+        }
+    }
+    if ($selectable.Count -eq 0) {
+        throw "$Label declares no selectable effort level."
+    }
+    if ($selectable -cnotcontains $default) {
+        throw "$Label has effort default '$default' outside its selectable levels ($($selectable -join ', '))."
+    }
+    foreach ($level in $selectable) {
+        if ($experimental -ccontains $level) {
+            throw "$Label lists effort level '$level' as both selectable and experimental."
+        }
+    }
+}
+
+function Assert-V2SamplingProfiles {
+    param(
+        [Parameter(Mandatory = $true)][object]$Manifest
+    )
+
+    $profiles = Get-V2ModelSetting -Model $Manifest -Name 'sampling_profiles'
+    if ($null -eq $profiles) { return }
+
+    foreach ($entry in $profiles.PSObject.Properties) {
+        $name = $entry.Name
+        $profile = $entry.Value
+        $sets = Get-V2ModelSetting -Model $profile -Name 'sets'
+        $modes = Get-V2ModelSetting -Model $profile -Name 'modes'
+        if ($null -eq $sets -or @($sets.PSObject.Properties).Count -eq 0) {
+            throw "Sampling profile '$name' declares no sets."
+        }
+        if ($null -eq $modes -or @($modes.PSObject.Properties).Count -eq 0) {
+            throw "Sampling profile '$name' declares no modes."
+        }
+        foreach ($set in $sets.PSObject.Properties) {
+            foreach ($field in $set.Value.PSObject.Properties) {
+                $problem = Get-V2SamplingValueError -Field $field.Name -Value $field.Value
+                if ($null -ne $problem) {
+                    throw "Sampling profile '$name' set '$($set.Name)': $($field.Name) $problem (got '$($field.Value)')."
+                }
+            }
+        }
+        foreach ($modeEntry in $modes.PSObject.Properties) {
+            $mode = $modeEntry.Value
+            $label = "Sampling profile '$name' mode '$($modeEntry.Name)'"
+            if ($modeEntry.Name -cnotin @('chat', 'agent')) {
+                throw "$label is not a mode; the modes are chat and agent."
+            }
+            foreach ($setField in @('set', 'set_when_thinking_off')) {
+                $setName = Get-V2ModelSetting -Model $mode -Name $setField
+                if ($null -ne $setName -and $null -eq $sets.PSObject.Properties[[string]$setName]) {
+                    throw "$label references unknown set '$setName' in $setField."
+                }
+            }
+            if ($null -eq (Get-V2ModelSetting -Model $mode -Name 'set')) {
+                throw "$label declares no set."
+            }
+            if ([string](Get-V2ModelSetting -Model $mode -Name 'thinking' -Default '') -cnotin @('on', 'off')) {
+                throw "$label must declare thinking as on or off."
+            }
+            $maxTokens = Get-V2ModelSetting -Model $mode -Name 'max_tokens'
+            if ($null -ne $maxTokens -and [int64]$maxTokens -lt 1) {
+                throw "$label declares max_tokens below 1."
+            }
+            $effort = Get-V2ModelSetting -Model $mode -Name 'effort'
+            if ($null -eq $effort) {
+                throw "$label declares no effort lists."
+            }
+            Assert-V2EffortLists -Lists $effort -Label $label
+        }
+    }
+}
+
+function Assert-V2ModelSamplingConfiguration {
+    param(
+        [Parameter(Mandatory = $true)][object]$Manifest,
+        [Parameter(Mandatory = $true)][object]$Model
+    )
+
+    $profileName = Get-V2ModelSetting -Model $Model -Name 'sampling_profile'
+    $control = Get-V2ModelSetting -Model $Model -Name 'reasoning_control'
+    $policy = Get-V2ModelSetting -Model $Model -Name 'effort_policy'
+    if ($null -eq $profileName -and $null -eq $control -and $null -eq $policy) { return }
+
+    $id = [string]$Model.id
+    if ($null -ne $policy -and $null -eq $profileName) {
+        throw "Model '$id' declares effort_policy without a sampling_profile to override."
+    }
+
+    # How thinking and effort reach the model.
+    $levelKeys = @()
+    $effortVia = 'none'
+    $thinkingVia = 'none'
+    if ($null -ne $control) {
+        $thinking = $control.thinking
+        $thinkingVia = [string]$thinking.via
+        $thinkingKey = Get-V2ModelSetting -Model $thinking -Name 'key'
+        if ($thinkingVia -eq 'chat_template_kwargs' -and [string]::IsNullOrWhiteSpace([string]$thinkingKey)) {
+            throw "Model '$id' reasoning_control.thinking uses chat_template_kwargs without a key."
+        }
+        if ($thinkingVia -eq 'none' -and $null -ne $thinkingKey) {
+            throw "Model '$id' reasoning_control.thinking is none but names a key."
+        }
+
+        $effort = $control.effort
+        $effortVia = [string]$effort.via
+        $effortKey = Get-V2ModelSetting -Model $effort -Name 'key'
+        $levels = Get-V2ModelSetting -Model $effort -Name 'levels'
+        switch ($effortVia) {
+            'chat_template_kwargs' {
+                if ([string]::IsNullOrWhiteSpace([string]$effortKey) -or $null -eq $levels) {
+                    throw "Model '$id' reasoning_control.effort uses chat_template_kwargs and needs a key and levels."
+                }
+            }
+            'reasoning_budget' {
+                if ($null -eq $levels) {
+                    throw "Model '$id' reasoning_control.effort uses reasoning_budget and needs levels."
+                }
+                if ($null -ne $effortKey) {
+                    throw "Model '$id' reasoning_control.effort uses reasoning_budget and must not name a key."
+                }
+            }
+            'none' {
+                if ($null -ne $levels -or $null -ne $effortKey) {
+                    throw "Model '$id' reasoning_control.effort is none but declares a key or levels."
+                }
+            }
+            default { throw "Model '$id' reasoning_control.effort.via '$effortVia' is not chat_template_kwargs, reasoning_budget or none." }
+        }
+        if ($null -ne $levels) {
+            foreach ($level in $levels.PSObject.Properties) {
+                if ($script:V2EffortLevels -cnotcontains $level.Name) {
+                    throw "Model '$id' reasoning_control.effort declares unknown level '$($level.Name)'."
+                }
+                if ($effortVia -eq 'reasoning_budget') {
+                    if ($level.Value -is [string] -or $level.Value -is [bool] -or $level.Value -isnot [ValueType] -or [int64]$level.Value -lt 1) {
+                        throw "Model '$id' reasoning_control.effort level '$($level.Name)' must be a positive token budget."
+                    }
+                }
+                elseif ($level.Value -isnot [string] -or [string]::IsNullOrWhiteSpace([string]$level.Value)) {
+                    throw "Model '$id' reasoning_control.effort level '$($level.Name)' must be a template value (a non-empty string)."
+                }
+                $levelKeys += $level.Name
+            }
+        }
+        Assert-V2EffortBudgetsFit -Model $Model -Label "Model '$id'"
+    }
+
+    if ($null -eq $profileName) { return }
+
+    $profiles = Get-V2ModelSetting -Model $Manifest -Name 'sampling_profiles'
+    $profile = $null
+    if ($null -ne $profiles -and $null -ne $profiles.PSObject.Properties[[string]$profileName]) {
+        $profile = $profiles.PSObject.Properties[[string]$profileName].Value
+    }
+    if ($null -eq $profile) {
+        throw "Model '$id' references unknown sampling_profile '$profileName'."
+    }
+    if ($null -eq $control) {
+        throw "Model '$id' uses sampling_profile '$profileName' without reasoning_control; effort levels need a declared way to reach the model."
+    }
+
+    $maxOutput = Get-V2ModelSetting -Model $Model -Name 'max_output_tokens'
+    $reasoningDeclared = [bool](Get-V2ModelSetting -Model $Model.capabilities -Name 'reasoning' -Default $false)
+    $thinkingOn = $false
+    foreach ($modeEntry in $profile.modes.PSObject.Properties) {
+        $mode = $modeEntry.Value
+        $label = "Model '$id' mode '$($modeEntry.Name)'"
+        $override = $null
+        if ($null -ne $policy) { $override = Get-V2ModelSetting -Model $policy -Name $modeEntry.Name }
+
+        $lists = if ($null -ne $override) { $override } else { $mode.effort }
+        $thinkingDefault = if ($null -ne $override -and $null -ne (Get-V2ModelSetting -Model $override -Name 'thinking')) { [string]$override.thinking } else { [string]$mode.thinking }
+        Assert-V2EffortLists -Lists $lists -Label $label
+        foreach ($level in @($lists.default) + @($lists.selectable) + @(Get-V2ModelSetting -Model $lists -Name 'experimental' -Default @())) {
+            if ($levelKeys -cnotcontains [string]$level) {
+                throw "$label offers effort level '$level', which reasoning_control.effort does not declare (declared: $($levelKeys -join ', '))."
+            }
+        }
+        if ($thinkingVia -eq 'none' -and $thinkingDefault -eq 'off') {
+            throw "$label defaults thinking off, but reasoning_control.thinking is none: the model always reasons and cannot be switched."
+        }
+        if ($thinkingDefault -eq 'on') { $thinkingOn = $true }
+
+        $modeMax = Get-V2ModelSetting -Model $mode -Name 'max_tokens'
+        if ($null -ne $modeMax -and $null -ne $maxOutput -and [int64]$modeMax -gt [int64]$maxOutput) {
+            throw "$label declares max_tokens $modeMax above the model's max_output_tokens $maxOutput."
+        }
+    }
+    if ($null -ne $policy) {
+        foreach ($overrideEntry in $policy.PSObject.Properties) {
+            if ($null -eq $profile.modes.PSObject.Properties[$overrideEntry.Name]) {
+                throw "Model '$id' effort_policy overrides mode '$($overrideEntry.Name)', which sampling_profile '$profileName' does not define."
+            }
+        }
+    }
+
+    # Inert presets are legal but worth saying out loud: the edge refuses an
+    # explicit reasoning request while capabilities.reasoning is false, so a
+    # preset on such a model does nothing until the capability is demonstrated.
+    if (-not $reasoningDeclared -and ($thinkingOn -or $effortVia -ne 'none')) {
+        Write-Warning "Model '$id' declares reasoning presets but capabilities.reasoning is false; they stay inert until reasoning_content is observed for this artifact (docs/MODEL_PROMOTION.md)."
+    }
+}
+
+function New-V2SwapModelBlocks {
+    <#
+    .SYNOPSIS
+    The llama-swap configuration lines for one model: one block, or one block per context tier.
+
+    .DESCRIPTION
+    A model without placements produces exactly the block it always has (the
+    golden test pins this byte for byte). A model with placements produces one
+    block per tier, keyed <id>--<tier>, with useModelName so the upstream and the
+    clients keep seeing the public id. Tier blocks are separate models rather than
+    aliases because an alias is another name for the SAME process: llama-swap
+    would load one window and serve every tier name from it. Each tier has its own
+    ctx-size, KV and offload, so each is its own process (docs/ARCHITECTURE.md).
+
+    With SupportedFlags, every generated command is checked against the runtime's
+    option list, so a tier that needs --rope-scaling fails on a runtime without it
+    at generation time instead of at first load.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][object]$Model,
+        [Parameter(Mandatory = $true)][object]$Runtime,
+        [Parameter(Mandatory = $true)][string]$RouterAPIKeyPath,
+        [Parameter(Mandatory = $true)][string]$ManifestSha256,
+        [object]$SupportedFlags = $null
+    )
+
+    $envLines = @()
+    foreach ($entry in $Runtime.environment.psobject.Properties) {
+        $envLines += "      - " + (ConvertTo-V2YamlSingleQuoted "$($entry.Name)=$($entry.Value)")
+    }
+
+    $tiers = @(Get-V2ModelPlacements -Model $Model)
+    $targets = @()
+    if ($tiers.Count -eq 0) {
+        $targets += [pscustomobject]@{ Key = [string]$Model.id; Name = $null; Model = $Model; Label = [string]$Model.id }
+    }
+    else {
+        foreach ($tier in $tiers) {
+            $targets += [pscustomobject]@{
+                Key   = $tier.RouterKey
+                Name  = $tier.Name
+                Model = $tier.Model
+                Label = ('{0} ({1})' -f $Model.id, $tier.Name)
+            }
+        }
+    }
+
+    $lines = [System.Collections.Generic.List[string]]::new()
+    foreach ($target in $targets) {
+        $effective = $target.Model
+        $command = New-V2LlamaServerCommand -Runtime $Runtime -Model $effective -RouterAPIKeyPath $RouterAPIKeyPath
+        if ($null -ne $SupportedFlags) {
+            Assert-V2CommandFlagsSupported -Command $command -SupportedFlags $SupportedFlags `
+                -RuntimeId $Runtime.id -RuntimeSha256 $Runtime.artifact.sha256 -ModelId $target.Label
+        }
+        $tiered = ($null -ne $target.Name)
+        $displayName = [string]$effective.display_name
+        if ($tiered) { $displayName = '{0} [{1}]' -f $displayName, $target.Name }
+
+        $block = @(
+            "  $($target.Key):",
+            "    name: $(ConvertTo-V2YamlSingleQuoted $displayName)",
+            "    description: 'Explicit local-only model; no fallback or aliases.'"
+        )
+        if ($tiered) {
+            $block += "    useModelName: $(ConvertTo-V2YamlSingleQuoted ([string]$Model.id))"
+        }
+        $block += @(
+            '    cmd: >-',
+            "      $command",
+            '    checkEndpoint: /health',
+            '    ttl: 900',
+            '    concurrencyLimit: 1',
+            '    sendLoadingState: false',
+            '    env:'
+        ) + $envLines + @(
+            '    metadata:',
+            "      lifecycle: $(ConvertTo-V2YamlSingleQuoted $effective.state)",
+            "      runtime: $(ConvertTo-V2YamlSingleQuoted $Runtime.id)",
+            "      context_tokens: $($effective.context_tokens)"
+        )
+        if ($tiered) {
+            $block += @(
+                "      public_model: $(ConvertTo-V2YamlSingleQuoted ([string]$Model.id))",
+                "      placement: $(ConvertTo-V2YamlSingleQuoted $target.Name)"
+            )
+        }
+        $block += "      manifest_sha256: $(ConvertTo-V2YamlSingleQuoted $ManifestSha256)"
+        # Only a fork adds provenance lines. An upstream model keeps the metadata
+        # block it already had, so adopting the fork does not rewrite the generated
+        # configuration of every other model in the deployment.
+        if ((Get-V2RuntimeVariant -Runtime $Runtime) -eq 'fork') {
+            $block += @(
+                "      runtime_variant: $(ConvertTo-V2YamlSingleQuoted 'fork')",
+                "      runtime_commit: $(ConvertTo-V2YamlSingleQuoted ([string]$Runtime.provenance.source_revision))"
+            )
+        }
+        foreach ($line in $block) { $lines.Add($line) }
+    }
+    return [string[]]$lines
+}
+
+function Get-V2RouterKeyMap {
+    <#
+    .SYNOPSIS
+    Public model id -> its tiers and router keys, for the deployment marker.
+
+    .DESCRIPTION
+    Only models with placements appear; a model without them is served under its
+    own id and needs no entry. The marker is where the edge (and an operator)
+    learn which router key is which tier of which public model.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][object[]]$Models
+    )
+
+    $map = [ordered]@{}
+    foreach ($model in $Models) {
+        $tiers = @(Get-V2ModelPlacements -Model $model)
+        if ($tiers.Count -eq 0) { continue }
+        $map[[string]$model.id] = @($tiers | ForEach-Object {
+                [ordered]@{
+                    placement     = $_.Name
+                    key           = $_.RouterKey
+                    context_tokens = $_.ContextTokens
+                    experimental  = $_.Experimental
+                }
+            })
+    }
+    return $map
 }
 
 # Extracts every option token from a llama-server --help dump.
@@ -864,6 +1567,20 @@ function New-V2LlamaServerArguments {
     }
     foreach ($override in @(Get-V2ModelSetting -Model $Model -Name 'tensor_overrides' -Default @())) {
         $arguments.AddRange([string[]]@('-ot', ('{0}={1}' -f $override.pattern, $override.buffer)))
+    }
+    # YaRN rope scaling, for a context tier served above the GGUF's trained
+    # window. Absent on every model that predates tiers, so nothing is emitted.
+    $ropeScaling = Get-V2ModelSetting -Model $Model -Name 'rope_scaling'
+    if ($null -ne $ropeScaling) {
+        $arguments.AddRange([string[]]@('--rope-scaling', [string]$ropeScaling))
+    }
+    $ropeScale = Get-V2ModelSetting -Model $Model -Name 'rope_scale'
+    if ($null -ne $ropeScale) {
+        $arguments.AddRange([string[]]@('--rope-scale', [string]$ropeScale))
+    }
+    $yarnOrigCtx = Get-V2ModelSetting -Model $Model -Name 'yarn_orig_ctx'
+    if ($null -ne $yarnOrigCtx) {
+        $arguments.AddRange([string[]]@('--yarn-orig-ctx', [string][int64]$yarnOrigCtx))
     }
 
     if ($IncludeJinja) { $arguments.Add('--jinja') }

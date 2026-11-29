@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "comment": "Router keys are <model id>--<tier name>. Read by Test-V2Manifest.ps1 (Get-V2PlacementRouterKey) and internal/edge/placements_test.go (PlacementRouterKey); both must agree on every row.",
+  "valid": [
+    {
+      "id": "gemma4-12b-qat-ud-q4xl-256k",
+      "tier": "32k",
+      "key": "gemma4-12b-qat-ud-q4xl-256k--32k"
+    },
+    {
+      "id": "gemma4-12b-qat-ud-q4xl-256k",
+      "tier": "256k",
+      "key": "gemma4-12b-qat-ud-q4xl-256k--256k"
+    },
+    {
+      "id": "gemma4-12b-qat-ud-q4xl-256k",
+      "tier": "1024k",
+      "key": "gemma4-12b-qat-ud-q4xl-256k--1024k"
+    },
+    {
+      "id": "qwen38-27b-agent-128k",
+      "tier": "64k",
+      "key": "qwen38-27b-agent-128k--64k"
+    },
+    {
+      "id": "qwen36-35b-a3b-huge-256k",
+      "tier": "128k",
+      "key": "qwen36-35b-a3b-huge-256k--128k"
+    },
+    {
+      "id": "gptoss-20b-mxfp4-128k",
+      "tier": "32k",
+      "key": "gptoss-20b-mxfp4-128k--32k"
+    },
+    {
+      "id": "gemma4-12b-coding-monkey-q4km",
+      "tier": "1024k",
+      "key": "gemma4-12b-coding-monkey-q4km--1024k"
+    },
+    {
+      "id": "a.b_c-1",
+      "tier": "1k",
+      "key": "a.b_c-1--1k"
+    },
+    {
+      "id": "ab",
+      "tier": "8k",
+      "key": "ab--8k"
+    },
+    {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tier": "4k",
+      "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa--4k"
+    },
+    {
+      "id": "0abc",
+      "tier": "32k",
+      "key": "0abc--32k"
+    }
+  ],
+  "invalid": [
+    {
+      "id": "a--b",
+      "tier": "32k",
+      "why": "the id contains the reserved separator"
+    },
+    {
+      "id": "model--x-128k",
+      "tier": "32k",
+      "why": "the id contains the reserved separator"
+    },
+    {
+      "id": "Gemma4",
+      "tier": "32k",
+      "why": "uppercase id"
+    },
+    {
+      "id": "x",
+      "tier": "32k",
+      "why": "id shorter than the pattern allows"
+    },
+    {
+      "id": "-lead",
+      "tier": "32k",
+      "why": "id starts with a separator character"
+    },
+    {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tier": "4k",
+      "why": "key longer than 64 characters"
+    },
+    {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tier": "4k",
+      "why": "id longer than the pattern allows"
+    },
+    {
+      "id": "ok-model",
+      "tier": "32K",
+      "why": "uppercase tier suffix"
+    },
+    {
+      "id": "ok-model",
+      "tier": "k",
+      "why": "tier without digits"
+    },
+    {
+      "id": "ok-model",
+      "tier": "32",
+      "why": "tier without the k suffix"
+    },
+    {
+      "id": "ok-model",
+      "tier": "32k\n",
+      "why": "trailing newline in the tier"
+    },
+    {
+      "id": "ok-model\n",
+      "tier": "32k",
+      "why": "trailing newline in the id"
+    },
+    {
+      "id": "ok model",
+      "tier": "32k",
+      "why": "space in the id"
+    },
+    {
+      "id": "ok-model",
+      "tier": "",
+      "why": "empty tier"
+    },
+    {
+      "id": "",
+      "tier": "32k",
+      "why": "empty id"
+    }
+  ]
+}

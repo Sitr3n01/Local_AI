@@ -39,6 +39,7 @@ supersedes it, and the older record says so in its status.
 | [0021](0021-ia-local-tray-owns-startup.md) | IA Local: one startup entry and a flyout in the monitor's design | Accepted; amended by 0022 |
 | [0022](0022-claude-local-beside-the-signed-in-instance.md) | Claude Local runs beside the signed-in instance; harnesses reach the server only on request | Accepted |
 | [0023](0023-monitor-explains-and-follows.md) | The monitor explains what it shows and follows what happens | Accepted |
+| [0024](0024-context-tiers-and-per-model-profiles.md) | Context tiers (placements) and per-model sampling and reasoning profiles | Proposed; first slice (manifest and generator) only |
 
 ## Writing a new record
 

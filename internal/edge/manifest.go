@@ -76,6 +76,28 @@ type manifestModel struct {
 		PeakRAMGiB    *float64 `yaml:"peak_ram_gib"`
 	} `yaml:"resources"`
 	Capabilities Capabilities `yaml:"capabilities"`
+
+	// Context tiers and the per-model sampling and reasoning profile are parsed
+	// and not acted on yet: the manifest declares them (docs/adr/0024) and a
+	// later slice makes the edge select among them. Declaring the fields here
+	// keeps them visible to tests that read the repository manifest.
+	WeightClass     string              `yaml:"weight_class"`
+	SamplingProfile string              `yaml:"sampling_profile"`
+	Placements      []manifestPlacement `yaml:"placements"`
+}
+
+// manifestPlacement is one context tier of a model. Only identity and shape are
+// read; the overrides stay in the manifest for the generator.
+type manifestPlacement struct {
+	Name          string `yaml:"name"`
+	ContextTokens *int   `yaml:"context_tokens"`
+	Experimental  bool   `yaml:"experimental"`
+	Resources     struct {
+		PeakVRAMGiB   *float64 `yaml:"peak_vram_gib"`
+		PeakCommitGiB *float64 `yaml:"peak_commit_gib"`
+		PeakRAMGiB    *float64 `yaml:"peak_ram_gib"`
+		Provenance    string   `yaml:"provenance"`
+	} `yaml:"resources"`
 }
 
 // weightsName reduces a GGUF path to the filename an operator recognises. The

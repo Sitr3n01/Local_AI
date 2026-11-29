@@ -897,6 +897,252 @@ if ($hugeArgv -ccontains 'budget') {
     throw 'The qualification runner emitted the reasoning-budget message as separate tokens again.'
 }
 
+# 16. Context tiers (docs/adr/0024). The generator turns a model with placements
+#    into one llama-swap block per tier, and a model without them into exactly
+#    the block it always produced.
+$repoRoot = Get-V2RepoRoot
+$manifestSha = ('A' * 64)
+
+# Every option the generator can emit, as a runtime's --help would list it. The
+# per-tier flag check is run against this so it proves the generator, not a
+# particular binary; the two real runtimes were checked against the same list by
+# reading their llama-common.dll option tables (docs/adr/0024).
+$fullHelp = @'
+usage: llama-server [options]
+  -m,    --model FNAME
+         --host HOST
+         --port PORT
+  -a,    --alias STRING
+         --device <dev1,dev2,..>
+  -sm,   --split-mode {none,layer,row}
+  -ngl,  --gpu-layers N
+  -fa,   --flash-attn [on|off|auto]
+  -c,    --ctx-size N
+  -b,    --batch-size N
+  -ub,   --ubatch-size N
+  -ctk,  --cache-type-k TYPE
+  -ctv,  --cache-type-v TYPE
+  -np,   --parallel N
+  -cb,   --cont-batching
+         --context-shift, --no-context-shift
+         --kv-unified
+  -t,    --threads N
+  -tb,   --threads-batch N
+  -cram, --cache-ram N
+  -cmoe, --cpu-moe
+  -ncmoe, --n-cpu-moe N
+  -n,    --n-predict N
+         --reasoning-budget N
+         --reasoning-budget-message MESSAGE
+  -ctxcp, --ctx-checkpoints N
+  -cms,  --checkpoint-min-step N
+         --cache-idle-slots, --no-cache-idle-slots
+         --spec-type TYPE
+         --spec-draft-n-max N
+  -ot,   --override-tensor SPEC
+         --rope-scaling {none,linear,yarn}
+         --rope-scale N
+         --yarn-orig-ctx N
+         --jinja
+         --chat-template-file FNAME
+         --warmup
+         --metrics
+         --no-webui
+         --api-key-file FNAME
+         --log-disable
+'@
+$fullFlags = Get-V2SupportedFlags -HelpText $fullHelp
+
+function Split-V2SwapBlocks {
+    # One entry per top-level model key of a generated llama-swap models: section.
+    param([Parameter(Mandatory = $true)][string[]]$Lines)
+    $blocks = [ordered]@{}
+    $current = $null
+    foreach ($line in $Lines) {
+        if ($line -cmatch '^  ([a-z0-9][a-z0-9._-]*):$') {
+            $current = $Matches[1]
+            $blocks[$current] = [System.Collections.Generic.List[string]]::new()
+        }
+        if ($null -eq $current) { throw "A generated block line precedes any model key: $line" }
+        $blocks[$current].Add($line)
+    }
+    return $blocks
+}
+
+# 16a. Golden: a model without placements generates the block the pre-tier loop
+#      produced, line for line. The golden file was made by the generator and the
+#      loop at 3f2bad4, not by the code under test.
+$goldenFixture = Get-Content -LiteralPath (Join-Path $repoRoot 'testdata\swap-golden\untiered.model.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$goldenLines = @(Get-Content -LiteralPath (Join-Path $repoRoot 'testdata\swap-golden\untiered.block.yaml') -Encoding UTF8)
+$actualLines = @(New-V2SwapModelBlocks -Model $goldenFixture.model -Runtime $goldenFixture.runtime `
+        -RouterAPIKeyPath $routerAPIKeyPath -ManifestSha256 $manifestSha -SupportedFlags $fullFlags)
+if ($goldenLines.Count -ne $actualLines.Count) {
+    throw "The untiered golden block has $($goldenLines.Count) lines; the generator produced $($actualLines.Count)."
+}
+for ($i = 0; $i -lt $goldenLines.Count; $i++) {
+    Assert-CommandEquals -Expected $goldenLines[$i] -Actual $actualLines[$i] -Label "Untiered golden block differs at line $($i + 1)."
+}
+
+# A fork runtime keeps its two extra metadata lines and an upstream one never gets them.
+$forkRuntime = ($goldenFixture.runtime | ConvertTo-Json -Depth 20 | ConvertFrom-Json)
+Set-V2ObjectProperty -Object $forkRuntime -Name 'variant' -Value 'fork'
+Set-V2ObjectProperty -Object $forkRuntime -Name 'provenance' -Value ([pscustomobject]@{ source_revision = ('1' * 40) })
+$forkLines = @(New-V2SwapModelBlocks -Model $goldenFixture.model -Runtime $forkRuntime -RouterAPIKeyPath $routerAPIKeyPath -ManifestSha256 $manifestSha)
+if ($forkLines.Count -ne $goldenLines.Count + 2 -or $forkLines[-2] -cne "      runtime_variant: 'fork'" -or $forkLines[-1] -cne "      runtime_commit: '$('1' * 40)'") {
+    throw 'A fork runtime did not add exactly its two provenance metadata lines to an untiered block.'
+}
+
+# 16b. Every model of the manifest without placements: one block, keyed by its own
+#      id, with none of the tier-only lines.
+$untieredCount = 0
+foreach ($entry in @($manifest.models | Where-Object { $null -eq $_.PSObject.Properties['placements'] })) {
+    $lines = @(New-V2SwapModelBlocks -Model $entry -Runtime $runtimesById[$entry.runtime] `
+            -RouterAPIKeyPath $routerAPIKeyPath -ManifestSha256 $manifestSha -SupportedFlags $fullFlags)
+    $blocks = Split-V2SwapBlocks -Lines $lines
+    if (@($blocks.Keys).Count -ne 1 -or @($blocks.Keys)[0] -cne [string]$entry.id) {
+        throw "Model '$($entry.id)' has no placements and must generate exactly one block keyed by its id."
+    }
+    foreach ($forbidden in @('useModelName', 'public_model:', 'placement:')) {
+        Assert-NotContains -Haystack ($lines -join "`n") -Needle $forbidden -Label "Untiered model '$($entry.id)' got a tier-only line."
+    }
+    $untieredCount++
+}
+if ($untieredCount -lt 1) { throw 'No untiered model was available to prove the single-block path.' }
+
+# 16c. Every tiered model of the manifest: N blocks, each its own process.
+$tieredCount = 0
+$tierBlockCount = 0
+foreach ($entry in @($manifest.models | Where-Object { $null -ne $_.PSObject.Properties['placements'] })) {
+    $runtime = $runtimesById[$entry.runtime]
+    $declaredTiers = @($entry.placements)
+    $lines = @(New-V2SwapModelBlocks -Model $entry -Runtime $runtime -RouterAPIKeyPath $routerAPIKeyPath `
+            -ManifestSha256 $manifestSha -SupportedFlags $fullFlags)
+    $blocks = Split-V2SwapBlocks -Lines $lines
+    if (@($blocks.Keys).Count -ne $declaredTiers.Count) {
+        throw "Model '$($entry.id)' declares $($declaredTiers.Count) tiers and generated $(@($blocks.Keys).Count) blocks."
+    }
+    $baseCommand = New-V2LlamaServerCommand -Runtime $runtime -Model $entry -RouterAPIKeyPath $routerAPIKeyPath
+    $matchedTopTier = $false
+    for ($i = 0; $i -lt $declaredTiers.Count; $i++) {
+        $tier = $declaredTiers[$i]
+        $key = Get-V2PlacementRouterKey -Id ([string]$entry.id) -Name ([string]$tier.name)
+        if (@($blocks.Keys)[$i] -cne $key) {
+            throw "Model '$($entry.id)' block $i is keyed '$(@($blocks.Keys)[$i])'; expected '$key'."
+        }
+        $text = ($blocks[$key] -join "`n")
+        Assert-Contains -Haystack $text -Needle "    useModelName: '$($entry.id)'" -Label "Block '$key' does not serve the public model id."
+        Assert-Contains -Haystack $text -Needle " --alias $($entry.id) " -Label "Block '$key' does not alias the public model id."
+        Assert-NotContains -Haystack $text -Needle " --alias $key " -Label "Block '$key' aliases its own router key instead of the public id."
+        Assert-Contains -Haystack $text -Needle " --ctx-size $($tier.context_tokens) " -Label "Block '$key' lost its tier's context."
+        Assert-Contains -Haystack $text -Needle "      context_tokens: $($tier.context_tokens)`n" -Label "Block '$key' metadata lost its tier's context."
+        Assert-Contains -Haystack $text -Needle "      public_model: '$($entry.id)'" -Label "Block '$key' metadata lost its public model."
+        Assert-Contains -Haystack $text -Needle "      placement: '$($tier.name)'" -Label "Block '$key' metadata lost its tier name."
+        Assert-Contains -Haystack $text -Needle "[$($tier.name)]'" -Label "Block '$key' display name does not name its tier."
+
+        $ropeDeclared = ($null -ne $tier.PSObject.Properties['rope_scaling'])
+        if ($ropeDeclared) {
+            Assert-Contains -Haystack $text -Needle "--rope-scaling $($tier.rope_scaling) --rope-scale $($tier.rope_scale) --yarn-orig-ctx $($tier.yarn_orig_ctx) --jinja" `
+                -Label "Block '$key' does not emit the YaRN flags in order before --jinja."
+        }
+        else {
+            foreach ($flag in @('--rope-scaling', '--rope-scale', '--yarn-orig-ctx')) {
+                Assert-NotContains -Haystack $text -Needle $flag -Label "Block '$key' emitted $flag without declaring it."
+            }
+        }
+        if ($null -ne $tier.PSObject.Properties['moe_offload']) {
+            Assert-Contains -Haystack $text -Needle " --n-cpu-moe $($tier.moe_offload.cpu_layers) " -Label "Block '$key' did not apply its tier's MoE offload."
+        }
+        $tierExperimental = ($null -ne $tier.PSObject.Properties['experimental'] -and [bool]$tier.experimental)
+        if ([int]$tier.context_tokens -eq [int]$entry.context_tokens -and -not $tierExperimental) {
+            # The model-level fields describe this tier, so its command line is
+            # the one the model produced before tiers existed.
+            Assert-Contains -Haystack $text -Needle $baseCommand -Label "The largest non-experimental tier of '$($entry.id)' no longer generates the model's own command line."
+            $matchedTopTier = $true
+        }
+        $tierBlockCount++
+    }
+    if (-not $matchedTopTier) { throw "Model '$($entry.id)' has no tier that reproduces its model-level command line." }
+    $tieredCount++
+}
+if ($tieredCount -lt 5) { throw "Only $tieredCount tiered models were generated; the roster declares more." }
+
+# 16d. The runtime flag check covers the YaRN flags: a runtime whose option list
+#      lacks them cannot serve the experimental tier, and generation says so at
+#      configuration time, naming the tier.
+$coder = @($manifest.models | Where-Object { $_.id -eq 'gemma4-12b-coding-monkey-q4km' })[0]
+$helpWithoutYarn = Get-V2SupportedFlags -HelpText (($fullHelp -split "`n" | Where-Object { $_ -notmatch 'rope-scal|yarn-orig-ctx' }) -join "`n")
+$yarnRejected = ''
+try {
+    [void](New-V2SwapModelBlocks -Model $coder -Runtime $runtimesById[$coder.runtime] -RouterAPIKeyPath $routerAPIKeyPath `
+            -ManifestSha256 $manifestSha -SupportedFlags $helpWithoutYarn)
+}
+catch { $yarnRejected = $_.Exception.Message }
+if ($yarnRejected -notmatch '--rope-scaling' -or $yarnRejected -notmatch '--yarn-orig-ctx' -or $yarnRejected -notmatch 'gemma4-12b-coding-monkey-q4km \(1024k\)') {
+    throw "A runtime without YaRN flags accepted the experimental tier, or the refusal did not name the tier: $yarnRejected"
+}
+# Dropping only the experimental tier makes the same runtime acceptable: the other
+# tiers need nothing the baseline lacks.
+$coderWithoutYarnTier = ($coder | ConvertTo-Json -Depth 20 | ConvertFrom-Json)
+$coderWithoutYarnTier.placements = @($coderWithoutYarnTier.placements | Where-Object { $_.name -ne '1024k' })
+[void](New-V2SwapModelBlocks -Model $coderWithoutYarnTier -Runtime $runtimesById[$coder.runtime] -RouterAPIKeyPath $routerAPIKeyPath `
+        -ManifestSha256 $manifestSha -SupportedFlags $helpWithoutYarn)
+
+# 16e. Overlay semantics. A tier overrides only what it states, the model is not
+#      mutated, and the public id survives.
+$qwen36 = @($manifest.models | Where-Object { $_.id -eq 'qwen36-35b-a3b-huge-256k' })[0]
+$qwen36Tiers = @(Get-V2ModelPlacements -Model $qwen36)
+if ($qwen36Tiers.Count -ne 2 -or $qwen36Tiers[0].RouterKey -cne 'qwen36-35b-a3b-huge-256k--128k' -or $qwen36Tiers[1].RouterKey -cne 'qwen36-35b-a3b-huge-256k--256k') {
+    throw 'Get-V2ModelPlacements did not return the 128k and 256k tiers of the Qwen 3.6 profile in order.'
+}
+if ([int]$qwen36Tiers[0].Model.moe_offload.cpu_layers -ne 10 -or [int]$qwen36.moe_offload.cpu_layers -ne 8 -or [int]$qwen36Tiers[1].Model.moe_offload.cpu_layers -ne 8) {
+    throw 'The 128k tier did not override the MoE offload, or the overlay leaked into the model or the largest tier.'
+}
+if ([int]$qwen36Tiers[0].Model.context_tokens -ne 131072 -or [int]$qwen36.context_tokens -ne 262144) {
+    throw 'The tier overlay changed the model context, or did not apply the tier context.'
+}
+if ([string]$qwen36Tiers[0].Model.id -cne 'qwen36-35b-a3b-huge-256k' -or $null -ne $qwen36Tiers[0].Model.PSObject.Properties['placements']) {
+    throw 'An effective tier model must keep the public id and carry no placements of its own.'
+}
+if ([int]$qwen36Tiers[0].Model.n_predict -ne [int]$qwen36.n_predict -or $qwen36Tiers[0].Model.cache_type_k -cne $qwen36.cache_type_k) {
+    throw 'A tier lost a field it did not override.'
+}
+if (@(Get-V2ModelPlacements -Model $goldenFixture.model).Count -ne 0) {
+    throw 'A model without placements must return no tiers.'
+}
+
+# 16f. YaRN flags in the argument builder: after the tensor overrides, before
+#      --jinja, and never emitted unless the tier declares them.
+$yarnModel = ($template | ConvertTo-Json -Depth 20 | ConvertFrom-Json)
+$yarnModel | Add-Member -NotePropertyName 'tensor_overrides' -NotePropertyValue @([pscustomobject]@{ pattern = 'blk\.6[0-3]\.ffn_.*'; buffer = 'CPU' })
+$yarnModel | Add-Member -NotePropertyName 'rope_scaling' -NotePropertyValue 'yarn'
+$yarnModel | Add-Member -NotePropertyName 'rope_scale' -NotePropertyValue 4
+$yarnModel | Add-Member -NotePropertyName 'yarn_orig_ctx' -NotePropertyValue 262144
+$yarnCommand = New-V2LlamaServerCommand -Runtime $runtimesById[$yarnModel.runtime] -Model $yarnModel -RouterAPIKeyPath $routerAPIKeyPath
+Assert-Contains -Haystack $yarnCommand -Needle '-ot "blk\.6[0-3]\.ffn_.*=CPU" --rope-scaling yarn --rope-scale 4 --yarn-orig-ctx 262144 --jinja' `
+    -Label 'The YaRN flags are not emitted after the tensor overrides and before --jinja.'
+$yarnScaleOnly = ($template | ConvertTo-Json -Depth 20 | ConvertFrom-Json)
+$yarnScaleOnly | Add-Member -NotePropertyName 'rope_scale' -NotePropertyValue 2.5
+Assert-Contains -Haystack (New-V2LlamaServerCommand -Runtime $runtimesById[$yarnScaleOnly.runtime] -Model $yarnScaleOnly -RouterAPIKeyPath $routerAPIKeyPath) `
+    -Needle '--rope-scale 2.5 --jinja' -Label 'A fractional rope_scale was not emitted verbatim.'
+Assert-NotContains -Haystack (New-V2LlamaServerCommand -Runtime $runtimesById[$template.runtime] -Model $template -RouterAPIKeyPath $routerAPIKeyPath) `
+    -Needle '--rope' -Label 'A model without YaRN fields emitted a rope flag.'
+
+# 16g. The router-key map the deployment marker carries lists tiered models only.
+$keyMap = Get-V2RouterKeyMap -Models @($manifest.models | Where-Object { $_.deployments -contains 'canary' })
+$canaryTiered = @($manifest.models | Where-Object { $_.deployments -contains 'canary' -and $null -ne $_.PSObject.Properties['placements'] })
+if (@($keyMap.Keys).Count -ne $canaryTiered.Count) {
+    throw 'The router-key map does not list exactly the canary models that have placements.'
+}
+if ($keyMap.Contains('qwen38-27b-deep-32k')) { throw 'An untiered model appears in the router-key map.' }
+$gemmaMap = @($keyMap['gemma4-12b-qat-ud-q4xl-256k'])
+if ($gemmaMap.Count -ne 3 -or $gemmaMap[2].key -cne 'gemma4-12b-qat-ud-q4xl-256k--1024k' -or -not $gemmaMap[2].experimental -or $gemmaMap[0].experimental -or [int]$gemmaMap[0].context_tokens -ne 32768) {
+    throw 'The router-key map entry of the public model is wrong.'
+}
+$mapJson = $keyMap | ConvertTo-Json -Depth 6
+if (($mapJson | ConvertFrom-Json).PSObject.Properties['gemma4-12b-qat-ud-q4xl-256k'] -eq $null) {
+    throw 'The router-key map does not survive the JSON round trip the deployment marker applies.'
+}
+
 if (Test-Path -LiteralPath $dryRunRoot) {
     Remove-Item -LiteralPath $dryRunRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
@@ -907,6 +1153,8 @@ if (-not $Quiet) {
         byte_stable_models    = $untunedCount
         byte_stable_stripped  = $strippedCount
         generation_tests      = 17
+        tier_generation_tests = $tierBlockCount
+        untiered_golden_models = $untieredCount
         argv_quoting_tests    = 5
         request_budget_tests  = 36
         runner_wiring_tests   = 27

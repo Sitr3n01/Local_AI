@@ -86,6 +86,14 @@ No v2 listener may bind to `0.0.0.0`, `::`, a LAN address, or a public interface
 - Publishes every deployed model, starts the selected model lazily, applies a
   900-second idle TTL, and permits one loaded model and one active inference.
 - Has no aliases, preload hook, cloud proxy, request filter, or model fallback.
+- Serves one block per context tier of a model that declares `placements`, keyed
+  `<model id>--<tier>` with `useModelName: <model id>` (ADR 0024). They are
+  separate models and not `aliases`, on purpose: an alias is another name for the
+  same process, so llama-swap would load one window and answer every tier name
+  from it, while each tier has its own `--ctx-size`, KV and offload and therefore
+  its own process. `useModelName` is what keeps clients, which only ever see the
+  public id, unaware of it. A model without placements keeps its single block,
+  keyed by its id.
 - Does not retain an upstream log buffer (`captureBuffer: 0`).
 - Uses warning-level router logs; model request logging is disabled.
 
@@ -246,8 +254,8 @@ candidate -> qualified -> enabled -> retired
 - `retired`: remains documented but cannot be generated into a deployment.
 
 An environment may deploy several models. The generator emits one `llama-swap`
-block per deployed model, including its own `gpu_layers`, while the router keeps
-at most one model loaded. The edge publishes all deployed IDs and reports
+block per deployed model (one per context tier for a model with `placements`),
+including its own `gpu_layers`, while the router keeps at most one model loaded. The edge publishes all deployed IDs and reports
 availability, active state, capacity, and a sanitized reason per model. The
 singular deployment marker remains readable during migration, but all newly
 generated markers use `models[]`.

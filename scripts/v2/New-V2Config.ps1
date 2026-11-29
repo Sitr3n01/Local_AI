@@ -136,45 +136,14 @@ $modelBlocks = [System.Collections.Generic.List[string]]::new()
 foreach ($declaredModel in $models) {
     # The effective entry differs from the declared one only in artifact.path,
     # and only for Final. Every other field, including the pinned SHA-256, is
-    # the manifest's.
+    # the manifest's. A model with placements becomes one llama-swap block per
+    # context tier (docs/adr/0024); one without them keeps its single block,
+    # byte for byte.
     $model = $effectiveModels[$declaredModel.id]
     $runtime = $effectiveRuntimes[$declaredModel.runtime]
-    $envLines = @()
-    foreach ($entry in $runtime.environment.psobject.Properties) {
-        $envLines += "      - " + (ConvertTo-V2YamlSingleQuoted "$($entry.Name)=$($entry.Value)")
-    }
-    $command = New-V2LlamaServerCommand -Runtime $runtime -Model $model -RouterAPIKeyPath $routerAPIKeyPath
-    Assert-V2CommandFlagsSupported -Command $command `
-        -SupportedFlags (Get-V2RuntimeSupportedFlags -Runtime $runtime) `
-        -RuntimeId $runtime.id -RuntimeSha256 $runtime.artifact.sha256 -ModelId $model.id
-    $block = @(
-        "  $($model.id):",
-        "    name: $(ConvertTo-V2YamlSingleQuoted $model.display_name)",
-        "    description: 'Explicit local-only model; no fallback or aliases.'",
-        '    cmd: >-',
-        "      $command",
-        '    checkEndpoint: /health',
-        '    ttl: 900',
-        '    concurrencyLimit: 1',
-        '    sendLoadingState: false',
-        '    env:'
-    ) + $envLines + @(
-        '    metadata:',
-        "      lifecycle: $(ConvertTo-V2YamlSingleQuoted $model.state)",
-        "      runtime: $(ConvertTo-V2YamlSingleQuoted $runtime.id)",
-        "      context_tokens: $($model.context_tokens)",
-        "      manifest_sha256: $(ConvertTo-V2YamlSingleQuoted $manifestSha256)"
-    )
-    # Only a fork adds provenance lines. An upstream model keeps the metadata
-    # block it already had, so adopting the fork does not rewrite the generated
-    # configuration of every other model in the deployment.
-    if ((Get-V2RuntimeVariant -Runtime $runtime) -eq 'fork') {
-        $block += @(
-            "      runtime_variant: $(ConvertTo-V2YamlSingleQuoted 'fork')",
-            "      runtime_commit: $(ConvertTo-V2YamlSingleQuoted ([string]$runtime.provenance.source_revision))"
-        )
-    }
-    foreach ($line in $block) { $modelBlocks.Add($line) }
+    $blockLines = New-V2SwapModelBlocks -Model $model -Runtime $runtime -RouterAPIKeyPath $routerAPIKeyPath `
+        -ManifestSha256 $manifestSha256 -SupportedFlags (Get-V2RuntimeSupportedFlags -Runtime $runtime)
+    foreach ($line in $blockLines) { $modelBlocks.Add($line) }
 }
 
 $templatePath = Join-Path $repoRoot 'config\llama-swap.template.yaml'
@@ -192,6 +161,9 @@ $deployment = [ordered]@{
     manifest_sha256 = $manifestSha256
     schema_sha256 = $schemaSha256
     models = @($models | ForEach-Object { $_.id })
+    # Public model id -> its context tiers and the llama-swap router key of each.
+    # Only models with placements appear; the rest are served under their own id.
+    router_keys = (Get-V2RouterKeyMap -Models $models)
     # Records whether the generated router configuration invokes candidate
     # artifacts in place or verified copies inside the protected artifact store.
     artifact_source = $artifactSource

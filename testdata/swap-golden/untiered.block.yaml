@@ -1,0 +1,16 @@
+  qwen38-27b-deep-32k:
+    name: 'Qwen 3.8 27B | UD-IQ4_XS | 32k context'
+    description: 'Explicit local-only model; no fallback or aliases.'
+    cmd: >-
+      "C:\IA\runtimes\llama.cpp\b10549-rocm-7.14\llama-server.exe" --model "C:\IA\models\Qwen3.8-27B-GGUF\Qwen3.8-27B-UD-IQ4_XS.gguf" --host 127.0.0.1 --port ${PORT} --alias qwen38-27b-deep-32k --device ROCm0 --split-mode none --gpu-layers 99 --flash-attn on --ctx-size 32768 --batch-size 2048 --ubatch-size 288 --cache-type-k q8_0 --cache-type-v q8_0 --parallel 1 --cont-batching --no-context-shift --threads 8 --cache-ram 4096 --n-predict 8192 --ctx-checkpoints 32 --checkpoint-min-step 8192 --cache-idle-slots -ot "blk\.(6[0-3])\.ffn_.*=CPU" --jinja --warmup --metrics --no-webui --api-key-file "C:\IA\local-ai-v2\state\router-api-key.txt" --log-disable
+    checkEndpoint: /health
+    ttl: 900
+    concurrencyLimit: 1
+    sendLoadingState: false
+    env:
+      - 'HIP_VISIBLE_DEVICES=1'
+    metadata:
+      lifecycle: 'candidate'
+      runtime: 'amd-rocm-qwen38'
+      context_tokens: 32768
+      manifest_sha256: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'

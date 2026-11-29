@@ -19,6 +19,12 @@ if ([string]::IsNullOrWhiteSpace($SchemaPath)) {
 
 Assert-V2ManifestSchema -ManifestPath $ManifestPath -SchemaPath $SchemaPath -ValidatorPath $SchemaValidatorPath
 $manifest = Read-V2Manifest -Path $ManifestPath
+# Assert-V2ManifestSemantics warns about inert presets (reasoning presets on a
+# model whose capabilities.reasoning is false) and about tiers whose KV types
+# differ. Both are expected on this manifest and repeat for every copy below, so
+# the stream is silenced here; the warning tests read it through -WarningVariable,
+# which still captures a silenced warning.
+$WarningPreference = 'SilentlyContinue'
 Assert-V2ManifestSemantics -Manifest $manifest
 
 # The semantic tests below mutate models[0] of a copy of the real manifest and
@@ -30,7 +36,11 @@ $script:SemanticTuningFields = @(
     'context_shift', 'kv_unified', 'threads', 'threads_batch', 'cache_ram_mib', 'ctx_checkpoints',
     'checkpoint_min_step', 'cache_idle_slots', 'spec_decoding', 'moe_offload', 'tensor_overrides',
     'n_predict', 'reasoning_budget', 'reasoning_budget_message', 'chat_template_file',
-    'compact_threshold_tokens'
+    'compact_threshold_tokens',
+    # Context tiers and the sampling profile describe the first real model. A test
+    # that mutates models[0] would otherwise fight them (the tiers must agree with
+    # the model-level context and resources); the tier tests below build their own.
+    'placements', 'sampling_profile', 'reasoning_control', 'effort_policy', 'weight_class'
 )
 
 function Copy-V2ManifestForSemanticTest {
@@ -360,6 +370,344 @@ $qualifiedFinal.models[0].resources.peak_commit_gib = 12
 $qualifiedFinal.models[0].resources.peak_ram_gib = 4
 Assert-V2ManifestSemantics -Manifest $qualifiedFinal
 
+# ---------------------------------------------------------------------------
+# Context tiers (placements) and per-model sampling/reasoning profiles
+# (docs/adr/0024). Every rule Assert-V2ManifestSemantics gained has an accepted
+# shape and at least one manifest that must be refused for exactly that rule.
+# ---------------------------------------------------------------------------
+
+# A self-contained tiered model: the first manifest model with its tuning fields
+# stripped, three tiers (32k, 256k, an experimental YaRN 1024k), a profile with two
+# sampling sets, and a budget-based effort translation. The 256k tier is the model
+# itself, so its context and resources agree with the model-level fields.
+function New-V2TieredManifestForTest {
+    param([Parameter(Mandatory = $true)][object]$Manifest)
+
+    $candidate = Copy-V2ManifestForSemanticTest -Value $Manifest
+    $model = $candidate.models[0]
+    $model.context_tokens = 262144
+    $model.max_output_tokens = 8192
+    Set-V2ObjectProperty -Object $model -Name 'n_predict' -Value 20480
+    $model.capabilities.reasoning = $true
+    $model.resources.peak_vram_gib = 9.67
+    $model.resources.peak_commit_gib = 14.91
+    $model.resources.peak_ram_gib = 9.94
+
+    $tierResources = {
+        param($vram, $provenance)
+        [pscustomobject]@{ peak_vram_gib = $vram; peak_commit_gib = 14.91; peak_ram_gib = 9.94; provenance = $provenance }
+    }
+    Set-V2ObjectProperty -Object $model -Name 'weight_class' -Value 'light'
+    Set-V2ObjectProperty -Object $model -Name 'sampling_profile' -Value 'test_profile'
+    Set-V2ObjectProperty -Object $model -Name 'reasoning_control' -Value ([pscustomobject]@{
+            thinking = [pscustomobject]@{ via = 'chat_template_kwargs'; key = 'enable_thinking' }
+            effort   = [pscustomobject]@{
+                via    = 'reasoning_budget'
+                levels = [pscustomobject]@{ low = 2048; medium = 6144; high = 12288 }
+            }
+        })
+    Set-V2ObjectProperty -Object $model -Name 'placements' -Value @(
+        [pscustomobject]@{ name = '32k'; context_tokens = 32768; compact_threshold_tokens = 23552; resources = (& $tierResources 8.69 'estimated') },
+        [pscustomobject]@{ name = '256k'; context_tokens = 262144; resources = (& $tierResources 9.67 'measured') },
+        [pscustomobject]@{
+            name = '1024k'; context_tokens = 1048576; experimental = $true; compact_threshold_tokens = 1015808
+            rope_scaling = 'yarn'; rope_scale = 4; yarn_orig_ctx = 262144
+            resources = (& $tierResources 13.05 'estimated')
+        })
+
+    # Added next to the real profiles: the other models of the copy still refer to them.
+    Set-V2ObjectProperty -Object $candidate.sampling_profiles -Name 'test_profile' -Value (
+        [pscustomobject]@{
+                source = 'unit test'
+                sets   = [pscustomobject]@{
+                    default  = [pscustomobject]@{ temperature = 1.0; top_p = 0.95; top_k = 64 }
+                    instruct = [pscustomobject]@{ temperature = 0.7; presence_penalty = 1.5 }
+                }
+                modes  = [pscustomobject]@{
+                    chat  = [pscustomobject]@{
+                        set = 'default'; set_when_thinking_off = 'instruct'; thinking = 'on'; max_tokens = 8192
+                        effort = [pscustomobject]@{ default = 'low'; selectable = @('low', 'medium'); experimental = @('high') }
+                    }
+                    agent = [pscustomobject]@{
+                        set = 'default'; thinking = 'on'
+                        effort = [pscustomobject]@{ default = 'medium'; selectable = @('low', 'medium', 'high') }
+                    }
+                }
+            })
+    return $candidate
+}
+
+# The accepted shape comes first, or every rejection below proves nothing.
+$tiered = New-V2TieredManifestForTest -Manifest $manifest
+Assert-V2ManifestSemantics -Manifest $tiered
+
+# The same manifest has to satisfy the JSON Schema too: the two enforce different
+# halves of one contract.
+function Assert-V2CandidateSchema {
+    param(
+        [Parameter(Mandatory = $true)][object]$Candidate,
+        [Parameter(Mandatory = $true)][bool]$ExpectValid,
+        [Parameter(Mandatory = $true)][string]$Label
+    )
+    $path = Join-Path ([IO.Path]::GetTempPath()) ("cia-tier-manifest-{0}.json" -f [Guid]::NewGuid().ToString('N'))
+    $accepted = $true
+    $previousPreference = $ErrorActionPreference
+    try {
+        # Explicit encoding for the same reason as the fork manifest above.
+        [IO.File]::WriteAllText($path, ($Candidate | ConvertTo-Json -Depth 20), [Text.UTF8Encoding]::new($false))
+        # The validator reports a refusal on stderr. Windows PowerShell 5.1 turns
+        # that into a terminating error under 'Stop', so the exit code is read
+        # under 'Continue' and the diagnostic is discarded: only the verdict matters here.
+        $ErrorActionPreference = 'Continue'
+        & $SchemaValidatorPath --schema $SchemaPath --manifest $path 2>$null | Out-Null
+        $accepted = ($LASTEXITCODE -eq 0)
+    }
+    finally {
+        $ErrorActionPreference = $previousPreference
+        if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
+    }
+    if ($accepted -ne $ExpectValid) {
+        throw "The JSON Schema $(if ($accepted) { 'accepted' } else { 'rejected' }) a manifest expected to be $(if ($ExpectValid) { 'valid' } else { 'invalid' }): $Label"
+    }
+}
+Assert-V2CandidateSchema -Candidate $tiered -ExpectValid $true -Label 'the tiered fixture'
+
+# Mutations are applied to a fresh tiered manifest each time. Each case names the
+# rule it exercises and the text its refusal must carry, so a manifest refused for
+# some other reason fails the test instead of passing it.
+$tierRejections = @(
+    @{ Name = 'one placement'; Expect = 'need at least 2'
+        Mutate = { param($c) $c.models[0].placements = @($c.models[0].placements[1]) } },
+    @{ Name = 'duplicate tier name'; Expect = "placement name '32k' twice"
+        Mutate = { param($c) $c.models[0].placements[1].name = '32k' } },
+    @{ Name = 'tier name that is not context/1024 + k'; Expect = 'does not match its context_tokens'
+        Mutate = { param($c) $c.models[0].placements[0].name = '33k' } },
+    @{ Name = 'tiers not ascending'; Expect = 'sorted by ascending context_tokens'
+        Mutate = { param($c) $p = $c.models[0].placements; $c.models[0].placements = @($p[1], $p[0], $p[2]) } },
+    @{ Name = 'model context is not the largest non-experimental tier'; Expect = 'must equal its largest non-experimental placement'
+        Mutate = { param($c) $c.models[0].context_tokens = 131072 } },
+    @{ Name = 'only experimental tiers'; Expect = 'only experimental placements'
+        Mutate = { param($c) foreach ($i in 0, 1) { Set-V2ObjectProperty -Object $c.models[0].placements[$i] -Name 'experimental' -Value $true } } },
+    @{ Name = 'model resources disagree with the top tier'; Expect = 'disagrees with its largest non-experimental placement'
+        Mutate = { param($c) $c.models[0].placements[1].resources.peak_vram_gib = 1.5 } },
+    @{ Name = 'model id containing the separator'; Expect = "contains '--'"
+        Mutate = { param($c) $c.models[0].id = 'gemma--tiered' } },
+    @{ Name = 'router key longer than 64 characters'; Expect = 'allows 64'
+        Mutate = { param($c) $c.models[0].id = ('a' * 62) } },
+    @{ Name = 'model id that cannot form a router key'; Expect = 'cannot form a router key'
+        Mutate = { param($c) $c.models[0].id = 'Gemma4-Tiered' } },
+    @{ Name = 'tier n_predict below max_output_tokens'; Expect = "placement '32k' declares n_predict lower than max_output_tokens"
+        Mutate = { param($c) Set-V2ObjectProperty -Object $c.models[0].placements[0] -Name 'n_predict' -Value 4096 } },
+    @{ Name = 'tier reasoning_budget above n_predict'; Expect = "placement '32k' declares reasoning_budget greater than n_predict"
+        Mutate = { param($c) Set-V2ObjectProperty -Object $c.models[0].placements[0] -Name 'reasoning_budget' -Value 30000 } },
+    @{ Name = 'tier reasoning_budget leaves no answer reserve'; Expect = "placement '32k' leaves only"
+        Mutate = { param($c) Set-V2ObjectProperty -Object $c.models[0].placements[0] -Name 'reasoning_budget' -Value 16000 } },
+    @{ Name = 'effort budget that crowds out the answer in a tier'; Expect = "placement '32k' leaves only \d+ answer tokens after the '\w+' effort budget"
+        Mutate = { param($c) Set-V2ObjectProperty -Object $c.models[0].placements[0] -Name 'n_predict' -Value 14000 } },
+    @{ Name = 'effort budget that crowds out the answer at model level'; Expect = "Model 'gemma4-12b-qat-ud-q4xl-256k' leaves only \d+ answer tokens after the '\w+' effort budget"
+        Mutate = { param($c) [void]$c.models[0].PSObject.Properties.Remove('placements'); $c.models[0].n_predict = 8192 } },
+    @{ Name = 'tier compact threshold at the context'; Expect = "placement '32k' declares compact_threshold_tokens greater than or equal to its context_tokens"
+        Mutate = { param($c) $c.models[0].placements[0].compact_threshold_tokens = 32768 } },
+    @{ Name = 'tier compact threshold invading the output reserve'; Expect = "placement '32k' lets compact_threshold_tokens invade the max_output_tokens reserve"
+        Mutate = { param($c) $c.models[0].placements[0].compact_threshold_tokens = 24576 } },
+    @{ Name = 'tier inheriting a compact threshold from a larger window'; Expect = "placement '32k' declares compact_threshold_tokens greater than or equal"
+        Mutate = { param($c) [void]$c.models[0].placements[0].PSObject.Properties.Remove('compact_threshold_tokens'); Set-V2ObjectProperty -Object $c.models[0] -Name 'compact_threshold_tokens' -Value 245760 } },
+    @{ Name = 'tier that offloads without a stated envelope'; Expect = "placement '32k' offloads weights to the CPU without resources.peak_vram_gib"
+        Mutate = { param($c)
+            Set-V2ObjectProperty -Object $c.models[0].placements[0] -Name 'moe_offload' -Value ([pscustomobject]@{ cpu_layers = 4 })
+            $c.models[0].placements[0].resources.peak_vram_gib = $null } },
+    @{ Name = 'tier cache without commit estimate'; Expect = "placement '32k' declares cache_ram_mib without resources.peak_commit_gib"
+        Mutate = { param($c)
+            Set-V2ObjectProperty -Object $c.models[0].placements[0] -Name 'cache_ram_mib' -Value 4096
+            $c.models[0].placements[0].resources.peak_commit_gib = $null } },
+    @{ Name = 'experimental tier above the trained context without YaRN'; Expect = 'must set rope_scaling'
+        Mutate = { param($c) foreach ($f in 'rope_scaling', 'rope_scale', 'yarn_orig_ctx') { [void]$c.models[0].placements[2].PSObject.Properties.Remove($f) } } },
+    @{ Name = 'rope_scaling without rope_scale'; Expect = 'without both rope_scale and yarn_orig_ctx'
+        Mutate = { param($c) [void]$c.models[0].placements[2].PSObject.Properties.Remove('rope_scale') } },
+    @{ Name = 'rope_scale without rope_scaling'; Expect = 'without rope_scaling'
+        Mutate = { param($c) [void]$c.models[0].placements[2].PSObject.Properties.Remove('rope_scaling') } },
+    @{ Name = 'unknown sampling profile'; Expect = "unknown sampling_profile 'nope'"
+        Mutate = { param($c) $c.models[0].sampling_profile = 'nope' } },
+    @{ Name = 'mode set that does not exist'; Expect = "unknown set 'nope'"
+        Mutate = { param($c) $c.sampling_profiles.test_profile.modes.chat.set = 'nope' } },
+    @{ Name = 'set_when_thinking_off that does not exist'; Expect = "unknown set 'nope' in set_when_thinking_off"
+        Mutate = { param($c) $c.sampling_profiles.test_profile.modes.chat.set_when_thinking_off = 'nope' } },
+    @{ Name = 'effort default outside the selectable levels'; Expect = "outside its selectable levels"
+        Mutate = { param($c) $c.sampling_profiles.test_profile.modes.chat.effort.default = 'high' } },
+    @{ Name = 'effort level both selectable and experimental'; Expect = "both selectable and experimental"
+        Mutate = { param($c) $c.sampling_profiles.test_profile.modes.chat.effort.experimental = @('low') } },
+    @{ Name = 'effort level outside the vocabulary'; Expect = "effort level 'turbo'"
+        Mutate = { param($c) $c.sampling_profiles.test_profile.modes.chat.effort.selectable = @('low', 'turbo') } },
+    @{ Name = 'effort level the model does not declare'; Expect = "offers effort level 'high', which reasoning_control.effort does not declare"
+        Mutate = { param($c) [void]$c.models[0].reasoning_control.effort.levels.PSObject.Properties.Remove('high') } },
+    @{ Name = 'effort_policy naming a level the model does not declare'; Expect = "offers effort level 'max'"
+        Mutate = { param($c) Set-V2ObjectProperty -Object $c.models[0] -Name 'effort_policy' -Value ([pscustomobject]@{
+                    agent = [pscustomobject]@{ default = 'max'; selectable = @('max') } }) } },
+    @{ Name = 'effort_policy without a sampling profile'; Expect = 'effort_policy without a sampling_profile'
+        Mutate = { param($c)
+            [void]$c.models[0].PSObject.Properties.Remove('sampling_profile')
+            Set-V2ObjectProperty -Object $c.models[0] -Name 'effort_policy' -Value ([pscustomobject]@{
+                    chat = [pscustomobject]@{ default = 'low'; selectable = @('low') } }) } },
+    @{ Name = 'effort_policy for a mode the profile does not define'; Expect = "overrides mode 'chat', which sampling_profile 'test_profile' does not define"
+        Mutate = { param($c)
+            [void]$c.sampling_profiles.test_profile.modes.PSObject.Properties.Remove('chat')
+            Set-V2ObjectProperty -Object $c.models[0] -Name 'effort_policy' -Value ([pscustomobject]@{
+                    chat = [pscustomobject]@{ default = 'low'; selectable = @('low') } }) } },
+    @{ Name = 'mode max_tokens above the model output ceiling'; Expect = "max_tokens 16384 above the model's max_output_tokens 8192"
+        Mutate = { param($c) $c.sampling_profiles.test_profile.modes.chat.max_tokens = 16384 } },
+    @{ Name = 'profile without reasoning_control'; Expect = 'without reasoning_control'
+        Mutate = { param($c) [void]$c.models[0].PSObject.Properties.Remove('reasoning_control') } },
+    @{ Name = 'thinking via kwargs without a key'; Expect = 'chat_template_kwargs without a key'
+        Mutate = { param($c) [void]$c.models[0].reasoning_control.thinking.PSObject.Properties.Remove('key') } },
+    @{ Name = 'effort via budget with a template value'; Expect = "level 'low' must be a positive token budget"
+        Mutate = { param($c) $c.models[0].reasoning_control.effort.levels.low = 'low' } },
+    @{ Name = 'effort via kwargs with a token budget'; Expect = "level 'low' must be a template value"
+        Mutate = { param($c)
+            $e = $c.models[0].reasoning_control.effort
+            $e.via = 'chat_template_kwargs'
+            Set-V2ObjectProperty -Object $e -Name 'key' -Value 'reasoning_effort' } },
+    @{ Name = 'effort via budget naming a key'; Expect = 'must not name a key'
+        Mutate = { param($c) Set-V2ObjectProperty -Object $c.models[0].reasoning_control.effort -Name 'key' -Value 'reasoning_effort' } },
+    @{ Name = 'effort via none with levels'; Expect = 'is none but declares a key or levels'
+        Mutate = { param($c) $c.models[0].reasoning_control.effort.via = 'none' } },
+    @{ Name = 'thinking default off on a model that cannot be switched'; Expect = 'reasoning_control.thinking is none'
+        Mutate = { param($c)
+            $c.models[0].reasoning_control.thinking = [pscustomobject]@{ via = 'none' }
+            Set-V2ObjectProperty -Object $c.models[0] -Name 'effort_policy' -Value ([pscustomobject]@{
+                    chat = [pscustomobject]@{ default = 'low'; selectable = @('low'); thinking = 'off' } }) } }
+)
+foreach ($case in $tierRejections) {
+    $candidate = New-V2TieredManifestForTest -Manifest $manifest
+    & $case.Mutate $candidate
+    try { Assert-V2SemanticRejection -Candidate $candidate -ExpectedMessage $case.Expect }
+    catch { throw "Tier rule '$($case.Name)': $($_.Exception.Message)" }
+}
+
+# Sampling values are held to the contract ranges.
+foreach ($bad in @(
+        @{ Field = 'temperature'; Value = 3 }, @{ Field = 'temperature'; Value = -0.5 },
+        @{ Field = 'top_p'; Value = 0 }, @{ Field = 'top_p'; Value = 1.5 },
+        @{ Field = 'top_k'; Value = 201 }, @{ Field = 'top_k'; Value = 1.5 },
+        @{ Field = 'min_p'; Value = -0.1 }, @{ Field = 'min_p'; Value = 1.1 },
+        @{ Field = 'presence_penalty'; Value = 2.5 }, @{ Field = 'presence_penalty'; Value = -2.5 },
+        @{ Field = 'repeat_penalty'; Value = 0.4 }, @{ Field = 'repeat_penalty'; Value = 2.1 })) {
+    $candidate = New-V2TieredManifestForTest -Manifest $manifest
+    Set-V2ObjectProperty -Object $candidate.sampling_profiles.test_profile.sets.default -Name $bad.Field -Value $bad.Value
+    Assert-V2SemanticRejection -Candidate $candidate -ExpectedMessage "set 'default': $($bad.Field) must"
+}
+# The edges of every range are legal.
+$edges = New-V2TieredManifestForTest -Manifest $manifest
+$edgeSet = $edges.sampling_profiles.test_profile.sets.default
+foreach ($pair in @(@('temperature', 0), @('temperature', 2), @('top_p', 1), @('top_k', 0), @('top_k', 200), @('min_p', 0), @('min_p', 1),
+        @('presence_penalty', -2), @('presence_penalty', 2), @('repeat_penalty', 0.5), @('repeat_penalty', 2))) {
+    Set-V2ObjectProperty -Object $edgeSet -Name $pair[0] -Value $pair[1]
+}
+Assert-V2ManifestSemantics -Manifest $edges
+
+# A model may override the profile's effort lists, and the override is what is
+# checked. A heavy model that locks chat to its default and parks the rest behind
+# the experimental switch is the intended use.
+$heavy = New-V2TieredManifestForTest -Manifest $manifest
+Set-V2ObjectProperty -Object $heavy.models[0] -Name 'weight_class' -Value 'heavy'
+Set-V2ObjectProperty -Object $heavy.models[0] -Name 'effort_policy' -Value ([pscustomobject]@{
+        chat  = [pscustomobject]@{ default = 'low'; selectable = @('low'); experimental = @('medium', 'high') }
+        agent = [pscustomobject]@{ default = 'medium'; selectable = @('medium'); experimental = @('high'); thinking = 'off' }
+    })
+Assert-V2ManifestSemantics -Manifest $heavy
+
+# A model with a profile and no tiers, and a model with tiers and no profile, are
+# both legal: each half is optional.
+$profileOnly = New-V2TieredManifestForTest -Manifest $manifest
+[void]$profileOnly.models[0].PSObject.Properties.Remove('placements')
+Assert-V2ManifestSemantics -Manifest $profileOnly
+$tiersOnly = New-V2TieredManifestForTest -Manifest $manifest
+foreach ($field in 'sampling_profile', 'reasoning_control', 'weight_class') { [void]$tiersOnly.models[0].PSObject.Properties.Remove($field) }
+Assert-V2ManifestSemantics -Manifest $tiersOnly
+
+# Warnings, not failures. The rest of the real manifest warns about its own
+# inert presets too, so only the warnings that name the fixture model count.
+$inert = New-V2TieredManifestForTest -Manifest $manifest
+$fixtureId = [string]$inert.models[0].id
+$inert.models[0].capabilities.reasoning = $false
+$warned = $null
+Assert-V2ManifestSemantics -Manifest $inert -WarningVariable warned
+if (@($warned | Where-Object { "$_" -match "Model '$fixtureId' declares reasoning presets but capabilities\.reasoning is false" }).Count -ne 1) {
+    throw 'A reasoning preset on a model without capabilities.reasoning did not produce exactly one warning.'
+}
+$kvDiffers = New-V2TieredManifestForTest -Manifest $manifest
+Set-V2ObjectProperty -Object $kvDiffers.models[0].placements[0] -Name 'cache_type_k' -Value 'q8_0'
+$warned = $null
+Assert-V2ManifestSemantics -Manifest $kvDiffers -WarningVariable warned
+if (@($warned | Where-Object { "$_" -match "placement '32k' uses KV cache types q8_0/q4_0" }).Count -ne 1) {
+    throw 'A tier whose KV cache types differ from the model-level tier did not produce a warning.'
+}
+$cleanTiered = New-V2TieredManifestForTest -Manifest $manifest
+$warned = $null
+Assert-V2ManifestSemantics -Manifest $cleanTiered -WarningVariable warned
+if (@($warned | Where-Object { "$_" -match "'$fixtureId'" }).Count -ne 0) {
+    throw "A clean tiered model produced warnings: $(@($warned | Where-Object { "$_" -match "'$fixtureId'" }) -join '; ')"
+}
+
+# Schema: shapes the semantic policy never sees because the validator refuses
+# them first.
+$schemaRefusals = @(
+    @{ Name = 'a single placement'; Mutate = { param($c) $c.models[0].placements = @($c.models[0].placements[1]) } },
+    @{ Name = 'a tier name in capitals'; Mutate = { param($c) $c.models[0].placements[0].name = '32K' } },
+    @{ Name = 'an unknown placement field'; Mutate = { param($c) Set-V2ObjectProperty -Object $c.models[0].placements[0] -Name 'cpu_threads' -Value 4 } },
+    @{ Name = 'a placement without resources provenance'; Mutate = { param($c) [void]$c.models[0].placements[0].resources.PSObject.Properties.Remove('provenance') } },
+    @{ Name = 'a provenance that is neither estimated nor measured'; Mutate = { param($c) $c.models[0].placements[0].resources.provenance = 'guessed' } },
+    @{ Name = 'rope_scaling other than yarn'; Mutate = { param($c) $c.models[0].placements[2].rope_scaling = 'linear' } },
+    @{ Name = 'a ubatch size in the dead band'; Mutate = { param($c) Set-V2ObjectProperty -Object $c.models[0].placements[0] -Name 'ubatch_size' -Value 128 } },
+    @{ Name = 'a weight class that is not light or heavy'; Mutate = { param($c) $c.models[0].weight_class = 'medium' } },
+    @{ Name = 'a sampling temperature above 2'; Mutate = { param($c) $c.sampling_profiles.test_profile.sets.default.temperature = 3 } },
+    @{ Name = 'an unknown sampling field'; Mutate = { param($c) Set-V2ObjectProperty -Object $c.sampling_profiles.test_profile.sets.default -Name 'typical_p' -Value 0.9 } },
+    @{ Name = 'an effort level outside the vocabulary'; Mutate = { param($c) $c.sampling_profiles.test_profile.modes.chat.effort.default = 'turbo' } },
+    @{ Name = 'a thinking mode that is not on or off'; Mutate = { param($c) $c.sampling_profiles.test_profile.modes.chat.thinking = 'auto' } },
+    @{ Name = 'a mode that is neither chat nor agent'; Mutate = { param($c) Set-V2ObjectProperty -Object $c.sampling_profiles.test_profile.modes -Name 'batch' -Value $c.sampling_profiles.test_profile.modes.chat } },
+    @{ Name = 'a reasoning_control.effort.via that does not exist'; Mutate = { param($c) $c.models[0].reasoning_control.effort.via = 'magic' } },
+    @{ Name = 'kwargs effort without a key'; Mutate = { param($c) $c.models[0].reasoning_control.effort.via = 'chat_template_kwargs' } },
+    @{ Name = 'a budget effort that names a key'; Mutate = { param($c) Set-V2ObjectProperty -Object $c.models[0].reasoning_control.effort -Name 'key' -Value 'x' } }
+)
+foreach ($case in $schemaRefusals) {
+    $candidate = New-V2TieredManifestForTest -Manifest $manifest
+    & $case.Mutate $candidate
+    Assert-V2CandidateSchema -Candidate $candidate -ExpectValid $false -Label $case.Name
+}
+
+# The router key rule is shared with the edge: internal/edge/placements_test.go
+# reads the same file, so a row that one side accepts and the other refuses fails
+# in both suites.
+$routerKeyFixture = Get-Content -LiteralPath (Join-Path $repoRoot 'testdata\router-keys.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+if (@($routerKeyFixture.valid).Count -lt 1 -or @($routerKeyFixture.invalid).Count -lt 1) {
+    throw 'testdata/router-keys.json lost its valid or invalid rows.'
+}
+foreach ($row in @($routerKeyFixture.valid)) {
+    $key = Get-V2PlacementRouterKey -Id ([string]$row.id) -Name ([string]$row.tier)
+    if ($key -cne [string]$row.key) {
+        throw "Get-V2PlacementRouterKey('$($row.id)', '$($row.tier)') returned '$key'; the shared fixture says '$($row.key)'."
+    }
+}
+foreach ($row in @($routerKeyFixture.invalid)) {
+    $refused = $false
+    try { [void](Get-V2PlacementRouterKey -Id ([string]$row.id) -Name ([string]$row.tier)) }
+    catch { $refused = $true }
+    if (-not $refused) {
+        throw "Get-V2PlacementRouterKey accepted ('$($row.id)', '$($row.tier)'), which the shared fixture refuses ($($row.why))."
+    }
+}
+
+# The repository manifest: every tiered model keeps its largest non-experimental
+# tier equal to the model-level window, and no tier is both experimental and
+# the model-level one. (The semantic policy already asserts it; this names the
+# models so a later edit that drops a tier is visible here.)
+$tieredIds = @($manifest.models | Where-Object { $null -ne $_.PSObject.Properties['placements'] } | ForEach-Object { $_.id })
+foreach ($expected in @('qwen38-27b-agent-128k', 'qwen38-27b-hauhaucs-agent-128k', 'qwen38-27b-swift15-iq3s-128k', 'qwen38-27b-byteshape-iq3s-128k',
+        'qwen36-35b-a3b-huge-256k', 'gptoss-20b-mxfp4-128k', 'gemma4-26b-a4b-agentic-iq3m-128k', 'gemma4-12b-qat-ud-q4xl-256k',
+        'gemma4-12b-uncensored-q4km-256k', 'gemma4-12b-coding-monkey-q4km')) {
+    if ($tieredIds -cnotcontains $expected) { throw "Model '$expected' lost its context tiers." }
+}
+if ($tieredIds -ccontains 'qwen38-27b-deep-32k') { throw 'qwen38-27b-deep-32k is a fixed 32k profile and must not declare tiers.' }
+
 if ($VerifyArtifacts) {
     foreach ($runtime in @($manifest.runtimes)) {
         Assert-V2Artifact -Artifact $runtime.artifact -Label "Runtime '$($runtime.id)'" -VerifyHash
@@ -381,7 +729,9 @@ if (-not $Quiet) {
         canary_models     = @($manifest.models | Where-Object { $_.deployments -contains 'canary' }).Count
         final_models      = @($manifest.models | Where-Object { $_.deployments -contains 'final' }).Count
         artifacts_hashed  = [bool]$VerifyArtifacts
-        semantic_policy_tests = 39
+        semantic_policy_tests = 39 + $tierRejections.Count + 12 + 1 + 3 + 3
+        tier_schema_tests = $schemaRefusals.Count + 1
+        router_key_rows   = @($routerKeyFixture.valid).Count + @($routerKeyFixture.invalid).Count
         fork_runtimes     = @($manifest.runtimes | Where-Object { (Get-V2RuntimeVariant -Runtime $_) -eq 'fork' }).Count
         valid             = $true
     } | ConvertTo-Json -Depth 3

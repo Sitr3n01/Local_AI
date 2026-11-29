@@ -90,6 +90,16 @@
       "items": {
         "$ref": "#/$defs/model"
       }
+    },
+    "sampling_profiles": {
+      "type": "object",
+      "$comment": "Named sampling and reasoning-effort presets, taken from the publisher cards, that models reference by name (model.sampling_profile). Nothing here reaches llama-server: the edge resolves a request against the profile (docs/adr/0024). Ranges mirror the profile contract; a value outside them is rejected here instead of being discarded at request time.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{1,31}$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/sampling_profile"
+      }
     }
   },
   "$defs": {
@@ -707,6 +717,542 @@
         },
         "resources": {
           "$ref": "#/$defs/resources"
+        },
+        "weight_class": {
+          "enum": [
+            "light",
+            "heavy"
+          ],
+          "$comment": "Informative. heavy marks dense 27B-class models whose decode is slow enough that each reasoning token is expensive; the effort rules themselves are the per-mode lists."
+        },
+        "sampling_profile": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,31}$",
+          "$comment": "Name of an entry of the top-level sampling_profiles map."
+        },
+        "reasoning_control": {
+          "$ref": "#/$defs/reasoning_control"
+        },
+        "effort_policy": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "$comment": "Per-mode override of the sampling profile's effort lists and thinking default, for a model whose rule differs from its family's.",
+          "properties": {
+            "chat": {
+              "$ref": "#/$defs/mode_override"
+            },
+            "agent": {
+              "$ref": "#/$defs/mode_override"
+            }
+          }
+        },
+        "placements": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/placement"
+          },
+          "$comment": "Context tiers, ascending. When present the model-level context_tokens must equal the largest non-experimental tier and the model-level fields keep describing that tier, so every consumer that predates tiers is unchanged."
+        }
+      }
+    },
+    "tier_name": {
+      "type": "string",
+      "$comment": "A context tier is named by its token count in 1024-token units followed by k: 32768 tokens is 32k, 1048576 is 1024k. Equality with context_tokens / 1024 is a semantic rule (Assert-V2ManifestSemantics); the pattern only fixes the shape. It is part of the llama-swap router key <model id>--<tier>, so it stays lowercase ASCII.",
+      "pattern": "^[0-9]+k$"
+    },
+    "effort_level": {
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "$comment": "Ordered from least to most. A model declares which of them it supports in reasoning_control.effort.levels."
+    },
+    "sampling_set": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "$comment": "One named group of sampling parameters. An absent field means the runtime default.",
+      "properties": {
+        "temperature": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "top_p": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "top_k": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200
+        },
+        "min_p": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "presence_penalty": {
+          "type": "number",
+          "minimum": -2,
+          "maximum": 2
+        },
+        "repeat_penalty": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 2
+        }
+      }
+    },
+    "sampling_set_name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{1,31}$"
+    },
+    "effort_lists": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default",
+        "selectable"
+      ],
+      "$comment": "default is the level a mode starts at; selectable are the levels a user may pick freely; experimental levels are only offered behind the app's experimental switch. The server never refuses a level: the app applies this policy.",
+      "properties": {
+        "default": {
+          "$ref": "#/$defs/effort_level"
+        },
+        "selectable": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/effort_level"
+          }
+        },
+        "experimental": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/effort_level"
+          }
+        }
+      }
+    },
+    "mode_override": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default",
+        "selectable"
+      ],
+      "$comment": "A per-model, per-mode override of the sampling profile. The effort lists have the same shape as in the profile; thinking replaces the profile's default for that mode (Coding-Monkey defaults it off because its LoRA was trained without reasoning traces).",
+      "properties": {
+        "default": {
+          "$ref": "#/$defs/effort_level"
+        },
+        "selectable": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/effort_level"
+          }
+        },
+        "experimental": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/effort_level"
+          }
+        },
+        "thinking": {
+          "enum": [
+            "on",
+            "off"
+          ]
+        }
+      }
+    },
+    "sampling_mode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "set",
+        "thinking",
+        "effort"
+      ],
+      "properties": {
+        "set": {
+          "$ref": "#/$defs/sampling_set_name"
+        },
+        "set_when_thinking_off": {
+          "$ref": "#/$defs/sampling_set_name"
+        },
+        "thinking": {
+          "enum": [
+            "on",
+            "off"
+          ]
+        },
+        "effort": {
+          "$ref": "#/$defs/effort_lists"
+        },
+        "max_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "$comment": "Default completion ceiling for the mode. A request can only lower it, and it never exceeds the tier's max_output_tokens; the semantic policy checks it against the model's max_output_tokens."
+        }
+      }
+    },
+    "sampling_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "sets",
+        "modes"
+      ],
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "$comment": "Where the numbers come from: the publisher card, by model name."
+        },
+        "sets": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{1,31}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/sampling_set"
+          }
+        },
+        "modes": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "chat": {
+              "$ref": "#/$defs/sampling_mode"
+            },
+            "agent": {
+              "$ref": "#/$defs/sampling_mode"
+            }
+          }
+        }
+      }
+    },
+    "effort_level_value": {
+      "type": [
+        "string",
+        "integer"
+      ],
+      "$comment": "A template value (string) for chat_template_kwargs, or a token budget (integer >= 1) for reasoning_budget. Which of the two is legal follows effort.via and is checked by Assert-V2ManifestSemantics."
+    },
+    "reasoning_control": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "thinking",
+        "effort"
+      ],
+      "$comment": "How thinking and effort reach the model. chat_template_kwargs means a key of the request's chat_template_kwargs, read from the GGUF chat template and never guessed; reasoning_budget means the effort level is translated to a token budget; none means the model cannot be steered that way.",
+      "properties": {
+        "thinking": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "via"
+          ],
+          "properties": {
+            "via": {
+              "enum": [
+                "chat_template_kwargs",
+                "none"
+              ]
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[a-z_][a-z0-9_]{0,63}$"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "via": {
+                    "const": "chat_template_kwargs"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "key"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "via": {
+                    "const": "none"
+                  }
+                }
+              },
+              "then": {
+                "not": {
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "effort": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "via"
+          ],
+          "properties": {
+            "via": {
+              "enum": [
+                "chat_template_kwargs",
+                "reasoning_budget",
+                "none"
+              ]
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[a-z_][a-z0-9_]{0,63}$"
+            },
+            "levels": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": false,
+              "properties": {
+                "low": {
+                  "$ref": "#/$defs/effort_level_value"
+                },
+                "medium": {
+                  "$ref": "#/$defs/effort_level_value"
+                },
+                "high": {
+                  "$ref": "#/$defs/effort_level_value"
+                },
+                "xhigh": {
+                  "$ref": "#/$defs/effort_level_value"
+                },
+                "max": {
+                  "$ref": "#/$defs/effort_level_value"
+                }
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "via": {
+                    "const": "chat_template_kwargs"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "key",
+                  "levels"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "via": {
+                    "const": "reasoning_budget"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "levels"
+                ],
+                "not": {
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "via": {
+                    "const": "none"
+                  }
+                }
+              },
+              "then": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "key"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "levels"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "placement_resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "peak_vram_gib",
+        "peak_commit_gib",
+        "peak_ram_gib",
+        "provenance"
+      ],
+      "$comment": "Resource envelope of one context tier. provenance says whether the figures were measured on this workstation or estimated from a sibling plus arithmetic (docs/MODEL_PROMOTION.md); an estimated figure never counts as promotion evidence.",
+      "properties": {
+        "peak_vram_gib": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "peak_commit_gib": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "peak_ram_gib": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "provenance": {
+          "enum": [
+            "estimated",
+            "measured"
+          ]
+        }
+      }
+    },
+    "placement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "context_tokens",
+        "resources"
+      ],
+      "$comment": "One context tier of a model. Every optional field overrides the model-level value for this tier only; an absent field inherits it. The generator emits one llama-swap block per tier, keyed <model id>--<name>, all serving the same public model id (docs/adr/0024).",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/tier_name"
+        },
+        "context_tokens": {
+          "type": "integer",
+          "minimum": 1024
+        },
+        "experimental": {
+          "type": "boolean",
+          "default": false,
+          "$comment": "An experimental tier is served only when asked for by name: automatic selection never picks it, and it never defines the model-level context_tokens."
+        },
+        "cache_type_k": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cache_type_v": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ubatch_size": {
+          "type": "integer",
+          "minimum": 1,
+          "not": {
+            "type": "integer",
+            "minimum": 65,
+            "maximum": 256
+          },
+          "$comment": "Same 65..256 dead band as the model-level field."
+        },
+        "tensor_overrides": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/tensor_override"
+          }
+        },
+        "moe_offload": {
+          "$ref": "#/$defs/moe_offload"
+        },
+        "threads": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        },
+        "n_predict": {
+          "type": "integer",
+          "minimum": -1
+        },
+        "reasoning_budget": {
+          "type": "integer",
+          "minimum": -1
+        },
+        "compact_threshold_tokens": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cache_ram_mib": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ctx_checkpoints": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rope_scaling": {
+          "enum": [
+            "yarn"
+          ],
+          "$comment": "Emits --rope-scaling yarn. Needed to serve a window above the GGUF's trained context; rope_scale and yarn_orig_ctx must accompany it."
+        },
+        "rope_scale": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "$comment": "Emits --rope-scale N."
+        },
+        "yarn_orig_ctx": {
+          "type": "integer",
+          "minimum": 1,
+          "$comment": "Emits --yarn-orig-ctx N: the context the model was trained at."
+        },
+        "resources": {
+          "$ref": "#/$defs/placement_resources"
         }
       }
     }

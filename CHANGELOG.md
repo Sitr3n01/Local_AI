@@ -9,6 +9,30 @@ pre-releases (`2.0.0-canary.N`).
 
 ### Added
 
+- Context tiers and per-model sampling profiles in the manifest (ADR 0024,
+  Proposed; first slice, the edge does not act on them yet). A model may declare
+  `placements[]`: two or more windows (`32k` to `1024k`) with their own cache,
+  offload, output ceiling, compaction threshold and a required resource envelope
+  marked `estimated` or `measured`; the model-level fields keep describing the
+  largest non-experimental tier, so catalogs and every present consumer are
+  unchanged. A top-level `sampling_profiles` map holds the publisher-card sets
+  per mode, and a model gains `sampling_profile`, `reasoning_control` (how
+  thinking and effort reach it), `weight_class` and an optional `effort_policy`.
+  The generator emits one llama-swap block per tier, keyed `<id>--<tier>` with
+  `useModelName` so clients keep seeing one id; a model without placements
+  generates exactly the block it always did (golden test). The deployment marker
+  gains `router_keys`. `--rope-scaling yarn --rope-scale N --yarn-orig-ctx N` are
+  emitted for a tier that sets them and checked against the runtime's option
+  list. `testdata/router-keys.json` pins the key rule for both the generator and
+  `internal/edge`. Roster data: tiers for ten models (an experimental YaRN
+  1024k for Gemma 4 12B QAT and Coding-Monkey), per-family sampling profiles, and
+  the effort mapping read from each GGUF chat template (Qwen 3.8:
+  `reasoning_effort` low, medium, xhigh).
+- `gemma4-12b-coding-monkey-q4km`: Coding-Monkey 12B (a LoRA on Gemma 4 12B
+  instruct, Q4_K_M) as a `candidate` on the canary deployment, every capability
+  `false`, thinking off by default because the LoRA was trained without
+  reasoning traces. Resource figures are estimates mirroring the Uncensored 12B.
+  The Codex and OpenCode catalogs list it.
 - Five untested candidate profiles on the canary deployment, for GPU testing
   only on the owner's explicit start: `gptoss-20b-mxfp4-128k`,
   `qwen38-27b-swift15-iq3s-128k`, `qwen38-27b-byteshape-iq3s-128k`,
@@ -39,6 +63,10 @@ pre-releases (`2.0.0-canary.N`).
 
 ### Changed
 
+- `n_predict` rises to 20480 on the three Gemma 4 profiles that declare a
+  reasoning budget and to 32768 on Qwen 3.6, so that every reasoning effort
+  level (Gemma high 12288, Qwen 3.6 max 24576) still leaves the 8192 answer
+  tokens the manifest rule requires. It is a server-side ceiling only.
 - `cache_ram_mib` drops from 8192 to 4096 on the four active profiles. The
   public model now requires 22.9 GiB of available commit instead of 26.9, which
   an ordinary desktop on the reference workstation could not offer
