@@ -87,7 +87,7 @@ func New(cfg Config) (*Server, error) {
 		upstream:        upstream,
 		client:          client,
 		allowed:         allowed,
-		gate:            newGate(cfg.MaxActive, cfg.MaxQueue, cfg.QueueWait),
+		gate:            newGateFromConfig(cfg),
 		bodies:          make(chan struct{}, cfg.MaxActive+cfg.MaxQueue),
 		events:          newEventStore(cfg.LogOutput),
 		metrics:         newMetrics(),
@@ -371,6 +371,9 @@ type claudeCatalogModel struct {
 	Capabilities          Capabilities `json:"capabilities,omitempty"`
 	AnthropicFamilyTier   string       `json:"anthropic_family_tier"`
 	MaximumInputTokenHint *int         `json:"max_input_tokens,omitempty"`
+	// ContextLength repeats the OpenAI catalog's context_length so a client
+	// that reads either catalog finds the same figure under the same name.
+	ContextLength *int `json:"context_length,omitempty"`
 }
 
 func claudeCatalogModels(models []Model) []claudeCatalogModel {
@@ -385,6 +388,7 @@ func claudeCatalogModels(models []Model) []claudeCatalogModel {
 			Capabilities:          model.Capabilities,
 			AnthropicFamilyTier:   claudeDesktopCompatibilityTier,
 			MaximumInputTokenHint: model.ContextTokens,
+			ContextLength:         model.ContextTokens,
 		})
 	}
 	return result
@@ -502,7 +506,7 @@ func (s *Server) handleInference(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, err.Status, err.Code, err.Message, err.Param)
 		return
 	}
-	release, err := s.gate.acquire(r.Context())
+	release, err := s.gate.acquireFor(r.Context(), gateRequest{Client: clientLabel(r, false), Model: modelConfig.ID})
 	if err != nil {
 		s.writeGateError(w, err)
 		return
@@ -548,7 +552,7 @@ func (s *Server) reserveBody(ctx context.Context) (func(), error) {
 		return func() { <-s.bodies }, nil
 	default:
 		s.gate.rejected.Add(1)
-		return nil, errQueueFull
+		return nil, &gateError{err: errQueueFull, retryAfter: s.gate.retryAfterLocked(s.gate.waiting.Len() + 1)}
 	}
 }
 
@@ -802,6 +806,7 @@ func (s *Server) writeMetrics(w http.ResponseWriter) {
 	writeGauge(w, "cia_edge_queued_requests", "Inference requests waiting for an admission slot.", gate.Queued)
 	writeCounter(w, "cia_edge_queue_rejections_total", "Requests refused because the bounded queue was full.", gate.Rejected)
 	writeCounter(w, "cia_edge_queue_timeouts_total", "Requests refused after waiting for the queue timeout.", gate.TimedOut)
+	writeCounter(w, "cia_edge_health_probes_answered_total", "Claude Desktop start-up probes answered without inference because the gate was busy.", s.metrics.healthProbes.Load())
 	writeGauge(w, "cia_edge_uptime_seconds", "Seconds since this edge process started serving.", int64(time.Since(s.startedAt)/time.Second))
 
 	// Maintenance lifecycle: 0 running, 1 draining with work in flight,
@@ -971,10 +976,10 @@ func unsupportedField(field string) *payloadError {
 func (s *Server) writeGateError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, errQueueFull):
-		w.Header().Set("Retry-After", "1")
+		setRetryAfter(w, err)
 		s.writeError(w, http.StatusTooManyRequests, "queue_full", "local inference queue is full", "")
 	case errors.Is(err, errQueueTimeout):
-		w.Header().Set("Retry-After", "1")
+		setRetryAfter(w, err)
 		s.writeError(w, http.StatusTooManyRequests, "queue_timeout", "timed out waiting for local inference capacity", "")
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		s.writeError(w, 499, "client_closed_request", "request was canceled while queued", "")
@@ -986,6 +991,16 @@ func (s *Server) writeGateError(w http.ResponseWriter, err error) {
 	default:
 		s.writeError(w, http.StatusServiceUnavailable, "admission_unavailable", "local inference admission is unavailable", "")
 	}
+}
+
+// setRetryAfter advertises the gate's own estimate of when a refused request
+// would be served. A refusal that carries none keeps the old one-second hint.
+func setRetryAfter(w http.ResponseWriter, err error) {
+	seconds := int(retryAfterOf(err) / time.Second)
+	if seconds < 1 {
+		seconds = 1
+	}
+	w.Header().Set("Retry-After", strconv.Itoa(seconds))
 }
 
 func (s *Server) writeBodyError(w http.ResponseWriter, err error) {

@@ -16,6 +16,9 @@ type metrics struct {
 	authFailures     atomic.Uint64
 	invalidRequests  atomic.Uint64
 	upstreamFailures atomic.Uint64
+	// healthProbes counts Claude Desktop start-up probes answered without
+	// inference because the gate was busy.
+	healthProbes atomic.Uint64
 
 	// httpAdminMutations counts administrative mutations that still arrived
 	// over the deprecated HTTP control plane. It is the migration signal for

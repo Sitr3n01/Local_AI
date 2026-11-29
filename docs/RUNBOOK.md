@@ -269,7 +269,7 @@ Then verify manually:
 - `GET /v1/models` does not change the `llama-server` process count.
 - An authenticated first inference lazily starts exactly one server.
 - An unknown model returns `404` without DNS or external traffic.
-- Five concurrent waits are bounded; overflow returns `429` with `Retry-After`.
+- Five concurrent waits are bounded and served in arrival order; overflow returns `429` with a `Retry-After` derived from queue position and recent service time.
 - Killing `llama-server` yields a visible failed request and recoverable subsequent start.
 - Killing a verified edge/router child removes its listener and the supervisor recreates it after the one-minute initial backoff without creating a duplicate.
 - Fifteen idle minutes unload the model.
@@ -755,7 +755,7 @@ point the fork stops being worth its maintenance.
 |---|---|---|
 | `/livez` fails | Edge process unavailable | Inspect task state and metadata-only events |
 | `/livez` passes, `/readyz` fails | Router/config/model admission unavailable | Check router task, hashes, credentials, capacity |
-| `429` | Queue or wait policy intentionally enforced | Harness retries with backoff or operator reduces load |
+| `429` | Queue or wait policy intentionally enforced. `Retry-After` is the gate's own estimate; `gate.active_client`, `active_for_ms` and `oldest_wait_ms` in `/api/v1/status` say who holds the slot and how long the front request has waited | Harness retries with backoff or operator reduces load. Long agent clients wait up to `CIA_EDGE_QUEUE_WAIT_AGENT` (900 s); override one client with `CIA_EDGE_QUEUE_WAIT_CLIENTS` |
 | `503` | Local provider cannot serve safely | Fix local dependency; do not enable fallback |
 | `400 invalid_request_error` on `/v1/messages` naming GiB | Admission refused the model (memory, commit or VRAM) | Close what the message names or choose a smaller model; do not bypass admission |
 | Model process absent while idle | Expected lazy state | No action |

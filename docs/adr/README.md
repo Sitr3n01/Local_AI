@@ -38,6 +38,7 @@ supersedes it, and the older record says so in its status.
 | [0020](0020-monitor-describes-the-machine.md) | The monitor describes the machine, not only the edge | Accepted; extended by 0023 |
 | [0021](0021-ia-local-tray-owns-startup.md) | IA Local: one startup entry and a flyout in the monitor's design | Accepted; amended by 0022 |
 | [0022](0022-claude-local-beside-the-signed-in-instance.md) | Claude Local runs beside the signed-in instance; harnesses reach the server only on request | Accepted |
+| [0026](0026-ticketed-fifo-gate-and-per-client-waits.md) | A ticketed FIFO gate with per-client waits and an honest Retry-After | Proposed, pending deployment; refines 0001 |
 | [0023](0023-monitor-explains-and-follows.md) | The monitor explains what it shows and follows what happens | Accepted |
 | [0024](0024-context-tiers-and-per-model-profiles.md) | Context tiers (placements) and per-model sampling and reasoning profiles | Proposed; first slice (manifest and generator) only |
 

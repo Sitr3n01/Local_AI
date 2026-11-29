@@ -52,6 +52,28 @@ pre-releases (`2.0.0-canary.N`).
 - `Test-V2Manifest.ps1` assumed the first manifest entry is a candidate and
   stopped exercising the candidate-to-final refusal once the public model became
   `enabled`; the fixture now sets the state it tests.
+- The inference gate is a ticketed FIFO queue: still one active request and 16
+  waiting, but a freed slot goes to the longest-waiting request, and one that
+  times out or disconnects leaves without reordering the rest. Each client has
+  its own maximum wait: 120 s by default and 900 s for long-running agent
+  clients (Eigent, identified by `X-CIA-Client: eigent` or, failing that, the
+  OpenAI Python SDK User-Agent). Knobs: `CIA_EDGE_QUEUE_WAIT_AGENT` and
+  `CIA_EDGE_QUEUE_WAIT_CLIENTS=label=duration,...`. `docs/adr/0026`.
+- `Retry-After` on a queue refusal is now the queue position times the recent
+  mean service time (clamped to 1..300 s) instead of a constant `1`, and the
+  Anthropic route sends it too.
+- `gate` in `/api/v1/status` and `/api/v1/inference` adds `active_client`,
+  `active_model`, `active_for_ms`, `oldest_wait_ms`, `mean_service_ms` and
+  `agent_wait_timeout_seconds` so a second application can tell the server is
+  busy for someone else. No credential or prompt can appear in them.
+- `GET /v1/models` publishes `context_length` per model (the Claude gateway
+  catalog too, next to `max_input_tokens`), omitted when the manifest does not
+  state a context.
+- Claude Desktop's one-token start-up probe is answered with an empty message,
+  without inference, while the gate is busy, so an agent run no longer makes
+  Desktop report the gateway unreachable. An idle server still serves it for
+  real. `CIA_EDGE_HEALTH_PROBE_SHORTCUT=false` turns it off; the counter is
+  `cia_edge_health_probes_answered_total`.
 
 ### Security
 
