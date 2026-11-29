@@ -117,7 +117,7 @@ two icons apart for the operator.
 
 | Route | Credential | Notes |
 | --- | --- | --- |
-| `GET /v1/models[?limit=1..1000]` | inference or `claude-gateway` | normal clients receive real IDs; Claude receives opaque wire aliases plus real IDs/names |
+| `GET /v1/models[?limit=1..1000]` | inference or `claude-gateway` | normal clients receive real IDs; Claude receives opaque wire aliases plus real IDs/names. Both carry `context_length` when the manifest states one; never gated |
 | `POST /v1/messages[?beta=true]` | `claude-gateway` only | native incremental Anthropic SSE adapter; all other query shapes fail closed. A model capacity refuses is answered `400 invalid_request_error` with an explanation in Portuguese (see below) |
 | OpenAI routes | inference only | existing behavior remains isolated |
 
@@ -166,6 +166,15 @@ instance when no model is loaded. A model that is already loaded is left alone;
 if it is not the first one, the check can still time out while the first model
 would have to replace it. The router unloads an idle model after 15 minutes, so
 for a later "Verificar novamente" press `Claude Local` in the tray first.
+
+The one-token request is real inference, so it used to wait for the single
+inference slot and fail with `429` or `499` whenever an agent held it. Since
+ADR 0026 the edge answers exactly this request with an empty one-token message,
+without inference, while the slot is occupied or anything is queued; an idle
+server still serves it for real. The match is exact (one user message `.`,
+`max_tokens` 1, no system prompt, no tools, not streamed), it is counted in
+`cia_edge_health_probes_answered_total`, and
+`CIA_EDGE_HEALTH_PROBE_SHORTCUT=false` removes it.
 
 `/v1/messages/count_tokens` is deliberately not advertised yet. The MSIX has
 client code for it, but no live Desktop 3P request has been observed here; a

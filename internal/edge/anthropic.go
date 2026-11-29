@@ -97,7 +97,11 @@ func (s *Server) handleAnthropicMessages(w http.ResponseWriter, r *http.Request)
 			toolsOmitted = true
 		}
 	}
-	release, err := s.gate.acquire(r.Context())
+	if converted.healthProbe && s.cfg.HealthProbeShortcut && s.gate.busy() {
+		s.answerHealthProbe(w, converted)
+		return
+	}
+	release, err := s.gate.acquireFor(r.Context(), gateRequest{Client: clientLabel(r, true), Model: model.ID})
 	if err != nil {
 		s.writeAnthropicGateError(w, err)
 		return
@@ -169,7 +173,10 @@ type convertedAnthropicRequest struct {
 	hasTools       bool
 	hasToolHistory bool
 	requiresTools  bool
-	body           []byte
+	// healthProbe marks Claude Desktop's start-up reachability check; see
+	// isClaudeHealthProbe.
+	healthProbe bool
+	body        []byte
 }
 
 func (c *convertedAnthropicRequest) useInternalModel(model string) error {
@@ -325,7 +332,51 @@ func decodeAnthropicRequest(body []byte) (convertedAnthropicRequest, error) {
 	if err != nil {
 		return convertedAnthropicRequest{}, errors.New("encode canonical request")
 	}
-	return convertedAnthropicRequest{model: raw.Model, clientModel: raw.Model, stream: raw.Stream, hasTools: len(tools) > 0, hasToolHistory: hasToolHistory, requiresTools: requiresTools, body: encoded}, nil
+	return convertedAnthropicRequest{model: raw.Model, clientModel: raw.Model, stream: raw.Stream, hasTools: len(tools) > 0, hasToolHistory: hasToolHistory, requiresTools: requiresTools, healthProbe: isClaudeHealthProbe(raw), body: encoded}, nil
+}
+
+// isClaudeHealthProbe recognises the request Claude Desktop sends on every
+// start and on "Verificar novamente": one user message holding a single ".",
+// max_tokens 1, no system prompt, no tools, not streamed (docs/CLAUDE_DESKTOP.md).
+// The match is exact on purpose. A real request that merely resembles it is
+// worth one generated token at most, and the shortcut that acts on this answers
+// only while the gate is busy.
+func isClaudeHealthProbe(raw anthropicWireRequest) bool {
+	if raw.MaxTokens == nil || *raw.MaxTokens != 1 || raw.Stream || len(raw.Messages) != 1 || len(raw.Tools) != 0 {
+		return false
+	}
+	if len(raw.System) != 0 && string(raw.System) != "null" {
+		return false
+	}
+	message := raw.Messages[0]
+	if message.Role != "user" {
+		return false
+	}
+	text, err := anthropicText(message.Content, "content")
+	return err == nil && strings.TrimSpace(text) == "."
+}
+
+// answerHealthProbe replies to the start-up probe without inference. The probe
+// asks only whether the gateway answers within ten seconds; with the single
+// inference slot occupied that cannot be true of a real generation, and a 429
+// or a 499 makes Desktop report the server unreachable although it is serving
+// someone. The reply is a well-formed one-token Messages response with empty
+// text, never generated output. When the gate is idle the probe is served
+// normally, so an idle server still proves the model loads and generates.
+func (s *Server) answerHealthProbe(w http.ResponseWriter, converted convertedAnthropicRequest) {
+	s.metrics.healthProbes.Add(1)
+	s.logEvent("claude.health_probe.answered", map[string]any{"model": converted.model})
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"id":            "msg_" + w.Header().Get("X-Request-Id"),
+		"type":          "message",
+		"role":          "assistant",
+		"model":         converted.clientModel,
+		"content":       []map[string]any{{"type": "text", "text": ""}},
+		"stop_reason":   "max_tokens",
+		"stop_sequence": nil,
+		"usage":         map[string]int{"input_tokens": 1, "output_tokens": 0},
+	})
 }
 
 func convertAnthropicToolChoice(raw json.RawMessage, tools []anthropicTool, payload map[string]any) (bool, error) {
@@ -800,7 +851,10 @@ func (s *Server) writeAnthropicGateError(w http.ResponseWriter, err error) {
 	status := http.StatusTooManyRequests
 	message := "local inference queue is full"
 	switch {
+	case errors.Is(err, errQueueFull):
+		setRetryAfter(w, err)
 	case errors.Is(err, errQueueTimeout):
+		setRetryAfter(w, err)
 		message = "local inference queue wait timed out"
 	case errors.Is(err, errControlBusy), errors.Is(err, errDraining):
 		status = http.StatusServiceUnavailable

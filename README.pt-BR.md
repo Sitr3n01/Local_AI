@@ -97,7 +97,7 @@ Estes são aplicados em código e verificados por testes, não apenas documentad
 | Nunca há fallback para nuvem | Nenhum upstream remoto é alcançável; allowlists de rota e modelo; regras de firewall bloqueando saída |
 | Logs contêm apenas metadados | ID da requisição, método, rota sanitizada, status, latência. Nunca prompts, corpos, headers ou tokens |
 | Descompressão limitada | Teto de 16 MiB na rede / 64 MiB decodificado / expansão 100:1 em identity, gzip e zstd |
-| Concorrência limitada | Por padrão, uma inferência ativa, até 16 na fila e 120 s de espera; excesso ou timeout retorna `429` com `Retry-After`. A leitura limitada do corpo ocorre antes da espera e também tem limite de concorrência |
+| Concorrência limitada | Por padrão, uma inferência ativa e até 16 na fila, atendidas por ordem de chegada; a espera é de 120 s, ou 900 s para clientes de agente de longa duração como o Eigent. Excesso ou timeout retorna `429` com `Retry-After` calculado pela posição na fila e pelo tempo recente de serviço. A leitura limitada do corpo ocorre antes da espera e também tem limite de concorrência |
 | Acesso direto ao modelo é autenticado | O `llama-server` exige o arquivo de chave do router; inferência sem credencial na porta dinâmica retorna `401` |
 | Nenhum segredo em linha de comando | O supervisor injeta em uma allowlist de ambiente local ao processo |
 | Nada sensível no Git | A CI rejeita binários e pesos rastreados; o Gitleaks varre o histórico completo |

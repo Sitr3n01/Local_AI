@@ -26,6 +26,11 @@ const (
 	// immediately creating a retry storm after four pending requests.
 	DefaultMaxQueue  = 16
 	DefaultQueueWait = 120 * time.Second
+	// DefaultQueueWaitAgent is how long a long-running agent client (Eigent)
+	// may wait for its turn. Its turns reach roughly 530 s; with two agents and
+	// an interactive request in front, 120 s guaranteed a 429 for the second
+	// agent. Fifteen minutes covers one full turn ahead plus a second one.
+	DefaultQueueWaitAgent = 900 * time.Second
 	// Time allowed for the upstream's response *headers*. Streaming requests
 	// see them immediately, so this binds only non-streaming ones - where
 	// llama-server buffers the whole completion before replying and the wait is
@@ -79,13 +84,18 @@ type Model struct {
 	ArtifactPath  string `json:"-"`
 	ArtifactBytes *int64 `json:"-"`
 
+	// ContextTokens is the context window the profile loads, in tokens. It is
+	// published as context_length on /v1/models so a client can size its
+	// prompts to the model instead of guessing; it is omitted when the manifest
+	// does not state one, never published as zero.
+	ContextTokens *int `json:"context_length,omitempty"`
+
 	// Observability only. These are reported through /api/v1/status so an
 	// operator can see which build is actually serving, and are excluded from
-	// /v1/models so the public model list stays exactly what it was.
-	Runtime       RuntimeSummary    `json:"-"`
-	ContextTokens *int              `json:"-"`
-	Profile       ProfileSummary    `json:"-"`
-	Checkpoints   CheckpointSummary `json:"-"`
+	// /v1/models so the public model list carries nothing else new.
+	Runtime     RuntimeSummary    `json:"-"`
+	Profile     ProfileSummary    `json:"-"`
+	Checkpoints CheckpointSummary `json:"-"`
 }
 
 // Capabilities are qualified model properties. A false value is never
@@ -204,10 +214,18 @@ type Config struct {
 	MaxRatio        int64
 	MaxActive       int
 	MaxQueue        int
+	// QueueWait is the longest an interactive client waits for its turn.
+	// QueueWaitAgent is the same limit for long-running agent clients (see
+	// agentClientLabels). ClientQueueWait overrides either per client label.
 	QueueWait       time.Duration
-	HeaderTimeout   time.Duration
-	ShutdownTimeout time.Duration
-	LogOutput       io.Writer
+	QueueWaitAgent  time.Duration
+	ClientQueueWait map[string]time.Duration
+	// HealthProbeShortcut answers Claude Desktop's one-token start-up probe
+	// without inference while the gate is busy. See ADR 0026.
+	HealthProbeShortcut bool
+	HeaderTimeout       time.Duration
+	ShutdownTimeout     time.Duration
+	LogOutput           io.Writer
 }
 
 func DefaultConfig() Config {
@@ -235,9 +253,12 @@ func DefaultConfig() Config {
 		MaxActive:       DefaultMaxActive,
 		MaxQueue:        DefaultMaxQueue,
 		QueueWait:       DefaultQueueWait,
+		QueueWaitAgent:  DefaultQueueWaitAgent,
 		HeaderTimeout:   DefaultHeaderTimeout,
 		ShutdownTimeout: DefaultShutdownTimeout,
 		LogOutput:       os.Stdout,
+
+		HealthProbeShortcut: true,
 	}
 }
 
@@ -263,6 +284,15 @@ func ConfigFromEnv() (Config, error) {
 		return Config{}, err
 	}
 	if cfg.QueueWait, err = envDuration("CIA_EDGE_QUEUE_WAIT", cfg.QueueWait); err != nil {
+		return Config{}, err
+	}
+	if cfg.QueueWaitAgent, err = envDuration("CIA_EDGE_QUEUE_WAIT_AGENT", cfg.QueueWaitAgent); err != nil {
+		return Config{}, err
+	}
+	if cfg.ClientQueueWait, err = envClientWaits("CIA_EDGE_QUEUE_WAIT_CLIENTS"); err != nil {
+		return Config{}, err
+	}
+	if cfg.HealthProbeShortcut, err = envBool("CIA_EDGE_HEALTH_PROBE_SHORTCUT", cfg.HealthProbeShortcut); err != nil {
 		return Config{}, err
 	}
 	if cfg.HeaderTimeout, err = envDuration("CIA_EDGE_HEADER_TIMEOUT", cfg.HeaderTimeout); err != nil {
@@ -375,8 +405,13 @@ func (c Config) Validate() error {
 	if c.MaxRatio <= 0 {
 		return errors.New("maximum compression ratio must be positive")
 	}
-	if c.MaxActive <= 0 || c.MaxQueue < 0 || c.QueueWait <= 0 {
+	if c.MaxActive <= 0 || c.MaxQueue < 0 || c.QueueWait <= 0 || c.QueueWaitAgent <= 0 {
 		return errors.New("invalid admission-control configuration")
+	}
+	for label, wait := range c.ClientQueueWait {
+		if _, ok := explicitClientLabel(label); !ok || wait <= 0 {
+			return fmt.Errorf("client queue wait %q must name a client label and a positive duration", label)
+		}
 	}
 	if c.MaxActive != 1 {
 		return errors.New("single-model lifecycle and memory admission require exactly one active inference")
@@ -414,6 +449,41 @@ func envInt(name string, fallback int) (int, error) {
 		return 0, fmt.Errorf("%s must be an integer: %w", name, err)
 	}
 	return value, nil
+}
+
+func envBool(name string, fallback bool) (bool, error) {
+	raw := strings.TrimSpace(os.Getenv(name))
+	if raw == "" {
+		return fallback, nil
+	}
+	value, err := strconv.ParseBool(raw)
+	if err != nil {
+		return false, fmt.Errorf("%s must be a boolean: %w", name, err)
+	}
+	return value, nil
+}
+
+// envClientWaits reads "label=duration,label=duration" (for example
+// "eigent=20m,opencode=3m"). Unset means no per-client override.
+func envClientWaits(name string) (map[string]time.Duration, error) {
+	raw := strings.TrimSpace(os.Getenv(name))
+	if raw == "" {
+		return nil, nil
+	}
+	waits := make(map[string]time.Duration)
+	for _, part := range strings.Split(raw, ",") {
+		label, value, found := strings.Cut(strings.TrimSpace(part), "=")
+		label = strings.ToLower(strings.TrimSpace(label))
+		if _, ok := explicitClientLabel(label); !ok || !found {
+			return nil, fmt.Errorf("%s entries must look like label=duration, got %q", name, part)
+		}
+		wait, err := time.ParseDuration(strings.TrimSpace(value))
+		if err != nil || wait <= 0 {
+			return nil, fmt.Errorf("%s: %q is not a positive duration", name, value)
+		}
+		waits[label] = wait
+	}
+	return waits, nil
 }
 
 func envDuration(name string, fallback time.Duration) (time.Duration, error) {

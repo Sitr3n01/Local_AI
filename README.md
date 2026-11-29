@@ -97,7 +97,7 @@ These are enforced in code and asserted by tests, not just documented:
 | No cloud fallback, ever | No remote upstream is reachable; route + model allowlists; outbound firewall deny rules |
 | Logs are metadata-only | Request ID, method, sanitized route, status, latency. Never prompts, bodies, headers, or tokens |
 | Bounded decompression | 16 MiB wire / 64 MiB decoded / 100:1 expansion ceiling on identity, gzip, and zstd |
-| Bounded concurrency | Defaults: one active inference, up to 16 queued, and a 120 s wait; overflow or timeout returns `429` with `Retry-After`. Bounded body reading happens before the wait and has its own concurrency limit |
+| Bounded concurrency | Defaults: one active inference and up to 16 queued, served in arrival order; the wait is 120 s, or 900 s for long-running agent clients such as Eigent. Overflow or timeout returns `429` with a `Retry-After` computed from queue position and recent service time. Bounded body reading happens before the wait and has its own concurrency limit |
 | Direct model access is authenticated | `llama-server` requires the router key file; unauthenticated inference on the dynamic port returns `401` |
 | No secrets on command lines | Supervisor injects into a process-local environment allowlist |
 | Nothing sensitive in Git | CI rejects tracked binaries and weights; Gitleaks scans full history |

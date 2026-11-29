@@ -1,6 +1,7 @@
 package edge
 
 import (
+	"container/list"
 	"context"
 	"errors"
 	"sync"
@@ -25,10 +26,30 @@ const (
 	maintenanceRetryAfterS = "30"
 )
 
+const (
+	// assumedServiceTime is what a refusal assumes one request costs until the
+	// gate has seen real ones. It is deliberately modest: an unmeasured guess
+	// should not tell a client to go away for minutes.
+	assumedServiceTime = 20 * time.Second
+	serviceSamples     = 8
+	minRetryAfter      = time.Second
+	maxRetryAfter      = 300 * time.Second
+)
+
+// gate admits inference. It is a ticketed FIFO queue: a request that cannot
+// run at once takes a ticket at the back, and a released slot is handed to the
+// ticket at the front, never to whichever goroutine happens to be scheduled
+// first. Arrival order is therefore the service order, and a ticket that gives
+// up (timeout, client gone) leaves without disturbing those behind it.
+//
+// holders, waiting and service are guarded by control. The atomics mirror the
+// counts so observers that already read them lock-free keep doing so.
 type gate struct {
-	slots    chan struct{}
-	maxQueue int64
-	wait     time.Duration
+	maxActive int
+	maxQueue  int64
+	// waits resolves how long each client may wait; a request naming no client
+	// gets the interactive limit.
+	waits    clientWaits
 	active   atomic.Int64
 	queued   atomic.Int64
 	rejected atomic.Uint64
@@ -46,18 +67,97 @@ type gate struct {
 	controlActive bool
 	draining      bool
 	drainSince    time.Time
+
+	holders []*gateTicket
+	waiting *list.List
+	service serviceTimes
+	now     func() time.Time
+}
+
+// gateRequest says who is asking. Both fields are produced by the edge itself:
+// a label from the small client alphabet and a manifest model ID. Neither can
+// carry a credential or free text.
+type gateRequest struct {
+	Client string
+	Model  string
+}
+
+type gateTicket struct {
+	request  gateRequest
+	wait     time.Duration
+	enqueued time.Time
+	started  time.Time
+	ready    chan struct{}
+	granted  bool
+	element  *list.Element
+}
+
+// gateError carries the Retry-After a refusal should advertise next to the
+// sentinel that says why. errors.Is still matches the sentinel.
+type gateError struct {
+	err        error
+	retryAfter time.Duration
+}
+
+func (e *gateError) Error() string { return e.err.Error() }
+func (e *gateError) Unwrap() error { return e.err }
+
+// retryAfterOf returns the advertised delay of a queue refusal, or zero.
+func retryAfterOf(err error) time.Duration {
+	var refusal *gateError
+	if errors.As(err, &refusal) {
+		return refusal.retryAfter
+	}
+	return 0
+}
+
+// serviceTimes is a small ring of how long recent admitted requests held the
+// slot, which is what a queued request actually waits behind.
+type serviceTimes struct {
+	samples [serviceSamples]time.Duration
+	count   int
+	next    int
+}
+
+func (s *serviceTimes) add(d time.Duration) {
+	if d <= 0 {
+		return
+	}
+	s.samples[s.next] = d
+	s.next = (s.next + 1) % serviceSamples
+	if s.count < serviceSamples {
+		s.count++
+	}
+}
+
+func (s *serviceTimes) mean() time.Duration {
+	if s.count == 0 {
+		return 0
+	}
+	var total time.Duration
+	for i := 0; i < s.count; i++ {
+		total += s.samples[i]
+	}
+	return total / time.Duration(s.count)
 }
 
 func newGate(maxActive, maxQueue int, wait time.Duration) *gate {
 	return &gate{
-		slots:     make(chan struct{}, maxActive),
+		maxActive: maxActive,
 		maxQueue:  int64(maxQueue),
-		wait:      wait,
+		waits:     clientWaits{interactive: wait},
 		queueWait: newHistogram(0.05, 0.1, 0.5, 1, 5, 15, 30, 60, 120, 300),
+		waiting:   list.New(),
+		now:       time.Now,
 	}
 }
 
+// acquire admits a request that names no client; it waits the default time.
 func (g *gate) acquire(ctx context.Context) (func(), error) {
+	return g.acquireFor(ctx, gateRequest{})
+}
+
+func (g *gate) acquireFor(ctx context.Context, request gateRequest) (func(), error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -66,44 +166,144 @@ func (g *gate) acquire(ctx context.Context) (func(), error) {
 		g.control.Unlock()
 		return nil, err
 	}
-	select {
-	case g.slots <- struct{}{}:
-		g.active.Add(1)
+	// A free slot is taken only when nobody is queued. Barging past a waiter
+	// would break arrival order; a non-empty queue normally implies a busy slot,
+	// but the check keeps the invariant independent of that.
+	if len(g.holders) < g.maxActive && g.waiting.Len() == 0 {
+		ticket := g.newTicket(request)
+		g.grantLocked(ticket)
 		g.control.Unlock()
-		return g.release, nil
-	default:
+		return g.releaser(ticket), nil
 	}
-
-	if !g.reserveQueueSlot() {
+	if int64(g.waiting.Len()) >= g.maxQueue {
 		g.rejected.Add(1)
+		retry := g.retryAfterLocked(g.waiting.Len() + 1)
 		g.control.Unlock()
-		return nil, errQueueFull
+		return nil, &gateError{err: errQueueFull, retryAfter: retry}
 	}
+	ticket := g.newTicket(request)
+	ticket.element = g.waiting.PushBack(ticket)
+	g.queued.Add(1)
 	g.control.Unlock()
 
-	queuedAt := time.Now()
-	timer := time.NewTimer(g.wait)
+	timer := time.NewTimer(ticket.wait)
 	defer timer.Stop()
 	select {
-	case g.slots <- struct{}{}:
-		g.control.Lock()
-		g.active.Add(1)
-		g.queued.Add(-1)
-		g.control.Unlock()
-		g.queueWait.observe(time.Since(queuedAt))
-		return g.release, nil
+	case <-ticket.ready:
+		g.queueWait.observe(g.now().Sub(ticket.enqueued))
+		return g.releaser(ticket), nil
 	case <-ctx.Done():
-		g.control.Lock()
-		g.queued.Add(-1)
-		g.control.Unlock()
-		return nil, ctx.Err()
+		return g.abandon(ticket, ctx.Err())
 	case <-timer.C:
-		g.timedOut.Add(1)
-		g.control.Lock()
-		g.queued.Add(-1)
-		g.control.Unlock()
-		return nil, errQueueTimeout
+		return g.abandon(ticket, errQueueTimeout)
 	}
+}
+
+func (g *gate) newTicket(request gateRequest) *gateTicket {
+	return &gateTicket{
+		request:  request,
+		wait:     g.waits.forClient(request.Client),
+		enqueued: g.now(),
+		ready:    make(chan struct{}),
+	}
+}
+
+// abandon removes a ticket that stopped waiting. If a release granted it in the
+// same instant, the ticket is in fact running: a timeout then keeps the slot
+// rather than discarding work already admitted, and a cancellation hands it
+// straight back so the next ticket is not stranded behind a request that left.
+func (g *gate) abandon(ticket *gateTicket, cause error) (func(), error) {
+	g.control.Lock()
+	if ticket.granted {
+		if errors.Is(cause, errQueueTimeout) {
+			g.control.Unlock()
+			g.queueWait.observe(g.now().Sub(ticket.enqueued))
+			return g.releaser(ticket), nil
+		}
+		g.releaseLocked(ticket)
+		g.control.Unlock()
+		return nil, cause
+	}
+	ahead := 0
+	for element := g.waiting.Front(); element != nil && element != ticket.element; element = element.Next() {
+		ahead++
+	}
+	g.waiting.Remove(ticket.element)
+	g.queued.Add(-1)
+	if !errors.Is(cause, errQueueTimeout) {
+		g.control.Unlock()
+		return nil, cause
+	}
+	g.timedOut.Add(1)
+	retry := g.retryAfterLocked(ahead + 1)
+	g.control.Unlock()
+	return nil, &gateError{err: cause, retryAfter: retry}
+}
+
+// grantLocked makes a ticket a holder and wakes it. control must be held.
+func (g *gate) grantLocked(ticket *gateTicket) {
+	ticket.granted = true
+	ticket.started = g.now()
+	g.holders = append(g.holders, ticket)
+	g.active.Add(1)
+	close(ticket.ready)
+}
+
+func (g *gate) releaser(ticket *gateTicket) func() {
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			g.control.Lock()
+			g.releaseLocked(ticket)
+			g.control.Unlock()
+		})
+	}
+}
+
+// releaseLocked frees a holder's slot and hands it to the ticket at the front
+// of the queue. control must be held.
+func (g *gate) releaseLocked(ticket *gateTicket) {
+	for index, holder := range g.holders {
+		if holder == ticket {
+			g.holders = append(g.holders[:index], g.holders[index+1:]...)
+			g.active.Add(-1)
+			g.service.add(g.now().Sub(ticket.started))
+			break
+		}
+	}
+	for len(g.holders) < g.maxActive && g.waiting.Len() > 0 {
+		next := g.waiting.Remove(g.waiting.Front()).(*gateTicket)
+		g.queued.Add(-1)
+		g.grantLocked(next)
+	}
+}
+
+// retryAfterLocked estimates when a request at the given queue position
+// (1 = next to run once the current request ends) will be served: the position
+// times the recent mean time a request holds the slot. It is an estimate, so it
+// is clamped to a range a client can act on. control must be held.
+func (g *gate) retryAfterLocked(position int) time.Duration {
+	if position < 1 {
+		position = 1
+	}
+	mean := g.service.mean()
+	if mean <= 0 {
+		mean = assumedServiceTime
+	}
+	return clampRetryAfter(time.Duration(position) * mean)
+}
+
+func clampRetryAfter(d time.Duration) time.Duration {
+	// Round up to whole seconds: Retry-After is an integer, and rounding down
+	// would invite a retry that is certain to be early.
+	d = (d + time.Second - 1) / time.Second * time.Second
+	if d < minRetryAfter {
+		return minRetryAfter
+	}
+	if d > maxRetryAfter {
+		return maxRetryAfter
+	}
+	return d
 }
 
 // admissionError requires control to be locked by the caller.
@@ -118,23 +318,12 @@ func (g *gate) admissionError() error {
 	return nil
 }
 
-func (g *gate) reserveQueueSlot() bool {
-	for {
-		queued := g.queued.Load()
-		if queued >= g.maxQueue {
-			return false
-		}
-		if g.queued.CompareAndSwap(queued, queued+1) {
-			return true
-		}
-	}
-}
-
-func (g *gate) release() {
+// busy reports whether inference is running or queued. It is a point-in-time
+// reading used only to decide whether a health probe needs the slot at all.
+func (g *gate) busy() bool {
 	g.control.Lock()
-	<-g.slots
-	g.active.Add(-1)
-	g.control.Unlock()
+	defer g.control.Unlock()
+	return len(g.holders) > 0 || g.waiting.Len() > 0
 }
 
 func (g *gate) beginControl() (func(), bool) {
@@ -211,25 +400,58 @@ func (g *gate) maintenance(now time.Time) maintenanceSnapshot {
 }
 
 func (g *gate) snapshot() gateSnapshot {
-	return gateSnapshot{
-		Active:      g.active.Load(),
-		Queued:      g.queued.Load(),
-		MaxActive:   cap(g.slots),
-		MaxQueue:    int(g.maxQueue),
-		WaitSeconds: int(g.wait / time.Second),
-		Rejected:    g.rejected.Load(),
-		TimedOut:    g.timedOut.Load(),
+	g.control.Lock()
+	defer g.control.Unlock()
+	now := g.now()
+	snapshot := gateSnapshot{
+		Active:           g.active.Load(),
+		Queued:           g.queued.Load(),
+		MaxActive:        g.maxActive,
+		MaxQueue:         int(g.maxQueue),
+		WaitSeconds:      int(g.waits.interactive / time.Second),
+		AgentWaitSeconds: int(g.waits.agent / time.Second),
+		Rejected:         g.rejected.Load(),
+		TimedOut:         g.timedOut.Load(),
+		MeanServiceMS:    g.service.mean().Milliseconds(),
 	}
+	if len(g.holders) > 0 {
+		// With one active request this is that request. Were more allowed, the
+		// longest-running holder is the one a waiting client is behind.
+		oldest := g.holders[0]
+		snapshot.ActiveClient = oldest.request.Client
+		snapshot.ActiveModel = oldest.request.Model
+		snapshot.ActiveForMS = now.Sub(oldest.started).Milliseconds()
+	}
+	if front := g.waiting.Front(); front != nil {
+		snapshot.OldestWaitMS = now.Sub(front.Value.(*gateTicket).enqueued).Milliseconds()
+	}
+	return snapshot
 }
 
+// gateSnapshot is the queue as an observer sees it. Queued is the number
+// waiting. The fields after TimedOut are additive and say, for a second
+// application, whether the server is busy for someone else and for how long;
+// none of them can carry a credential, a prompt, or a header.
 type gateSnapshot struct {
-	Active      int64  `json:"active"`
-	Queued      int64  `json:"queued"`
-	MaxActive   int    `json:"max_active"`
-	MaxQueue    int    `json:"max_queue"`
-	WaitSeconds int    `json:"wait_timeout_seconds"`
-	Rejected    uint64 `json:"rejected_total"`
-	TimedOut    uint64 `json:"timed_out_total"`
+	Active           int64  `json:"active"`
+	Queued           int64  `json:"queued"`
+	MaxActive        int    `json:"max_active"`
+	MaxQueue         int    `json:"max_queue"`
+	WaitSeconds      int    `json:"wait_timeout_seconds"`
+	AgentWaitSeconds int    `json:"agent_wait_timeout_seconds"`
+	Rejected         uint64 `json:"rejected_total"`
+	TimedOut         uint64 `json:"timed_out_total"`
+	// ActiveClient and ActiveModel name the request holding the slot and are
+	// omitted while the gate is idle. ActiveForMS is how long it has held it.
+	ActiveClient string `json:"active_client,omitempty"`
+	ActiveModel  string `json:"active_model,omitempty"`
+	ActiveForMS  int64  `json:"active_for_ms"`
+	// OldestWaitMS is how long the request at the front of the queue has been
+	// waiting; zero when nobody waits.
+	OldestWaitMS int64 `json:"oldest_wait_ms"`
+	// MeanServiceMS is the mean slot hold time of recent requests, the figure
+	// Retry-After is computed from; zero until a request has finished.
+	MeanServiceMS int64 `json:"mean_service_ms"`
 }
 
 // maintenanceSnapshot is the operator-facing view of the drain lifecycle. It

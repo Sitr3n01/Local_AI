@@ -315,7 +315,7 @@ The task installer is preview-only unless `-Apply` is supplied. It refuses to re
 ## Failure behavior
 
 - Router unavailable: edge readiness fails and inference returns `503`; it never contacts another provider.
-- Queue full or wait expired: edge returns `429` with `Retry-After`; it never swaps or downgrades the request.
+- Queue full or wait expired: edge returns `429` with a `Retry-After` computed from the request's queue position and the recent mean time a request holds the slot; it never swaps or downgrades the request. The queue is strict arrival order, and each client label has its own maximum wait: 120 s interactive, 900 s for long-running agent clients such as Eigent (ADR 0026).
 - Provider draining for maintenance: edge returns `503 maintenance_draining` with `Retry-After` for *new* inference only. Requests already admitted or queued finish normally.
 - Model checksum/resource gate fails: the model is not started.
 - Client disconnects: request context is cancelled upstream.
@@ -353,7 +353,7 @@ The task installer is preview-only unless `-Apply` is supplied. It refuses to re
 The system serves one inference at a time, and that is enforced in four
 independent places: `provider.max_loaded_models` and `parallel` are pinned to
 `1` by the manifest schema, llama-swap applies `concurrencyLimit: 1`, and the
-edge gate admits one active request with a bounded queue.
+edge gate admits one active request with a bounded, first-come-first-served queue (ADR 0026).
 
 The edge rejects `CIA_EDGE_MAX_ACTIVE` values other than `1`. A model swap
 unloads the outgoing model and rechecks actual host memory before forwarding
