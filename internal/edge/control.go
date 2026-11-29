@@ -108,6 +108,11 @@ func (s *Server) performModelControl(ctx context.Context, modelID, operation str
 	}
 	defer endControl()
 
+	// A model with tiers is loaded, switched and unloaded as the tier it runs at,
+	// or as its ceiling tier when it is not running; one without is the model
+	// itself, exactly as before tiers.
+	model = s.controlTarget(ctx, model)
+
 	activeModel := ""
 	if operation == "load" || operation == "switch" {
 		capacity, running := s.capacityFor(ctx, model)
@@ -140,12 +145,12 @@ func (s *Server) performModelControl(ctx context.Context, modelID, operation str
 	var err error
 	switch operation {
 	case "load":
-		err = s.routerOperation(operationCtx, http.MethodGet, "/upstream/"+url.PathEscape(modelID)+"/health")
+		err = s.routerOperation(operationCtx, http.MethodGet, "/upstream/"+url.PathEscape(model.routerKey())+"/health")
 	case "unload":
-		err = s.routerOperation(operationCtx, http.MethodPost, "/api/models/unload/"+url.PathEscape(modelID))
+		err = s.routerOperation(operationCtx, http.MethodPost, "/api/models/unload/"+url.PathEscape(model.routerKey()))
 	case "switch":
 		if activeModel == modelID {
-			err = s.routerOperation(operationCtx, http.MethodGet, "/upstream/"+url.PathEscape(modelID)+"/health")
+			err = s.routerOperation(operationCtx, http.MethodGet, "/upstream/"+url.PathEscape(model.routerKey())+"/health")
 		} else if err = s.routerOperation(operationCtx, http.MethodPost, "/api/models/unload"); err == nil {
 			var capacity capacityStatus
 			capacity, err = s.capacityAfterUnload(operationCtx, model)
@@ -157,7 +162,7 @@ func (s *Server) performModelControl(ctx context.Context, modelID, operation str
 				}
 			}
 			if err == nil {
-				err = s.routerOperation(operationCtx, http.MethodGet, "/upstream/"+url.PathEscape(modelID)+"/health")
+				err = s.routerOperation(operationCtx, http.MethodGet, "/upstream/"+url.PathEscape(model.routerKey())+"/health")
 			}
 		}
 	default:
@@ -263,4 +268,25 @@ func (s *Server) newRouterRequest(ctx context.Context, method, path string) (*ht
 		request.Header.Set("Authorization", "Bearer "+s.cfg.RouterToken)
 	}
 	return request, nil
+}
+
+// routerKey is the name the router knows this model, or this view of it, by.
+func (m Model) routerKey() string {
+	if m.RouterKey != "" {
+		return m.RouterKey
+	}
+	return m.ID
+}
+
+// controlTarget resolves the process an administrative operation acts on. It
+// asks the router only for a model that has tiers.
+func (s *Server) controlTarget(ctx context.Context, model Model) Model {
+	if !model.hasTiers() {
+		return model
+	}
+	snapshot := s.routerSnapshot(ctx)
+	if loaded := loadedTierOf(model, snapshot); loaded != nil {
+		return model.viewOf(*loaded)
+	}
+	return model.viewOf(model.ceilingTier())
 }

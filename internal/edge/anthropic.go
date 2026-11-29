@@ -79,6 +79,7 @@ func (s *Server) handleAnthropicMessages(w http.ResponseWriter, r *http.Request)
 		s.writeAnthropicError(w, http.StatusBadRequest, "invalid_request_error", "selected model does not support streaming")
 		return
 	}
+	hadTools := converted.hasTools
 	toolsOmitted := false
 	if !model.Capabilities.FunctionCalling {
 		if converted.requiresTools {
@@ -101,6 +102,16 @@ func (s *Server) handleAnthropicMessages(w http.ResponseWriter, r *http.Request)
 		s.answerHealthProbe(w, converted)
 		return
 	}
+	// Shaping and the context plan need the request as the model will see it.
+	// Mode comes from the tools the client sent, not from the ones this model
+	// could take, so it is decided on the original.
+	shaped := s.shape(w, r, routeAnthropic, converted.body, model, hadTools, converted.intent)
+	converted.body = shaped.Body
+	plan := s.planContext(r, model, converted.body, shaped.MaxTokens, converted.stream)
+	if facts := s.overflowBeforeQueue(plan); facts != nil {
+		s.writeOverflowAnthropic(w, overflowFromFacts(*facts))
+		return
+	}
 	release, err := s.gate.acquireFor(r.Context(), gateRequest{Client: clientLabel(r, true), Model: model.ID})
 	if err != nil {
 		s.writeAnthropicGateError(w, err)
@@ -121,23 +132,35 @@ func (s *Server) handleAnthropicMessages(w http.ResponseWriter, r *http.Request)
 		"model":               model.ID,
 		"external_alias_used": converted.clientModel != model.ID,
 	})
-	capacity, err := s.prepareInferenceCapacity(r.Context(), model)
-	if err != nil {
+	outcome := s.admitContext(r.Context(), plan)
+	if s.rejectAdmission(w, outcome, true) {
+		return
+	}
+	state := outcome.state
+	if err := s.startReload(r.Context(), state); err != nil {
+		state.endReload()
 		s.metrics.upstreamFailures.Add(1)
-		s.writeAnthropicError(w, http.StatusServiceUnavailable, "api_error", "local model unload could not be verified")
+		if r.Context().Err() != nil {
+			s.writeAnthropicError(w, 499, "api_error", "request was canceled")
+			return
+		}
+		s.writeAnthropicError(w, http.StatusServiceUnavailable, "api_error", "local inference runtime is unavailable")
 		return
 	}
-	if !capacity.Available {
-		// 400, not 503. Claude Desktop's agent retries a 5xx ten times and
-		// shows only "Solicitação falhou"; memory does not free itself in
-		// seconds, and an invalid_request_error shows the explanation at once.
-		s.writeAnthropicError(w, http.StatusBadRequest, "invalid_request_error", s.refusalText(capacity))
+	setContextHeaders(w, state.tier, state.event)
+	outbound, err := withRouterKey(converted.body, state.view, model.ID)
+	if err != nil {
+		state.endReload()
+		s.writeAnthropicError(w, http.StatusBadRequest, "invalid_request_error", "request body could not be prepared")
 		return
 	}
-	track := s.inference.begin(model, "/v1/messages", converted.stream, !capacity.ModelRunning)
+	track := s.inference.begin(state.view, "/v1/messages", converted.stream, !state.capacity.ModelRunning)
 	r = r.WithContext(withInferenceTrack(r.Context(), track))
-	defer func() { track.end(responseStatus(w), r.Context().Err() != nil) }()
-	if err := s.proxyAnthropic(w, r, converted); err != nil {
+	defer func() {
+		track.end(responseStatus(w), r.Context().Err() != nil)
+		s.learnFromTrack(track, model.ID, len(converted.body))
+	}()
+	if err := s.proxyAnthropic(w, r, converted, outbound, state); err != nil {
 		s.metrics.upstreamFailures.Add(1)
 		if !headersWritten(w) {
 			if r.Context().Err() != nil {
@@ -176,7 +199,9 @@ type convertedAnthropicRequest struct {
 	// healthProbe marks Claude Desktop's start-up reachability check; see
 	// isClaudeHealthProbe.
 	healthProbe bool
-	body        []byte
+	// intent is what the request said about reasoning (docs/adr/0027).
+	intent anthropicIntent
+	body   []byte
 }
 
 func (c *convertedAnthropicRequest) useInternalModel(model string) error {
@@ -222,6 +247,11 @@ type anthropicWireRequest struct {
 	Temperature   *float64           `json:"temperature"`
 	TopP          *float64           `json:"top_p"`
 	StopSequences []string           `json:"stop_sequences"`
+	// Thinking and OutputConfig carry what the client said about reasoning. The
+	// canonical request does not forward them; the edge reads their intent and
+	// translates it for the model (docs/adr/0027).
+	Thinking     json.RawMessage `json:"thinking"`
+	OutputConfig json.RawMessage `json:"output_config"`
 }
 
 type anthropicMessage struct {
@@ -332,7 +362,7 @@ func decodeAnthropicRequest(body []byte) (convertedAnthropicRequest, error) {
 	if err != nil {
 		return convertedAnthropicRequest{}, errors.New("encode canonical request")
 	}
-	return convertedAnthropicRequest{model: raw.Model, clientModel: raw.Model, stream: raw.Stream, hasTools: len(tools) > 0, hasToolHistory: hasToolHistory, requiresTools: requiresTools, healthProbe: isClaudeHealthProbe(raw), body: encoded}, nil
+	return convertedAnthropicRequest{model: raw.Model, clientModel: raw.Model, stream: raw.Stream, hasTools: len(tools) > 0, hasToolHistory: hasToolHistory, requiresTools: requiresTools, healthProbe: isClaudeHealthProbe(raw), intent: readAnthropicIntent(raw), body: encoded}, nil
 }
 
 // isClaudeHealthProbe recognises the request Claude Desktop sends on every
@@ -537,28 +567,32 @@ func anthropicText(raw json.RawMessage, label string) (string, error) {
 	return strings.Join(parts, ""), nil
 }
 
-func (s *Server) proxyAnthropic(w http.ResponseWriter, incoming *http.Request, converted convertedAnthropicRequest) error {
-	target := *s.upstream
-	target.Path = "/v1/chat/completions"
-	request, err := http.NewRequestWithContext(incoming.Context(), http.MethodPost, target.String(), bytes.NewReader(converted.body))
-	if err != nil {
-		return err
-	}
-	request.Header.Set("Content-Type", "application/json")
+func (s *Server) proxyAnthropic(w http.ResponseWriter, incoming *http.Request, converted convertedAnthropicRequest, body []byte, state *contextState) error {
+	accept := "application/json"
 	if converted.stream {
-		request.Header.Set("Accept", "text/event-stream")
-	} else {
-		request.Header.Set("Accept", "application/json")
+		accept = "text/event-stream"
 	}
-	request.Header.Set("X-Request-Id", w.Header().Get("X-Request-Id"))
-	request.Header.Set("User-Agent", "cia-edge/"+s.cfg.Version)
-	if s.cfg.RouterToken != "" {
-		request.Header.Set("Authorization", "Bearer "+s.cfg.RouterToken)
+	requestID := w.Header().Get("X-Request-Id")
+	send := func(payload []byte) (*http.Response, error) {
+		return s.postUpstream(incoming.Context(), "/v1/chat/completions", payload, accept, requestID)
 	}
-	response, err := s.client.Do(request)
+	response, err := send(body)
+	if state != nil {
+		state.endReload()
+	}
 	if err != nil {
 		return err
 	}
+	resolution, err := s.interceptOverflow(incoming.Context(), w, response, state, body, send, func(info overflowInfo) {
+		s.writeOverflowAnthropic(w, info)
+	})
+	if err != nil {
+		return err
+	}
+	if resolution.handled {
+		return nil
+	}
+	response = resolution.response
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		s.writeAnthropicError(w, response.StatusCode, "api_error", "local inference runtime rejected the request")
@@ -872,4 +906,41 @@ func (s *Server) writeAnthropicBodyError(w http.ResponseWriter, err error) {
 	default:
 		s.writeAnthropicError(w, http.StatusBadRequest, "invalid_request_error", "invalid request body")
 	}
+}
+
+// readAnthropicIntent reads what a /v1/messages body said about reasoning:
+// thinking.type (enabled and adaptive mean on, disabled means off) and
+// output_config.effort. A body with neither field expresses no intent, and
+// that absence is what keeps a header or a preset from turning reasoning on
+// for the small calls a client makes around its main one.
+func readAnthropicIntent(raw anthropicWireRequest) anthropicIntent {
+	intent := anthropicIntent{}
+	if rawHasText(raw.Thinking) {
+		intent.Present = true
+		var thinking struct {
+			Type string `json:"type"`
+		}
+		if json.Unmarshal(raw.Thinking, &thinking) == nil {
+			switch strings.ToLower(thinking.Type) {
+			case "enabled", "adaptive":
+				intent.Thinking = "on"
+			case "disabled":
+				intent.Thinking = "off"
+			}
+		}
+	}
+	if rawHasText(raw.OutputConfig) {
+		intent.Present = true
+		var config struct {
+			Effort string `json:"effort"`
+		}
+		if json.Unmarshal(raw.OutputConfig, &config) == nil {
+			level, off := normalizeEffort(config.Effort)
+			intent.Effort = level
+			if off != "" {
+				intent.Thinking = off
+			}
+		}
+	}
+	return intent
 }

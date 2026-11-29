@@ -51,8 +51,11 @@ type memorySnapshot struct {
 }
 
 type capacityStatus struct {
-	Admission           string   `json:"admission"`
-	Model               string   `json:"model"`
+	Admission string `json:"admission"`
+	Model     string `json:"model"`
+	// Tier names the context window this verdict is about; empty for a model
+	// judged as a whole.
+	Tier                string   `json:"tier,omitempty"`
 	ModelRunning        bool     `json:"model_running"`
 	CommitHeadroomGiB   *float64 `json:"commit_headroom_gib"`
 	RequiredCommitGiB   *float64 `json:"required_commit_gib"`
@@ -84,9 +87,9 @@ type runningResponse struct {
 }
 
 func (s *Server) capacityFor(ctx context.Context, model Model) (capacityStatus, map[string]string) {
-	running, runningErr := s.runningModels(ctx)
+	snapshot := s.routerSnapshot(ctx)
 	memory, metricErr := s.memoryStatus()
-	return capacityFrom(model, s.cfg.Models, running, runningErr, memory, metricErr), running
+	return capacityFromTiers(model, s.cfg.Models, snapshot.running, snapshot.tiers, snapshot.err, memory, metricErr), snapshot.running
 }
 
 // reclaimableFrom projects the host memory that becomes free when the router
@@ -98,14 +101,24 @@ func (s *Server) capacityFor(ctx context.Context, model Model) (capacityStatus, 
 // Only a model with a complete profile contributes. Crediting an unmeasured
 // model's footprint would be guessing in the permissive direction, which is the
 // one direction this gate must never guess in.
-func reclaimableFrom(allowed []Model, running map[string]string, target Model) memorySnapshot {
+//
+// What a loaded model releases is judged at the tier it is loaded at: a model
+// running its 32k tier gives back far less than its 128k one. The target's own
+// loaded tier counts too when the target is a different tier of the same model,
+// because growing a model unloads the smaller process first.
+func reclaimableFrom(allowed []Model, running map[string]string, loadedTier map[string]string, target Model, targetRunning bool) memorySnapshot {
 	var reclaim memorySnapshot
 	for _, candidate := range allowed {
-		if candidate.ID == target.ID {
+		if candidate.ID == target.ID && targetRunning {
 			continue
 		}
 		if _, loaded := running[candidate.ID]; !loaded {
 			continue
+		}
+		if name := loadedTier[candidate.ID]; name != "" {
+			if tier, found := candidate.tierByName(name); found {
+				candidate = candidate.viewOf(tier)
+			}
 		}
 		if len(missingProfileFields(candidate)) > 0 {
 			continue
@@ -122,9 +135,21 @@ func reclaimableFrom(allowed []Model, running map[string]string, target Model) m
 }
 
 func capacityFrom(model Model, allowed []Model, running map[string]string, runningErr error, memory memorySnapshot, metricErr error) capacityStatus {
-	_, isRunning := running[model.ID]
+	return capacityFromTiers(model, allowed, running, nil, runningErr, memory, metricErr)
+}
 
-	reclaim := reclaimableFrom(allowed, running, model)
+// capacityFromTiers is capacityFrom for a model that may be a view of one tier.
+// loadedTier names the tier each running model is loaded at; a view whose tier
+// is not the one running is not "already running" and is admitted as a load.
+func capacityFromTiers(model Model, allowed []Model, running map[string]string, loadedTier map[string]string, runningErr error, memory memorySnapshot, metricErr error) capacityStatus {
+	_, isRunning := running[model.ID]
+	if isRunning && model.Tier != "" && loadedTier != nil {
+		if name, known := loadedTier[model.ID]; known && name != model.Tier {
+			isRunning = false
+		}
+	}
+
+	reclaim := reclaimableFrom(allowed, running, loadedTier, model, isRunning)
 	if metricErr == nil && !isRunning {
 		memory.CommitGiB += reclaim.CommitGiB
 		memory.PhysicalGiB += reclaim.PhysicalGiB
@@ -133,6 +158,7 @@ func capacityFrom(model Model, allowed []Model, running map[string]string, runni
 	result := capacityStatus{
 		Admission:          "commit-headroom",
 		Model:              model.ID,
+		Tier:               model.Tier,
 		ModelRunning:       isRunning,
 		ReserveCommitGiB:   commitReserveGiB,
 		ReservePhysicalGiB: physicalReserveGiB,
@@ -338,21 +364,6 @@ func (s *Server) capacityAfterUnload(ctx context.Context, model Model) (capacity
 	return capacityFrom(model, s.cfg.Models, running, nil, memory, metricErr), nil
 }
 
-// requireCapacity refuses a model before forwarding any inference request.
-func (s *Server) requireCapacity(w http.ResponseWriter, ctx context.Context, model Model) (capacityStatus, bool) {
-	capacity, err := s.prepareInferenceCapacity(ctx, model)
-	if err != nil {
-		s.metrics.upstreamFailures.Add(1)
-		s.writeError(w, http.StatusServiceUnavailable, "upstream_unavailable", "local model unload could not be verified", "model")
-		return capacity, false
-	}
-	if capacity.Available {
-		return capacity, true
-	}
-	s.writeError(w, http.StatusServiceUnavailable, "insufficient_capacity", s.refusalText(capacity), "model")
-	return capacity, false
-}
-
 // refusalText is what a client shows for a refused model. The process table
 // is read only for a memory refusal, and only once the refusal is certain.
 func (s *Server) refusalText(capacity capacityStatus) string {
@@ -363,32 +374,61 @@ func (s *Server) refusalText(capacity capacityStatus) string {
 	return capacityRefusal(capacity, consumers)
 }
 
+// routerSnapshot is what the router reports as running, by public model ID: the
+// router's state for the process, and the tier it is loaded at. A router key is
+// <id>--<tier> for a model with tiers and the ID itself for one without; both
+// resolve to the same public model, so nothing outside this file ever sees a
+// key.
+type routerSnapshot struct {
+	running map[string]string
+	tiers   map[string]string
+	err     error
+}
+
 func (s *Server) runningModels(ctx context.Context) (map[string]string, error) {
+	snapshot := s.routerSnapshot(ctx)
+	if snapshot.err != nil {
+		return nil, snapshot.err
+	}
+	return snapshot.running, nil
+}
+
+func (s *Server) routerSnapshot(ctx context.Context) routerSnapshot {
 	request, err := s.newRouterRequest(ctx, http.MethodGet, "/running")
 	if err != nil {
-		return nil, err
+		return routerSnapshot{err: err}
 	}
 	response, err := s.client.Do(request)
 	if err != nil {
-		return nil, err
+		return routerSnapshot{err: err}
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("router running endpoint returned status %d", response.StatusCode)
+		return routerSnapshot{err: fmt.Errorf("router running endpoint returned status %d", response.StatusCode)}
 	}
 
 	var payload runningResponse
 	if err := decodeLimitedJSON(response.Body, 1<<20, &payload); err != nil {
-		return nil, err
+		return routerSnapshot{err: err}
 	}
-	running := make(map[string]string, len(payload.Running))
+	snapshot := routerSnapshot{
+		running: make(map[string]string, len(payload.Running)),
+		tiers:   make(map[string]string, len(payload.Running)),
+	}
 	for _, item := range payload.Running {
-		if _, allowed := s.allowed[item.Model]; !allowed {
-			continue
+		modelID, tier, known := routerKeyOf(s.cfg.Models, item.Model)
+		if !known {
+			if _, allowed := s.allowed[item.Model]; !allowed {
+				continue
+			}
+			modelID = item.Model
 		}
-		running[item.Model] = strings.TrimSpace(item.State)
+		snapshot.running[modelID] = strings.TrimSpace(item.State)
+		if tier != "" {
+			snapshot.tiers[modelID] = tier
+		}
 	}
-	return running, nil
+	return snapshot
 }
 
 func (s *Server) activeModel(running map[string]string) string {

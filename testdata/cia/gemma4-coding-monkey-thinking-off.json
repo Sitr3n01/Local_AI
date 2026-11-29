@@ -1,0 +1,85 @@
+{
+  "v": 1,
+  "weight_class": "light",
+  "context": {
+    "default": "auto",
+    "auto_ceiling": "256k",
+    "tiers": [
+      {
+        "name": "32k",
+        "tokens": 32768,
+        "max_output_tokens": 8192,
+        "compact_threshold_tokens": 23552,
+        "experimental": false,
+        "admissible": true
+      },
+      {
+        "name": "64k",
+        "tokens": 65536,
+        "max_output_tokens": 8192,
+        "compact_threshold_tokens": 53248,
+        "experimental": false,
+        "admissible": true
+      },
+      {
+        "name": "256k",
+        "tokens": 262144,
+        "max_output_tokens": 8192,
+        "compact_threshold_tokens": 245760,
+        "experimental": false,
+        "admissible": true
+      },
+      {
+        "name": "1024k",
+        "tokens": 1048576,
+        "max_output_tokens": 8192,
+        "compact_threshold_tokens": 1015808,
+        "experimental": true,
+        "admissible": false
+      }
+    ]
+  },
+  "reasoning": {
+    "qualified": false,
+    "thinking_toggle": false,
+    "effort_levels": []
+  },
+  "modes": {
+    "chat": {
+      "thinking": "off",
+      "effort": {
+        "default": "low",
+        "selectable": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "experimental": []
+      },
+      "set": "default",
+      "sampling": {
+        "temperature": 1,
+        "top_p": 0.95,
+        "top_k": 64
+      }
+    },
+    "agent": {
+      "thinking": "off",
+      "effort": {
+        "default": "medium",
+        "selectable": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "experimental": []
+      },
+      "set": "default",
+      "sampling": {
+        "temperature": 1,
+        "top_p": 0.95,
+        "top_k": 64
+      }
+    }
+  }
+}

@@ -77,7 +77,35 @@ No v2 listener may bind to `0.0.0.0`, `::`, a LAN address, or a public interface
   installed a `release.<environment>.json`. It reads a strict, sanitized subset:
   environment, release id, version, commit, previous release, and status. Paths
   and component hash inventories stay in the file.
+- Serves a model at one of several context tiers (ADR 0027). A model with
+  `placements` is one router process per tier, keyed `<id>--<tier>`, all
+  answering to the one public ID. Per request the edge picks the smallest tier
+  that holds the prompt (`X-CIA-Context: auto|<tier>`), reloads inside the slot
+  the request already holds, checks the target's capacity with the memory the
+  outgoing tier releases before it unloads anything, and rewrites the body's
+  `model` to the router key. A prompt the runtime refuses for length (a 400
+  before any byte of a stream) is retried once on a larger tier in the same slot,
+  and otherwise answered in the route's own overflow format. A model without
+  tiers has one implicit tier keyed by its ID and is served exactly as before;
+  `CIA_EDGE_CONTEXT_AUTO=off` does the same for every model.
+- Shapes requests before capability validation (ADR 0027): `X-CIA-Sampling` and
+  `X-CIA-Mode` choose, per request, whether the model's card fills in, overrides
+  or is absent (`apply=fill|override|none`), and thinking and effort are
+  translated to the key each chat template reads. Header values are never
+  logged; `X-CIA-Sampling-Applied` reports field names only.
 - Logs only request ID, method, sanitized route, status, and latency. Queue and failure counters are exposed separately as metrics; prompts, responses, headers, tokens, and body bytes are never logged.
+
+#### Tiers, router keys and what the edge reads of the router
+
+llama-swap is the only owner of process lifecycle, and the edge asks it three
+things about a tier: which keys are running (`GET /running`, mapped back to the
+public model and tier), to stop the running process (`POST /api/models/unload`),
+and to start one (`GET /upstream/<key>/health`, which the control plane already
+used for `load`). A model that declares no `placements` is its own key and gets
+no health call, so its process starts when the first request is forwarded. The
+ceiling tier of a model (the largest non-experimental one that passes static
+admission) is what the model-level manifest fields, `context_length` and the
+administrative `load` describe.
 
 ### `llama-swap`
 

@@ -1,7 +1,6 @@
 package edge
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -49,6 +48,9 @@ type Server struct {
 	// inference holds numbers about admitted requests for /api/v1/inference:
 	// token counts, timings, status. Never a prompt, a completion or a header.
 	inference *inferenceLog
+	// estimator learns how many body bytes one prompt token costs, per model,
+	// from the runtime's own counts (context.go).
+	estimator *ratioEstimator
 }
 
 func New(cfg Config) (*Server, error) {
@@ -96,6 +98,7 @@ func New(cfg Config) (*Server, error) {
 		gpuMemory:       gpuMemoryStatus,
 		memoryConsumers: topMemoryConsumers,
 		inference:       newInferenceLog(time.Now),
+		estimator:       newRatioEstimator(),
 	}, nil
 }
 
@@ -283,9 +286,9 @@ func (s *Server) serveData(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.writeJSON(w, http.StatusOK, struct {
-			Object string  `json:"object"`
-			Data   []Model `json:"data"`
-		}{Object: "list", Data: append([]Model(nil), s.cfg.Models...)})
+			Object string               `json:"object"`
+			Data   []openAICatalogModel `json:"data"`
+		}{Object: "list", Data: openAICatalogModels(s.cfg.Models)})
 	case "/v1/responses", "/v1/chat/completions":
 		if r.URL.RawQuery != "" {
 			s.writeError(w, http.StatusBadRequest, "invalid_request", "query parameters are not supported", "")
@@ -371,7 +374,8 @@ type claudeCatalogModel struct {
 	Capabilities          Capabilities `json:"capabilities,omitempty"`
 	AnthropicFamilyTier   string       `json:"anthropic_family_tier"`
 	MaximumInputTokenHint *int         `json:"max_input_tokens,omitempty"`
-	// ContextLength repeats the OpenAI catalog's context_length so a client
+	// ContextLength repeats the OpenAI catalog's context_length (the ceiling
+	// automatic selection grows to) so a client
 	// that reads either catalog finds the same figure under the same name.
 	ContextLength *int `json:"context_length,omitempty"`
 }
@@ -388,7 +392,7 @@ func claudeCatalogModels(models []Model) []claudeCatalogModel {
 			Capabilities:          model.Capabilities,
 			AnthropicFamilyTier:   claudeDesktopCompatibilityTier,
 			MaximumInputTokenHint: model.ContextTokens,
-			ContextLength:         model.ContextTokens,
+			ContextLength:         model.autoCeilingTokens(),
 		})
 	}
 	return result
@@ -501,9 +505,23 @@ func (s *Server) handleInference(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusNotFound, "model_not_found", "requested model is not available", "model")
 		return
 	}
+	route := routeChat
+	if r.URL.Path == "/v1/responses" {
+		route = routeResponses
+	}
+	// Shaping runs before the capability check, which is what lets a header
+	// that turns thinking off make a model that cannot reason acceptable to
+	// it, and lets the check see the effort the edge itself translated.
+	shaped := s.shape(w, r, route, body, modelConfig, false, anthropicIntent{})
+	body = shaped.Body
 	if err := validateCapabilities(r.URL.Path, body, modelConfig.Capabilities); err != nil {
 		s.metrics.invalidRequests.Add(1)
 		s.writeError(w, err.Status, err.Code, err.Message, err.Param)
+		return
+	}
+	plan := s.planContext(r, modelConfig, body, shaped.MaxTokens, requestStreams(body))
+	if facts := s.overflowBeforeQueue(plan); facts != nil {
+		s.writeOverflowOpenAI(w, overflowFromFacts(*facts), facts.Tier)
 		return
 	}
 	release, err := s.gate.acquireFor(r.Context(), gateRequest{Client: clientLabel(r, false), Model: modelConfig.ID})
@@ -516,15 +534,36 @@ func (s *Server) handleInference(w http.ResponseWriter, r *http.Request) {
 		s.metrics.inferenceDuration.observe(time.Since(admitted))
 		release()
 	}()
-	capacity, ok := s.requireCapacity(w, r.Context(), modelConfig)
-	if !ok {
+	outcome := s.admitContext(r.Context(), plan)
+	if s.rejectAdmission(w, outcome, false) {
 		return
 	}
-	track := s.inference.begin(modelConfig, r.URL.Path, requestStreams(body), !capacity.ModelRunning)
+	state := outcome.state
+	if err := s.startReload(r.Context(), state); err != nil {
+		state.endReload()
+		s.metrics.upstreamFailures.Add(1)
+		if r.Context().Err() != nil {
+			s.writeError(w, 499, "client_closed_request", "request was canceled", "")
+			return
+		}
+		s.writeError(w, http.StatusServiceUnavailable, "upstream_unavailable", "local inference runtime is unavailable", "")
+		return
+	}
+	setContextHeaders(w, state.tier, state.event)
+	outbound, err := withRouterKey(body, state.view, modelConfig.ID)
+	if err != nil {
+		state.endReload()
+		s.writeError(w, http.StatusBadRequest, "invalid_json", "request body must be a JSON object", "")
+		return
+	}
+	track := s.inference.begin(state.view, r.URL.Path, requestStreams(body), !state.capacity.ModelRunning)
 	r = r.WithContext(withInferenceTrack(r.Context(), track))
-	defer func() { track.end(responseStatus(w), r.Context().Err() != nil) }()
+	defer func() {
+		track.end(responseStatus(w), r.Context().Err() != nil)
+		s.learnFromTrack(track, modelConfig.ID, len(body))
+	}()
 
-	if err := s.proxy(w, r, body, namespaceRewrite); err != nil {
+	if err := s.proxy(w, r, outbound, namespaceRewrite, state); err != nil {
 		s.metrics.upstreamFailures.Add(1)
 		if !headersWritten(w) {
 			if errors.Is(err, context.Canceled) {
@@ -556,25 +595,38 @@ func (s *Server) reserveBody(ctx context.Context) (func(), error) {
 	}
 }
 
-func (s *Server) proxy(w http.ResponseWriter, incoming *http.Request, body []byte, namespaceRewrite *namespaceRewrite) error {
-	target := *s.upstream
-	target.Path = incoming.URL.Path
-	request, err := http.NewRequestWithContext(incoming.Context(), http.MethodPost, target.String(), bytes.NewReader(body))
+func (s *Server) proxy(w http.ResponseWriter, incoming *http.Request, body []byte, namespaceRewrite *namespaceRewrite, state *contextState) error {
+	requestID := w.Header().Get("X-Request-Id")
+	accept := incoming.Header.Get("Accept")
+	send := func(payload []byte) (*http.Response, error) {
+		return s.postUpstream(incoming.Context(), incoming.URL.Path, payload, accept, requestID)
+	}
+	response, err := send(body)
+	if state != nil {
+		// A model without tiers loads on this first request; the gate's
+		// reloading mark ends when the router has answered.
+		state.endReload()
+	}
 	if err != nil {
 		return err
 	}
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Accept", incoming.Header.Get("Accept"))
-	request.Header.Set("X-Request-Id", w.Header().Get("X-Request-Id"))
-	request.Header.Set("User-Agent", "cia-edge/"+s.cfg.Version)
-	if s.cfg.RouterToken != "" {
-		request.Header.Set("Authorization", "Bearer "+s.cfg.RouterToken)
+	tierName := ""
+	if state != nil {
+		tierName = state.tier.Name
 	}
-
-	response, err := s.client.Do(request)
+	resolution, err := s.interceptOverflow(incoming.Context(), w, response, state, body, send, func(info overflowInfo) {
+		if state != nil {
+			tierName = state.tier.Name
+		}
+		s.writeOverflowOpenAI(w, info, tierName)
+	})
 	if err != nil {
 		return err
 	}
+	if resolution.handled {
+		return nil
+	}
+	response = resolution.response
 	defer response.Body.Close()
 	upstreamBody := observeInferenceBody(incoming.Context(), response)
 
@@ -706,14 +758,21 @@ func (s *Server) serveControl(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) writeStatus(w http.ResponseWriter, r *http.Request) {
-	running, runningErr := s.runningModels(r.Context())
+	snapshot := s.routerSnapshot(r.Context())
+	running, runningErr := snapshot.running, snapshot.err
 	memory, metricErr := s.memoryStatus()
-	capacity := capacityFrom(s.publicModel(), s.cfg.Models, running, runningErr, memory, metricErr)
+	capacity := capacityFromTiers(s.publicModel(), s.cfg.Models, running, snapshot.tiers, runningErr, memory, metricErr)
 	modelStatuses := make([]map[string]any, 0, len(s.cfg.Models))
 	runtimes := make([]RuntimeSummary, 0, len(s.cfg.Models))
 	seenRuntimes := make(map[string]struct{}, len(s.cfg.Models))
+	statusModels := make([]statusModel, 0, len(s.cfg.Models))
 	for _, model := range s.cfg.Models {
-		modelCapacity := capacityFrom(model, s.cfg.Models, running, runningErr, memory, metricErr)
+		modelCapacity := capacityFromTiers(model, s.cfg.Models, running, snapshot.tiers, runningErr, memory, metricErr)
+		var loadedTier *string
+		if name, ok := snapshot.tiers[model.ID]; ok && name != "" {
+			loadedTier = &name
+		}
+		statusModels = append(statusModels, statusModel{Model: model, LoadedTier: loadedTier})
 		routerState, active := running[model.ID]
 		// A weights file that is gone or the wrong size outranks a memory
 		// verdict: no amount of headroom serves a model that is not on disk.
@@ -723,7 +782,7 @@ func (s *Server) writeStatus(w http.ResponseWriter, r *http.Request) {
 			available, reason = false, refused
 		}
 		modelStatuses = append(modelStatuses, map[string]any{
-			"id": model.ID, "available": available,
+			"id": model.ID, "available": available, "loaded_tier": loadedTier,
 			"active": active, "process_state": processState(routerState, active),
 			"reason": reason, "capacity": modelCapacity, "artifact": artifact,
 			"runtime": model.Runtime, "context_tokens": model.ContextTokens,
@@ -758,12 +817,21 @@ func (s *Server) writeStatus(w http.ResponseWriter, r *http.Request) {
 		"ready":          ready,
 		"uptime_seconds": int64(time.Since(s.startedAt) / time.Second),
 		"upstream":       map[string]any{"url": s.cfg.UpstreamURL, "reachable": upstreamReachable},
-		"models":         append([]Model(nil), s.cfg.Models...),
+		"models":         statusModels,
 		"runtimes":       runtimes,
 
 		"active_model": activeModel,
-		"gate":         s.gate.snapshot(),
-		"capacity":     capacity,
+		// How the edge is choosing context tiers and how often it had to refuse,
+		// retry or ignore a client's request. Counts only.
+		"context": map[string]any{
+			"auto":                    s.cfg.ContextAuto,
+			"overflows":               s.metrics.contextOverflows.Load(),
+			"retries":                 s.metrics.contextRetries.Load(),
+			"unknown_tier_requests":   s.metrics.contextUnknownRequests.Load(),
+			"sampling_values_dropped": s.metrics.samplingDropped.Load(),
+		},
+		"gate":     s.gate.snapshot(),
+		"capacity": capacity,
 		// Deliberately not folded into capacity: capacity is a manifest-versus-
 		// budget decision that gates admission, while this is a live driver
 		// reading that gates nothing. Merging them would make a noisy sample
@@ -807,6 +875,7 @@ func (s *Server) writeMetrics(w http.ResponseWriter) {
 	writeCounter(w, "cia_edge_queue_rejections_total", "Requests refused because the bounded queue was full.", gate.Rejected)
 	writeCounter(w, "cia_edge_queue_timeouts_total", "Requests refused after waiting for the queue timeout.", gate.TimedOut)
 	writeCounter(w, "cia_edge_health_probes_answered_total", "Claude Desktop start-up probes answered without inference because the gate was busy.", s.metrics.healthProbes.Load())
+	s.metrics.writeContextMetrics(w)
 	writeGauge(w, "cia_edge_uptime_seconds", "Seconds since this edge process started serving.", int64(time.Since(s.startedAt)/time.Second))
 
 	// Maintenance lifecycle: 0 running, 1 draining with work in flight,
@@ -1051,4 +1120,11 @@ func headersWritten(w http.ResponseWriter) bool {
 		return recorder.status != 0
 	}
 	return false
+}
+
+// statusModel is a model as /api/v1/status lists it: the catalog entry and the
+// context tier it is loaded at, or null when it is not loaded.
+type statusModel struct {
+	Model
+	LoadedTier *string `json:"loaded_tier"`
 }

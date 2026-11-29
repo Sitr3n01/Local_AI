@@ -96,6 +96,20 @@ type Model struct {
 	Runtime     RuntimeSummary    `json:"-"`
 	Profile     ProfileSummary    `json:"-"`
 	Checkpoints CheckpointSummary `json:"-"`
+
+	// Tiers are the context windows the model can be served at, ascending, each
+	// loaded as its own router process. A model that declares fewer than two has
+	// one implicit tier keyed by its own ID, so the router sees exactly what it
+	// always did. See placements.go and docs/adr/0024.
+	Tiers []Tier `json:"-"`
+	// Shaping is what request shaping needs: the sampling presets, the way
+	// thinking and effort reach the template, and the informative weight class.
+	// Nil means the manifest states none and a request is never shaped.
+	Shaping *Shaping `json:"-"`
+	// Tier and RouterKey are set only on a view of the model at one tier (see
+	// viewOf); they are empty on the configured model.
+	Tier      string `json:"-"`
+	RouterKey string `json:"-"`
 }
 
 // Capabilities are qualified model properties. A false value is never
@@ -223,9 +237,16 @@ type Config struct {
 	// HealthProbeShortcut answers Claude Desktop's one-token start-up probe
 	// without inference while the gate is busy. See ADR 0026.
 	HealthProbeShortcut bool
-	HeaderTimeout       time.Duration
-	ShutdownTimeout     time.Duration
-	LogOutput           io.Writer
+	// ContextAuto turns on adaptive context tiers. Off (CIA_EDGE_CONTEXT_AUTO=off)
+	// always loads the largest non-experimental tier, which is what every model
+	// did before tiers existed.
+	ContextAuto bool
+	// SamplingPolicy maps a client label to the apply mode its requests get when
+	// they do not state one (CIA_EDGE_SAMPLING_POLICY=eigent:override).
+	SamplingPolicy  map[string]string
+	HeaderTimeout   time.Duration
+	ShutdownTimeout time.Duration
+	LogOutput       io.Writer
 }
 
 func DefaultConfig() Config {
@@ -259,6 +280,7 @@ func DefaultConfig() Config {
 		LogOutput:       os.Stdout,
 
 		HealthProbeShortcut: true,
+		ContextAuto:         true,
 	}
 }
 
@@ -293,6 +315,12 @@ func ConfigFromEnv() (Config, error) {
 		return Config{}, err
 	}
 	if cfg.HealthProbeShortcut, err = envBool("CIA_EDGE_HEALTH_PROBE_SHORTCUT", cfg.HealthProbeShortcut); err != nil {
+		return Config{}, err
+	}
+	if cfg.ContextAuto, err = envSwitch("CIA_EDGE_CONTEXT_AUTO", cfg.ContextAuto); err != nil {
+		return Config{}, err
+	}
+	if cfg.SamplingPolicy, err = envSamplingPolicy("CIA_EDGE_SAMPLING_POLICY"); err != nil {
 		return Config{}, err
 	}
 	if cfg.HeaderTimeout, err = envDuration("CIA_EDGE_HEADER_TIMEOUT", cfg.HeaderTimeout); err != nil {
@@ -419,6 +447,11 @@ func (c Config) Validate() error {
 	if c.HeaderTimeout <= 0 || c.ShutdownTimeout <= 0 {
 		return errors.New("timeouts must be positive")
 	}
+	for label, apply := range c.SamplingPolicy {
+		if _, ok := explicitClientLabel(label); !ok || !validApplyMode(apply) {
+			return fmt.Errorf("sampling policy %q must name a client label and fill, override or none", label)
+		}
+	}
 	return nil
 }
 
@@ -461,6 +494,49 @@ func envBool(name string, fallback bool) (bool, error) {
 		return false, fmt.Errorf("%s must be a boolean: %w", name, err)
 	}
 	return value, nil
+}
+
+// envSwitch reads an on/off switch. It accepts what envBool does and also
+// on and off, which is how an operator writes CIA_EDGE_CONTEXT_AUTO=off.
+func envSwitch(name string, fallback bool) (bool, error) {
+	raw := strings.ToLower(strings.TrimSpace(os.Getenv(name)))
+	switch raw {
+	case "":
+		return fallback, nil
+	case "on", "yes":
+		return true, nil
+	case "off", "no":
+		return false, nil
+	}
+	value, err := strconv.ParseBool(raw)
+	if err != nil {
+		return false, fmt.Errorf("%s must be on or off: %w", name, err)
+	}
+	return value, nil
+}
+
+// envSamplingPolicy reads "label:apply,label:apply" (for example
+// "eigent:override"). Unset means no per-client policy.
+func envSamplingPolicy(name string) (map[string]string, error) {
+	raw := strings.TrimSpace(os.Getenv(name))
+	if raw == "" {
+		return nil, nil
+	}
+	policy := make(map[string]string)
+	for _, part := range strings.Split(raw, ",") {
+		part = strings.TrimSpace(part)
+		separator := strings.IndexAny(part, ":=")
+		if separator < 0 {
+			return nil, fmt.Errorf("%s entries must look like label:apply, got %q", name, part)
+		}
+		label := strings.ToLower(strings.TrimSpace(part[:separator]))
+		apply := strings.ToLower(strings.TrimSpace(part[separator+1:]))
+		if _, ok := explicitClientLabel(label); !ok || !validApplyMode(apply) {
+			return nil, fmt.Errorf("%s entry %q must name a client label and fill, override or none", name, part)
+		}
+		policy[label] = apply
+	}
+	return policy, nil
 }
 
 // envClientWaits reads "label=duration,label=duration" (for example

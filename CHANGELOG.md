@@ -9,8 +9,46 @@ pre-releases (`2.0.0-canary.N`).
 
 ### Added
 
+- Adaptive context tiers and request shaping in the edge (ADR 0027, Proposed;
+  the contract with the app is `CONTRATO-PERFIS.md` in IA_SH_2). A model with
+  `placements` is served at the smallest tier that holds the prompt: the edge
+  keeps a loaded tier while it fits and never shrinks it, grows to the smallest
+  tier above the estimate (with 25% of room when a load is paid for anyway) up to
+  the ceiling, and loads and unloads **per router key** (`<id>--<tier>`), checking
+  capacity with the memory the outgoing tier releases before it unloads anything.
+  `X-CIA-Context: auto|<tier>` selects (a named tier means "at least this", an
+  experimental tier is reachable only by name); responses carry
+  `X-CIA-Context-Tier`, `-Window` and `-Event` (`none|cold|switch|grow|retry-grow`).
+  A prompt the runtime refuses for length (a 400 before any SSE byte) is retried
+  once on a larger tier inside the same gate slot; otherwise it is answered as
+  `context_length_exceeded` with `n_prompt_tokens`, `n_ctx` and `tier` on the
+  OpenAI routes, and as `prompt is too long: N tokens > M maximum` on
+  `/v1/messages` (it was a generic `api_error`), which Claude compacts on. The
+  token estimate is body bytes over a per-model ratio learned from the runtime's
+  own usage. `CIA_EDGE_CONTEXT_AUTO=off` always loads the largest non-experimental
+  tier, as before. `/api/v1/status` gains `models[].loaded_tier`,
+  `gate.reloading` (`{model, tier, reason, since_ms}`) and a `context` counter
+  object; `/metrics` gains reload counts by reason and tier, a reload-time
+  histogram, overflow, retry, unknown-tier and dropped-sampling counters.
+  `GET /v1/models` (OpenAI catalog) publishes `context_length` as the auto ceiling
+  and the contract's `cia` block (tiers, reasoning levels, per-mode defaults,
+  derived from the manifest alone); the Claude catalog changes only its
+  `context_length`.
+- Request shaping from `X-CIA-Sampling: v=1, mode=, apply=fill|override|none, ...`
+  and `X-CIA-Mode`. The model's card fills the sampling a client did not send
+  (`fill`, the default), or wins over the body (`override`), or nothing is added
+  (`none`); thinking and effort are translated to what each template reads
+  (`chat_template_kwargs` keys, or `reasoning_budget_tokens`) and merged into the
+  client's own `chat_template_kwargs`. Out-of-range values are dropped and
+  counted, never refused, and the header value is never logged;
+  `X-CIA-Sampling-Applied` lists field names per source. `max_tokens` is the
+  smallest of header, body and card and never above the model's output ceiling.
+  A model without `capabilities.reasoning` can only be told thinking off.
+  `/v1/messages` now reads `thinking` and `output_config.effort`, and a request
+  with neither is never made to reason. `CIA_EDGE_SAMPLING_POLICY=eigent:override`
+  sets the default `apply` per client label.
 - Context tiers and per-model sampling profiles in the manifest (ADR 0024,
-  Proposed; first slice, the edge does not act on them yet). A model may declare
+  Proposed; first slice: the manifest, schema and generator). A model may declare
   `placements[]`: two or more windows (`32k` to `1024k`) with their own cache,
   offload, output ceiling, compaction threshold and a required resource envelope
   marked `estimated` or `measured`; the model-level fields keep describing the
@@ -85,6 +123,12 @@ pre-releases (`2.0.0-canary.N`).
 
 ### Changed
 
+- `max_tokens` (and the Responses `max_output_tokens`) is lowered to the model's
+  `max_output_tokens` on every request, and a model whose card sets a `max_tokens`
+  default gives one to a client that sent none; a client that sent no sampling now
+  receives the card's. `/v1/messages` answers a context overflow as `prompt is
+  too long`, where every upstream rejection was a generic `api_error`; other
+  rejections are unchanged.
 - `n_predict` rises to 20480 on the three Gemma 4 profiles that declare a
   reasoning budget and to 32768 on Qwen 3.6, so that every reasoning effort
   level (Gemma high 12288, Qwen 3.6 max 24576) still leaves the 8192 answer

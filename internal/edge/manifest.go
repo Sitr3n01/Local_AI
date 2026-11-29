@@ -12,8 +12,9 @@ type modelManifest struct {
 	Provider struct {
 		PublicModel string `yaml:"public_model"`
 	} `yaml:"provider"`
-	Runtimes []manifestRuntime `yaml:"runtimes"`
-	Models   []manifestModel   `yaml:"models"`
+	Runtimes         []manifestRuntime                  `yaml:"runtimes"`
+	SamplingProfiles map[string]manifestSamplingProfile `yaml:"sampling_profiles"`
+	Models           []manifestModel                    `yaml:"models"`
 }
 
 type manifestRuntime struct {
@@ -77,22 +78,35 @@ type manifestModel struct {
 	} `yaml:"resources"`
 	Capabilities Capabilities `yaml:"capabilities"`
 
-	// Context tiers and the per-model sampling and reasoning profile are parsed
-	// and not acted on yet: the manifest declares them (docs/adr/0024) and a
-	// later slice makes the edge select among them. Declaring the fields here
-	// keeps them visible to tests that read the repository manifest.
-	WeightClass     string              `yaml:"weight_class"`
-	SamplingProfile string              `yaml:"sampling_profile"`
-	Placements      []manifestPlacement `yaml:"placements"`
+	// Context tiers and the per-model sampling and reasoning profile
+	// (docs/adr/0024, 0027): the edge selects among the tiers and shapes
+	// requests with the profile.
+	WeightClass      string                          `yaml:"weight_class"`
+	SamplingProfile  string                          `yaml:"sampling_profile"`
+	ReasoningControl *manifestReasoningControl       `yaml:"reasoning_control"`
+	EffortPolicy     map[string]manifestModeOverride `yaml:"effort_policy"`
+	Placements       []manifestPlacement             `yaml:"placements"`
 }
 
-// manifestPlacement is one context tier of a model. Only identity and shape are
-// read; the overrides stay in the manifest for the generator.
+// manifestPlacement is one context tier of a model. The edge reads what it
+// needs to judge the tier (its window, its resource envelope and the fields
+// that change what it keeps in host memory); the rest stays in the manifest for
+// the generator.
 type manifestPlacement struct {
-	Name          string `yaml:"name"`
-	ContextTokens *int   `yaml:"context_tokens"`
-	Experimental  bool   `yaml:"experimental"`
-	Resources     struct {
+	Name             string `yaml:"name"`
+	ContextTokens    *int   `yaml:"context_tokens"`
+	Experimental     bool   `yaml:"experimental"`
+	CompactThreshold *int   `yaml:"compact_threshold_tokens"`
+	NPredict         *int   `yaml:"n_predict"`
+	CacheRAMMiB      *int   `yaml:"cache_ram_mib"`
+	MoEOffload       *struct {
+		CPULayers *int  `yaml:"cpu_layers"`
+		CPUAll    *bool `yaml:"cpu_all"`
+	} `yaml:"moe_offload"`
+	TensorOverrides []struct {
+		Pattern string `yaml:"pattern"`
+	} `yaml:"tensor_overrides"`
+	Resources struct {
 		PeakVRAMGiB   *float64 `yaml:"peak_vram_gib"`
 		PeakCommitGiB *float64 `yaml:"peak_commit_gib"`
 		PeakRAMGiB    *float64 `yaml:"peak_ram_gib"`
@@ -189,7 +203,18 @@ func LoadModels(path, environment string) ([]Model, string, error) {
 			ownedBy = "local"
 		}
 		moeOffload := summarizeMoEOffload(entry.MoEOffload)
+		shaping, err := buildShaping(entry, manifest.SamplingProfiles)
+		if err != nil {
+			return nil, "", errorsForManifest(err.Error())
+		}
+		offloads := len(entry.TensorOverrides) > 0 || moeOffload.Offloads()
+		tiers, err := buildTiers(entry, offloads)
+		if err != nil {
+			return nil, "", errorsForManifest(err.Error())
+		}
 		models = append(models, Model{
+			Tiers:           tiers,
+			Shaping:         shaping,
 			ID:              id,
 			Object:          "model",
 			OwnedBy:         ownedBy,
@@ -202,7 +227,7 @@ func LoadModels(path, environment string) ([]Model, string, error) {
 			PeakRAMGiB:      entry.Resources.PeakRAMGiB,
 			DeviceVRAMGiB:   deviceVRAM[strings.TrimSpace(entry.Runtime)],
 			CacheRAMMiB:     entry.CacheRAMMiB,
-			OffloadsTensors: len(entry.TensorOverrides) > 0 || moeOffload.Offloads(),
+			OffloadsTensors: offloads,
 			ArtifactPath:    strings.TrimSpace(entry.Artifact.Path),
 			ArtifactBytes:   entry.Artifact.Bytes,
 			Runtime:         runtimes[strings.TrimSpace(entry.Runtime)],

@@ -725,3 +725,20 @@ func responseStatus(w http.ResponseWriter) int {
 		}
 	}
 }
+
+// promptTokens is the runtime's own count of the prompt of a request, when it
+// reported one. Used to teach the edge's token estimate; nil until the usage
+// or the timings arrive.
+func (t *inferenceTrack) promptTokens() *int {
+	l := t.log
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if tokens := firstCount(t.usage.PromptTokens, t.usage.InputTokens); tokens != nil {
+		value := *tokens
+		return &value
+	}
+	if tokens := sumCounts(t.timings.PromptN, t.timings.CacheN); tokens != nil {
+		return tokens
+	}
+	return nil
+}

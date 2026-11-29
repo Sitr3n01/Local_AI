@@ -69,9 +69,12 @@ type gate struct {
 	drainSince    time.Time
 
 	holders []*gateTicket
-	waiting *list.List
-	service serviceTimes
-	now     func() time.Time
+	// reloading is the model load, tier switch or tier growth an admitted request
+	// is performing inside its slot, nil otherwise. Guarded by control.
+	reloading *gateReloadingState
+	waiting   *list.List
+	service   serviceTimes
+	now       func() time.Time
 }
 
 // gateRequest says who is asking. Both fields are produced by the edge itself:
@@ -413,6 +416,7 @@ func (g *gate) snapshot() gateSnapshot {
 		Rejected:         g.rejected.Load(),
 		TimedOut:         g.timedOut.Load(),
 		MeanServiceMS:    g.service.mean().Milliseconds(),
+		Reloading:        g.reloadingLocked(now),
 	}
 	if len(g.holders) > 0 {
 		// With one active request this is that request. Were more allowed, the
@@ -452,6 +456,9 @@ type gateSnapshot struct {
 	// MeanServiceMS is the mean slot hold time of recent requests, the figure
 	// Retry-After is computed from; zero until a request has finished.
 	MeanServiceMS int64 `json:"mean_service_ms"`
+	// Reloading is the model load, switch or tier growth the slot holder is
+	// waiting for, or null. The app shows it as "widening the context".
+	Reloading *reloadingSnapshot `json:"reloading"`
 }
 
 // maintenanceSnapshot is the operator-facing view of the drain lifecycle. It
@@ -475,5 +482,56 @@ func maintenanceLevel(state string) int {
 		return 2
 	default:
 		return 0
+	}
+}
+
+// gateReloadingState is a model load, a model switch or a tier growth that the
+// request holding the slot is waiting for. Model and tier come from the
+// manifest and the reason from a fixed list, so none can carry a credential, a
+// prompt or a header.
+type gateReloadingState struct {
+	Model  string
+	Tier   string
+	Reason string
+	Since  time.Time
+}
+
+// reloadingSnapshot is the observer's view of gateReloadingState. since_ms is
+// how long the reload has been going on.
+type reloadingSnapshot struct {
+	Model   string `json:"model"`
+	Tier    string `json:"tier"`
+	Reason  string `json:"reason"`
+	SinceMS int64  `json:"since_ms"`
+}
+
+// beginReload marks the slot holder as reloading and returns the function that
+// ends it. The slot is not released in between: a reload is part of the request
+// that caused it, which is what keeps arrival order intact while a model loads.
+func (g *gate) beginReload(model, tier, reason string) func() {
+	state := &gateReloadingState{Model: model, Tier: tier, Reason: reason, Since: g.now()}
+	g.control.Lock()
+	g.reloading = state
+	g.control.Unlock()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			g.control.Lock()
+			if g.reloading == state {
+				g.reloading = nil
+			}
+			g.control.Unlock()
+		})
+	}
+}
+
+// reloadingLocked reads the reload in progress. control must be held.
+func (g *gate) reloadingLocked(now time.Time) *reloadingSnapshot {
+	if g.reloading == nil {
+		return nil
+	}
+	return &reloadingSnapshot{
+		Model: g.reloading.Model, Tier: g.reloading.Tier, Reason: g.reloading.Reason,
+		SinceMS: now.Sub(g.reloading.Since).Milliseconds(),
 	}
 }

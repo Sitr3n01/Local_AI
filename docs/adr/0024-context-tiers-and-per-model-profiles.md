@@ -3,8 +3,10 @@
 ## Status
 
 Proposed, 2026-11-29. First slice: the manifest, the schema, the generator and
-the data. The edge does not act on any of it yet. Tier selection, admission per
-tier and request shaping are the next slices, and each will amend this record.
+the data. **Amended by [ADR 0027](0027-request-shaping-and-adaptive-context.md):**
+the edge now acts on all of it (tier selection, admission per tier, the overflow
+retry, the `cia` block and request shaping), while the GPU measurements that
+replace the estimates are still pending.
 
 Nothing here promotes a model. Every tier figure that was not measured is
 declared `estimated`, and an estimate is never promotion evidence under
@@ -126,4 +128,5 @@ finding, not a defect of this change.
 
 Tier selection (`X-CIA-Context`), admission per tier, the `cia` block of
 `/v1/models`, request shaping from `X-CIA-Sampling`, the context-overflow retry
-and the status fields are the following slices.
+and the status fields were the following slices; they are decided in
+[ADR 0027](0027-request-shaping-and-adaptive-context.md).

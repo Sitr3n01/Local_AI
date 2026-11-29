@@ -86,7 +86,9 @@ A third axis, physical RAM, is enforced separately against `resources.peak_ram_g
 ## Resources per context tier
 
 A model that declares `placements` (ADR 0024) carries a resource envelope per
-tier, each with `provenance: estimated|measured`. The model-level `resources`
+tier, each with `provenance: estimated|measured`. The edge admits each tier
+on its own envelope and, when it swaps one tier for another, credits only what
+the tier that is loaded releases (ADR 0027). The model-level `resources`
 describe the largest non-experimental tier and must agree with it. Measure every
 tier the way the model-level envelope is measured, below; until a tier is
 measured it stays `estimated`, and an estimated envelope is neither promotion

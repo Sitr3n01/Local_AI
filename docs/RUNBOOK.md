@@ -756,6 +756,8 @@ point the fork stops being worth its maintenance.
 | `/livez` fails | Edge process unavailable | Inspect task state and metadata-only events |
 | `/livez` passes, `/readyz` fails | Router/config/model admission unavailable | Check router task, hashes, credentials, capacity |
 | `429` | Queue or wait policy intentionally enforced. `Retry-After` is the gate's own estimate; `gate.active_client`, `active_for_ms` and `oldest_wait_ms` in `/api/v1/status` say who holds the slot and how long the front request has waited | Harness retries with backoff or operator reduces load. Long agent clients wait up to `CIA_EDGE_QUEUE_WAIT_AGENT` (900 s); override one client with `CIA_EDGE_QUEUE_WAIT_CLIENTS` |
+| `400 context_length_exceeded` (OpenAI routes) or `prompt is too long` (`/v1/messages`) | The prompt does not fit the tier that served it (`n_ctx`, `tier` in the body), and in `auto` a larger tier was tried once first or none holds it | The client trims or compacts; a manual `X-CIA-Context` is never grown. See section 14 |
+| `gate.reloading` not null in `/api/v1/status` | A model load, switch or tier growth is running inside the slot of the request at the front | Wait; the reason and tier are in the object. A reload that does not end is a stuck load: check the router task |
 | `503` | Local provider cannot serve safely | Fix local dependency; do not enable fallback |
 | `400 invalid_request_error` on `/v1/messages` naming GiB | Admission refused the model (memory, commit or VRAM) | Close what the message names or choose a smaller model; do not bypass admission |
 | Model process absent while idle | Expected lazy state | No action |
@@ -973,6 +975,54 @@ The smoke report's `peak` block is what `resources.peak_vram_gib`,
 run, not from a load-time footprint: measured on the default profile the working
 set under load was 14.24 GiB against 12.73 GiB at load, and admission control
 gates on the larger figure.
+
+## 14. Context tiers and request shaping
+
+ADR 0027. A model that declares `placements` is served at the smallest tier that
+holds the prompt and grows when it must; every model's card (sampling,
+thinking, effort) can be applied to a request. Nothing here needs an operator
+unless the roster changes or a client misbehaves.
+
+### Knobs
+
+| Knob | Default | Effect |
+|---|---|---|
+| `CIA_EDGE_CONTEXT_AUTO=off` | on | Always load the largest non-experimental tier and ignore `X-CIA-Context`: the behaviour before tiers. The first thing to try when a model loads the wrong window |
+| `CIA_EDGE_SAMPLING_POLICY=eigent:override,opencode:none` | none | Default `apply` mode per client label for requests that do not state one in `X-CIA-Sampling`. `label:none` opts a client out of the card |
+| `X-CIA-Context: auto\|<tier>` | auto | Per request. A named tier means "at least this"; an unknown name is served as auto and counted |
+| `X-CIA-Sampling` / `X-CIA-Mode` | fill | Per request; the contract is `CONTRATO-PERFIS.md` in IA_SH_2 |
+
+### Reading what happened
+
+- `/api/v1/status`: `models[].loaded_tier` (null when not loaded), `gate.reloading`
+  (`model`, `tier`, `reason` cold, switch, grow or retry-grow, `since_ms`) and
+  `context` (`auto`, `overflows`, `retries`, `unknown_tier_requests`,
+  `sampling_values_dropped`).
+- Response headers on every inference route: `X-CIA-Context-Tier`, `-Window` and
+  `-Event`; `X-CIA-Sampling-Applied` names the fields each source supplied.
+- `/metrics`: `cia_edge_context_reloads_total{reason,tier}` and
+  `cia_edge_context_reload_seconds` say how often and how long tier changes cost.
+  Many `grow` reloads in a session mean the first tier is too small for the work:
+  start it with `X-CIA-Context` or raise the cold margin's inputs (the
+  per-model ratio is learned from the first answered request).
+- `GET /v1/models` (OpenAI catalog): `context_length` is the ceiling and `cia` the
+  tiers and the card's defaults; compare it with the manifest before blaming a
+  client.
+
+### Known client behaviour
+
+- **OpenCode retries forever on `context_length_exceeded`.** The server cannot
+  change that. It needs the app's guard (the app trims or compacts before
+  re-sending); no server change is required, and a retry the edge made once on a
+  larger tier does not help a prompt that no tier holds.
+- Claude compacts on `prompt is too long`; Codex recovers on its own.
+
+### Before trusting a tier
+
+Every tier figure in the manifest is `estimated` until the GPU night measures it
+(`docs/MODEL_PROMOTION.md`, "Resources per context tier"). A refusal that names a
+tier's commit, VRAM or RAM is the arithmetic of an estimate: record the
+measurement rather than lowering the reserve.
 
 ## Safe rollback
 
