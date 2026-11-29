@@ -90,6 +90,10 @@ func TestRepositoryManifestExposesCanaryModels(t *testing.T) {
 	// candidates on the canary deployment per docs/MODEL_PROMOTION.md, so they
 	// belong to the allowlist even though no capability beyond plain chat has
 	// been demonstrated for them.
+	//
+	// Coding-Monkey (gemma4-12b-coding-monkey-q4km) is the eleventh: a candidate
+	// with every capability false, so the edge refuses all inference for it
+	// until each contract is demonstrated.
 	want := []string{
 		"gemma4-12b-qat-ud-q4xl-256k",
 		"qwen38-27b-deep-32k",
@@ -101,6 +105,7 @@ func TestRepositoryManifestExposesCanaryModels(t *testing.T) {
 		"qwen38-27b-byteshape-iq3s-128k",
 		"gemma4-26b-a4b-agentic-iq3m-128k",
 		"gemma4-12b-uncensored-q4km-256k",
+		"gemma4-12b-coding-monkey-q4km",
 	}
 	if len(models) != len(want) {
 		t.Fatalf("repository allowlist = %+v, want %d canary models", models, len(want))

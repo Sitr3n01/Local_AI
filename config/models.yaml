@@ -80,6 +80,225 @@
       }
     }
   ],
+  "sampling_profiles": {
+    "qwen38": {
+      "source": "Qwen3.8-27B publisher card: thinking and non-thinking sampling. Chat starts at low effort and agent at medium; the heavy lists lock the levels per mode.",
+      "sets": {
+        "thinking": {
+          "temperature": 1.0,
+          "top_p": 0.95,
+          "top_k": 20,
+          "min_p": 0.0,
+          "presence_penalty": 0.0,
+          "repeat_penalty": 1.0
+        },
+        "instruct": {
+          "temperature": 0.7,
+          "top_p": 0.8,
+          "top_k": 20,
+          "min_p": 0.0,
+          "presence_penalty": 1.5,
+          "repeat_penalty": 1.0
+        }
+      },
+      "modes": {
+        "chat": {
+          "set": "thinking",
+          "set_when_thinking_off": "instruct",
+          "thinking": "on",
+          "effort": {
+            "default": "low",
+            "selectable": [
+              "low"
+            ],
+            "experimental": [
+              "medium",
+              "xhigh"
+            ]
+          },
+          "max_tokens": 8192
+        },
+        "agent": {
+          "set": "thinking",
+          "set_when_thinking_off": "instruct",
+          "thinking": "on",
+          "effort": {
+            "default": "medium",
+            "selectable": [
+              "medium"
+            ],
+            "experimental": [
+              "xhigh"
+            ]
+          },
+          "max_tokens": 8192
+        }
+      }
+    },
+    "qwen36": {
+      "source": "Qwen3.6-35B-A3B publisher card: general thinking, precise coding and instruct sampling.",
+      "sets": {
+        "thinking": {
+          "temperature": 1.0,
+          "top_p": 0.95,
+          "top_k": 20,
+          "min_p": 0.0,
+          "presence_penalty": 1.5,
+          "repeat_penalty": 1.0
+        },
+        "coding": {
+          "temperature": 0.6,
+          "top_p": 0.95,
+          "top_k": 20,
+          "min_p": 0.0,
+          "presence_penalty": 0.0,
+          "repeat_penalty": 1.0
+        },
+        "instruct": {
+          "temperature": 0.7,
+          "top_p": 0.8,
+          "top_k": 20,
+          "min_p": 0.0,
+          "presence_penalty": 1.5,
+          "repeat_penalty": 1.0
+        }
+      },
+      "modes": {
+        "chat": {
+          "set": "thinking",
+          "set_when_thinking_off": "instruct",
+          "thinking": "on",
+          "effort": {
+            "default": "medium",
+            "selectable": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "experimental": [
+              "max"
+            ]
+          },
+          "max_tokens": 16384
+        },
+        "agent": {
+          "set": "coding",
+          "set_when_thinking_off": "instruct",
+          "thinking": "on",
+          "effort": {
+            "default": "medium",
+            "selectable": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "experimental": [
+              "max"
+            ]
+          },
+          "max_tokens": 16384
+        }
+      }
+    },
+    "gptoss": {
+      "source": "gpt-oss-20b publisher card: temperature 1.0 and top_p 1.0, no top_k. The harmony format always reasons; only the effort level steers it.",
+      "sets": {
+        "default": {
+          "temperature": 1.0,
+          "top_p": 1.0
+        }
+      },
+      "modes": {
+        "chat": {
+          "set": "default",
+          "thinking": "on",
+          "effort": {
+            "default": "low",
+            "selectable": [
+              "low",
+              "medium",
+              "high"
+            ]
+          }
+        },
+        "agent": {
+          "set": "default",
+          "thinking": "on",
+          "effort": {
+            "default": "medium",
+            "selectable": [
+              "low",
+              "medium",
+              "high"
+            ]
+          }
+        }
+      }
+    },
+    "gemma4": {
+      "source": "Gemma 4 publisher card: temperature 1.0, top_p 0.95, top_k 64.",
+      "sets": {
+        "default": {
+          "temperature": 1.0,
+          "top_p": 0.95,
+          "top_k": 64
+        }
+      },
+      "modes": {
+        "chat": {
+          "set": "default",
+          "thinking": "on",
+          "effort": {
+            "default": "low",
+            "selectable": [
+              "low",
+              "medium",
+              "high"
+            ]
+          }
+        },
+        "agent": {
+          "set": "default",
+          "thinking": "on",
+          "effort": {
+            "default": "medium",
+            "selectable": [
+              "low",
+              "medium",
+              "high"
+            ]
+          }
+        }
+      }
+    },
+    "gemma4_agentic": {
+      "source": "Gemma 4 26B-A4B agentic card: temperature 0.8, top_p 0.95, top_k 64, presence 0.025, no repeat penalty; agent work at high effort.",
+      "sets": {
+        "agentic": {
+          "temperature": 0.8,
+          "top_p": 0.95,
+          "top_k": 64,
+          "min_p": 0.0,
+          "presence_penalty": 0.025,
+          "repeat_penalty": 1.0
+        }
+      },
+      "modes": {
+        "agent": {
+          "set": "agentic",
+          "thinking": "on",
+          "effort": {
+            "default": "high",
+            "selectable": [
+              "low",
+              "medium",
+              "high"
+            ]
+          }
+        }
+      }
+    }
+  },
   "models": [
     {
       "id": "gemma4-12b-qat-ud-q4xl-256k",
@@ -102,7 +321,7 @@
       },
       "context_tokens": 262144,
       "max_output_tokens": 8192,
-      "n_predict": 16384,
+      "n_predict": 20480,
       "reasoning_budget": 6144,
       "reasoning_budget_message": "Thinking budget reached. Stop analysing and write the final answer now.",
       "cache_ram_mib": 4096,
@@ -129,7 +348,61 @@
         "peak_vram_gib": 9.67,
         "peak_commit_gib": 14.91,
         "peak_ram_gib": 9.94
-      }
+      },
+      "weight_class": "light",
+      "sampling_profile": "gemma4",
+      "reasoning_control": {
+        "thinking": {
+          "via": "chat_template_kwargs",
+          "key": "enable_thinking"
+        },
+        "effort": {
+          "via": "reasoning_budget",
+          "levels": {
+            "low": 2048,
+            "medium": 6144,
+            "high": 12288
+          }
+        }
+      },
+      "placements": [
+        {
+          "name": "32k",
+          "context_tokens": 32768,
+          "compact_threshold_tokens": 23552,
+          "resources": {
+            "peak_vram_gib": 8.69,
+            "peak_commit_gib": 14.91,
+            "peak_ram_gib": 9.94,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "256k",
+          "context_tokens": 262144,
+          "resources": {
+            "peak_vram_gib": 9.67,
+            "peak_commit_gib": 14.91,
+            "peak_ram_gib": 9.94,
+            "provenance": "measured"
+          }
+        },
+        {
+          "name": "1024k",
+          "context_tokens": 1048576,
+          "experimental": true,
+          "compact_threshold_tokens": 1015808,
+          "rope_scaling": "yarn",
+          "rope_scale": 4,
+          "yarn_orig_ctx": 262144,
+          "resources": {
+            "peak_vram_gib": 13.05,
+            "peak_commit_gib": 18.29,
+            "peak_ram_gib": 9.94,
+            "provenance": "estimated"
+          }
+        }
+      ]
     },
     {
       "id": "gemma4-12b-qat-ud-q4xl",
@@ -466,6 +739,23 @@
         "peak_vram_gib": 12.56,
         "peak_commit_gib": 14.32,
         "peak_ram_gib": 14.31
+      },
+      "weight_class": "heavy",
+      "sampling_profile": "qwen38",
+      "reasoning_control": {
+        "thinking": {
+          "via": "chat_template_kwargs",
+          "key": "enable_thinking"
+        },
+        "effort": {
+          "via": "chat_template_kwargs",
+          "key": "reasoning_effort",
+          "levels": {
+            "low": "low",
+            "medium": "medium",
+            "xhigh": "xhigh"
+          }
+        }
       }
     },
     {
@@ -523,7 +813,58 @@
         "peak_vram_gib": 11.39,
         "peak_commit_gib": 13.38,
         "peak_ram_gib": 13.27
-      }
+      },
+      "weight_class": "heavy",
+      "sampling_profile": "qwen38",
+      "reasoning_control": {
+        "thinking": {
+          "via": "chat_template_kwargs",
+          "key": "enable_thinking"
+        },
+        "effort": {
+          "via": "chat_template_kwargs",
+          "key": "reasoning_effort",
+          "levels": {
+            "low": "low",
+            "medium": "medium",
+            "xhigh": "xhigh"
+          }
+        }
+      },
+      "placements": [
+        {
+          "name": "32k",
+          "context_tokens": 32768,
+          "compact_threshold_tokens": 23552,
+          "resources": {
+            "peak_vram_gib": 9.7,
+            "peak_commit_gib": 13.38,
+            "peak_ram_gib": 13.27,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "64k",
+          "context_tokens": 65536,
+          "compact_threshold_tokens": 53248,
+          "resources": {
+            "peak_vram_gib": 10.27,
+            "peak_commit_gib": 13.38,
+            "peak_ram_gib": 13.27,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "128k",
+          "context_tokens": 131072,
+          "resources": {
+            "peak_vram_gib": 11.39,
+            "peak_commit_gib": 13.38,
+            "peak_ram_gib": 13.27,
+            "provenance": "measured"
+          }
+        }
+      ]
     },
     {
       "id": "qwen36-35b-a3b-huge-256k",
@@ -546,7 +887,7 @@
       },
       "context_tokens": 262144,
       "max_output_tokens": 16384,
-      "n_predict": 16384,
+      "n_predict": 32768,
       "reasoning_budget": 6144,
       "reasoning_budget_message": "Thinking budget reached. Stop analysing and write the final answer now.",
       "compact_threshold_tokens": 221184,
@@ -579,7 +920,50 @@
         "peak_vram_gib": 12.49,
         "peak_commit_gib": 20.61,
         "peak_ram_gib": 16.2
-      }
+      },
+      "weight_class": "light",
+      "sampling_profile": "qwen36",
+      "reasoning_control": {
+        "thinking": {
+          "via": "chat_template_kwargs",
+          "key": "enable_thinking"
+        },
+        "effort": {
+          "via": "reasoning_budget",
+          "levels": {
+            "low": 2048,
+            "medium": 6144,
+            "high": 12288,
+            "max": 24576
+          }
+        }
+      },
+      "placements": [
+        {
+          "name": "128k",
+          "context_tokens": 131072,
+          "compact_threshold_tokens": 90112,
+          "moe_offload": {
+            "cpu_layers": 10
+          },
+          "resources": {
+            "peak_vram_gib": 11.27,
+            "peak_commit_gib": 21.13,
+            "peak_ram_gib": 16.72,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "256k",
+          "context_tokens": 262144,
+          "resources": {
+            "peak_vram_gib": 12.49,
+            "peak_commit_gib": 20.61,
+            "peak_ram_gib": 16.2,
+            "provenance": "measured"
+          }
+        }
+      ]
     },
     {
       "id": "qwen38-27b-huge-256k",
@@ -688,7 +1072,58 @@
         "peak_vram_gib": 11.67,
         "peak_commit_gib": 13.66,
         "peak_ram_gib": 13.55
-      }
+      },
+      "weight_class": "heavy",
+      "sampling_profile": "qwen38",
+      "reasoning_control": {
+        "thinking": {
+          "via": "chat_template_kwargs",
+          "key": "enable_thinking"
+        },
+        "effort": {
+          "via": "chat_template_kwargs",
+          "key": "reasoning_effort",
+          "levels": {
+            "low": "low",
+            "medium": "medium",
+            "xhigh": "xhigh"
+          }
+        }
+      },
+      "placements": [
+        {
+          "name": "32k",
+          "context_tokens": 32768,
+          "compact_threshold_tokens": 23552,
+          "resources": {
+            "peak_vram_gib": 9.98,
+            "peak_commit_gib": 13.66,
+            "peak_ram_gib": 13.55,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "64k",
+          "context_tokens": 65536,
+          "compact_threshold_tokens": 53248,
+          "resources": {
+            "peak_vram_gib": 10.55,
+            "peak_commit_gib": 13.66,
+            "peak_ram_gib": 13.55,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "128k",
+          "context_tokens": 131072,
+          "resources": {
+            "peak_vram_gib": 11.67,
+            "peak_commit_gib": 13.66,
+            "peak_ram_gib": 13.55,
+            "provenance": "estimated"
+          }
+        }
+      ]
     },
     {
       "id": "gptoss-20b-mxfp4-128k",
@@ -742,7 +1177,49 @@
         "peak_vram_gib": 11.12,
         "peak_commit_gib": 20.31,
         "peak_ram_gib": 15.97
-      }
+      },
+      "weight_class": "light",
+      "sampling_profile": "gptoss",
+      "reasoning_control": {
+        "thinking": {
+          "via": "none"
+        },
+        "effort": {
+          "via": "chat_template_kwargs",
+          "key": "reasoning_effort",
+          "levels": {
+            "low": "low",
+            "medium": "medium",
+            "high": "high"
+          }
+        }
+      },
+      "placements": [
+        {
+          "name": "32k",
+          "context_tokens": 32768,
+          "compact_threshold_tokens": 23552,
+          "moe_offload": {
+            "cpu_layers": 4
+          },
+          "resources": {
+            "peak_vram_gib": 11.11,
+            "peak_commit_gib": 19.13,
+            "peak_ram_gib": 14.79,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "128k",
+          "context_tokens": 131072,
+          "resources": {
+            "peak_vram_gib": 11.12,
+            "peak_commit_gib": 20.31,
+            "peak_ram_gib": 15.97,
+            "provenance": "estimated"
+          }
+        }
+      ]
     },
     {
       "id": "qwen38-27b-swift15-iq3s-128k",
@@ -799,7 +1276,58 @@
         "peak_vram_gib": 11.39,
         "peak_commit_gib": 13.38,
         "peak_ram_gib": 13.27
-      }
+      },
+      "weight_class": "heavy",
+      "sampling_profile": "qwen38",
+      "reasoning_control": {
+        "thinking": {
+          "via": "chat_template_kwargs",
+          "key": "enable_thinking"
+        },
+        "effort": {
+          "via": "chat_template_kwargs",
+          "key": "reasoning_effort",
+          "levels": {
+            "low": "low",
+            "medium": "medium",
+            "xhigh": "xhigh"
+          }
+        }
+      },
+      "placements": [
+        {
+          "name": "32k",
+          "context_tokens": 32768,
+          "compact_threshold_tokens": 23552,
+          "resources": {
+            "peak_vram_gib": 9.7,
+            "peak_commit_gib": 13.38,
+            "peak_ram_gib": 13.27,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "64k",
+          "context_tokens": 65536,
+          "compact_threshold_tokens": 53248,
+          "resources": {
+            "peak_vram_gib": 10.27,
+            "peak_commit_gib": 13.38,
+            "peak_ram_gib": 13.27,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "128k",
+          "context_tokens": 131072,
+          "resources": {
+            "peak_vram_gib": 11.39,
+            "peak_commit_gib": 13.38,
+            "peak_ram_gib": 13.27,
+            "provenance": "estimated"
+          }
+        }
+      ]
     },
     {
       "id": "qwen38-27b-byteshape-iq3s-128k",
@@ -856,7 +1384,58 @@
         "peak_vram_gib": 11.39,
         "peak_commit_gib": 13.38,
         "peak_ram_gib": 13.27
-      }
+      },
+      "weight_class": "heavy",
+      "sampling_profile": "qwen38",
+      "reasoning_control": {
+        "thinking": {
+          "via": "chat_template_kwargs",
+          "key": "enable_thinking"
+        },
+        "effort": {
+          "via": "chat_template_kwargs",
+          "key": "reasoning_effort",
+          "levels": {
+            "low": "low",
+            "medium": "medium",
+            "xhigh": "xhigh"
+          }
+        }
+      },
+      "placements": [
+        {
+          "name": "32k",
+          "context_tokens": 32768,
+          "compact_threshold_tokens": 23552,
+          "resources": {
+            "peak_vram_gib": 9.7,
+            "peak_commit_gib": 13.38,
+            "peak_ram_gib": 13.27,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "64k",
+          "context_tokens": 65536,
+          "compact_threshold_tokens": 53248,
+          "resources": {
+            "peak_vram_gib": 10.27,
+            "peak_commit_gib": 13.38,
+            "peak_ram_gib": 13.27,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "128k",
+          "context_tokens": 131072,
+          "resources": {
+            "peak_vram_gib": 11.39,
+            "peak_commit_gib": 13.38,
+            "peak_ram_gib": 13.27,
+            "provenance": "estimated"
+          }
+        }
+      ]
     },
     {
       "id": "gemma4-26b-a4b-agentic-iq3m-128k",
@@ -879,7 +1458,7 @@
       },
       "context_tokens": 131072,
       "max_output_tokens": 8192,
-      "n_predict": 16384,
+      "n_predict": 20480,
       "reasoning_budget": 6144,
       "reasoning_budget_message": "Thinking budget reached. Stop analysing and write the final answer now.",
       "compact_threshold_tokens": 114688,
@@ -912,7 +1491,46 @@
         "peak_vram_gib": 11.05,
         "peak_commit_gib": 18.03,
         "peak_ram_gib": 13.03
-      }
+      },
+      "weight_class": "light",
+      "sampling_profile": "gemma4_agentic",
+      "reasoning_control": {
+        "thinking": {
+          "via": "chat_template_kwargs",
+          "key": "enable_thinking"
+        },
+        "effort": {
+          "via": "reasoning_budget",
+          "levels": {
+            "low": 2048,
+            "medium": 6144,
+            "high": 12288
+          }
+        }
+      },
+      "placements": [
+        {
+          "name": "64k",
+          "context_tokens": 65536,
+          "compact_threshold_tokens": 53248,
+          "resources": {
+            "peak_vram_gib": 10.39,
+            "peak_commit_gib": 18.03,
+            "peak_ram_gib": 13.03,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "128k",
+          "context_tokens": 131072,
+          "resources": {
+            "peak_vram_gib": 11.05,
+            "peak_commit_gib": 18.03,
+            "peak_ram_gib": 13.03,
+            "provenance": "estimated"
+          }
+        }
+      ]
     },
     {
       "id": "gemma4-12b-uncensored-q4km-256k",
@@ -935,7 +1553,7 @@
       },
       "context_tokens": 262144,
       "max_output_tokens": 8192,
-      "n_predict": 16384,
+      "n_predict": 20480,
       "reasoning_budget": 6144,
       "reasoning_budget_message": "Thinking budget reached. Stop analysing and write the final answer now.",
       "cache_ram_mib": 4096,
@@ -963,7 +1581,182 @@
         "peak_vram_gib": 10.29,
         "peak_commit_gib": 15.53,
         "peak_ram_gib": 10.56
-      }
+      },
+      "weight_class": "light",
+      "sampling_profile": "gemma4",
+      "reasoning_control": {
+        "thinking": {
+          "via": "chat_template_kwargs",
+          "key": "enable_thinking"
+        },
+        "effort": {
+          "via": "reasoning_budget",
+          "levels": {
+            "low": 2048,
+            "medium": 6144,
+            "high": 12288
+          }
+        }
+      },
+      "placements": [
+        {
+          "name": "32k",
+          "context_tokens": 32768,
+          "compact_threshold_tokens": 23552,
+          "resources": {
+            "peak_vram_gib": 9.31,
+            "peak_commit_gib": 15.53,
+            "peak_ram_gib": 10.56,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "256k",
+          "context_tokens": 262144,
+          "resources": {
+            "peak_vram_gib": 10.29,
+            "peak_commit_gib": 15.53,
+            "peak_ram_gib": 10.56,
+            "provenance": "estimated"
+          }
+        }
+      ]
+    },
+    {
+      "id": "gemma4-12b-coding-monkey-q4km",
+      "display_name": "Gemma 4 12B Coding-Monkey | Q4_K_M | coding LoRA",
+      "state": "candidate",
+      "deployments": [
+        "canary"
+      ],
+      "runtime": "unsloth-runtime-candidate",
+      "artifact": {
+        "path": "C:\\IA\\models\\Coding-Monkey-Gemma-GGUF\\gemma-coder-Q4_K_M.gguf",
+        "bytes": 7381383328,
+        "sha256": "F6ED4F8A9C851CD8B96832FB4831FE790F0C9580665BF0CA5833D151BFEB9057"
+      },
+      "source": {
+        "repository": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
+        "revision": "4d94f0b9b9ff997cdce5b93318a73437f17d726e",
+        "filename": "gemma-coder-Q4_K_M.gguf",
+        "license": "Apache-2.0"
+      },
+      "context_tokens": 262144,
+      "max_output_tokens": 8192,
+      "n_predict": 20480,
+      "reasoning_budget": 6144,
+      "reasoning_budget_message": "Thinking budget reached. Stop analysing and write the final answer now.",
+      "cache_ram_mib": 4096,
+      "ctx_checkpoints": 32,
+      "checkpoint_min_step": 8192,
+      "cache_idle_slots": true,
+      "cache_type_k": "q4_0",
+      "cache_type_v": "q4_0",
+      "parallel": 1,
+      "batch_size": 2048,
+      "ubatch_size": 512,
+      "gpu_layers": 99,
+      "jinja": true,
+      "reasoning": "auto",
+      "context_shift": false,
+      "capabilities": {
+        "responses": false,
+        "chat_completions": true,
+        "streaming": true,
+        "function_calling": false,
+        "structured_output": false,
+        "reasoning": false
+      },
+      "resources": {
+        "peak_vram_gib": 10.29,
+        "peak_commit_gib": 15.53,
+        "peak_ram_gib": 10.56
+      },
+      "weight_class": "light",
+      "sampling_profile": "gemma4",
+      "effort_policy": {
+        "chat": {
+          "default": "low",
+          "selectable": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "thinking": "off"
+        },
+        "agent": {
+          "default": "medium",
+          "selectable": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "thinking": "off"
+        }
+      },
+      "reasoning_control": {
+        "thinking": {
+          "via": "chat_template_kwargs",
+          "key": "enable_thinking"
+        },
+        "effort": {
+          "via": "reasoning_budget",
+          "levels": {
+            "low": 2048,
+            "medium": 6144,
+            "high": 12288
+          }
+        }
+      },
+      "placements": [
+        {
+          "name": "32k",
+          "context_tokens": 32768,
+          "compact_threshold_tokens": 23552,
+          "resources": {
+            "peak_vram_gib": 9.31,
+            "peak_commit_gib": 15.53,
+            "peak_ram_gib": 10.56,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "64k",
+          "context_tokens": 65536,
+          "compact_threshold_tokens": 53248,
+          "resources": {
+            "peak_vram_gib": 9.45,
+            "peak_commit_gib": 15.53,
+            "peak_ram_gib": 10.56,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "256k",
+          "context_tokens": 262144,
+          "resources": {
+            "peak_vram_gib": 10.29,
+            "peak_commit_gib": 15.53,
+            "peak_ram_gib": 10.56,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "1024k",
+          "context_tokens": 1048576,
+          "experimental": true,
+          "compact_threshold_tokens": 1015808,
+          "rope_scaling": "yarn",
+          "rope_scale": 4,
+          "yarn_orig_ctx": 262144,
+          "resources": {
+            "peak_vram_gib": 13.67,
+            "peak_commit_gib": 18.91,
+            "peak_ram_gib": 10.56,
+            "provenance": "estimated"
+          }
+        }
+      ]
     }
   ]
 }

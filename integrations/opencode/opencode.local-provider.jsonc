@@ -113,6 +113,16 @@
             "context": 262144,
             "output": 8192
           }
+        },
+        "gemma4-12b-coding-monkey-q4km": {
+          "name": "Gemma 4 12B Coding-Monkey | Q4_K_M | coding LoRA",
+          "tool_call": false,
+          "reasoning": false,
+          "attachment": false,
+          "limit": {
+            "context": 262144,
+            "output": 8192
+          }
         }
       }
     }
