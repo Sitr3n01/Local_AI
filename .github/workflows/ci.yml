@@ -38,6 +38,7 @@ jobs:
           ./scripts/v2/Test-V2HarnessConfig.ps1
           ./scripts/v2/Test-V2ConfigGeneration.ps1
           ./scripts/v2/Test-V2ScriptEntryPoints.ps1
+          ./scripts/v2/Test-V2RequestShaping.ps1
 
       # Pure-Python, no server, no toolchain, sub-second. They guard the
       # qualification generation budget and the tool-argument contract -- the
@@ -46,7 +47,9 @@ jobs:
       # test also pins the effective generation ceiling min(max_tokens,
       # n_predict), the deployment/constrained/expanded classification, and the
       # invariant that a retention probe never requests more than the context
-      # window has left.
+      # window has left. The shaping test pins that every request sends
+      # apply=none and one fixed tier, and that a request the edge served from
+      # another tier or with the card's sampling is marked invalid (card S9).
       - name: Qualification budget and tool-grading self-tests
         shell: pwsh
         run: |
@@ -54,6 +57,7 @@ jobs:
           python ./scripts/v2/eval/test_tool_grading.py
           python ./scripts/v2/eval/test_responses_contract.py
           python ./scripts/v2/eval/test_edge_overhead.py
+          python ./scripts/v2/eval/test_cia_shaping.py
 
       - name: Production artifact store self-test
         shell: pwsh

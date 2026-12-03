@@ -17,6 +17,12 @@ nothing about the others.
 Model-independent by construction: no probe asserts on wording, only on the
 shape of the response. `--alias` names whichever model the endpoint serves.
 
+Every request sends `X-CIA-Sampling: v=1, apply=none` and one fixed
+`X-CIA-Context` tier (`--context-tier`, else the largest non-experimental
+placement of `--alias` in the manifest; see cia_shaping.py). Each probe records
+the tier and sampling the edge reports, and a probe served from another tier or
+with the card's sampling makes the run INVALID rather than PASS or FAIL.
+
 Run:
   python edge_contract.py --base-url http://127.0.0.1:19399 --alias mymodel \
       --out edge-contract.json
@@ -31,22 +37,28 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import cia_shaping as SH  # noqa: E402
+
 
 # --------------------------------------------------------------------------
 # transport
 # --------------------------------------------------------------------------
 
 class Endpoint:
-    def __init__(self, base_url, alias, api_key=None, timeout=900):
+    def __init__(self, base_url, alias, api_key=None, timeout=900, context_tier=None):
         self.base = base_url.rstrip("/")
         self.alias = alias
         self.api_key = api_key
         self.timeout = timeout
+        self.shaping = SH.Recorder(context_tier)
 
     def _headers(self):
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = "Bearer %s" % self.api_key
+        headers.update(self.shaping.headers())
         return headers
 
     def post(self, path, payload, timeout=None):
@@ -63,9 +75,11 @@ class Endpoint:
             with urllib.request.urlopen(request, timeout=timeout or self.timeout) as response:
                 raw = response.read().decode("utf-8", "replace")
                 status = response.status
+                self.shaping.observe(response.headers, status=status, path=path)
         except urllib.error.HTTPError as exc:
             raw = exc.read().decode("utf-8", "replace")
             status = exc.code
+            self.shaping.observe(exc.headers, status=status, path=path)
         try:
             return status, json.loads(raw), raw
         except Exception:
@@ -102,6 +116,8 @@ class Endpoint:
             conn.request("POST", "/v1/chat/completions",
                          body=json.dumps(payload).encode("utf-8"), headers=self._headers())
             response = conn.getresponse()
+            self.shaping.observe(response.headers, status=response.status,
+                                 path="/v1/chat/completions")
             if response.status != 200:
                 return {"status": response.status, "chunks": 0, "done": False,
                         "aborted": False, "body": response.read().decode("utf-8", "replace")[:800]}
@@ -516,14 +532,29 @@ def main():
     parser.add_argument("--timeout", type=int, default=900)
     parser.add_argument("--api-key-file", default="")
     parser.add_argument("--only", default="", help="comma-separated probe ids")
+    parser.add_argument("--context-tier", default="",
+                        help="the one tier sent in X-CIA-Context (for example 64k); "
+                             "default: the largest non-experimental placement of "
+                             "--alias in the manifest, none without placements")
+    parser.add_argument("--manifest", default="",
+                        help="manifest the default tier is read from; default: "
+                             "config/models.yaml of this repository")
     args = parser.parse_args()
+
+    try:
+        shaping = SH.resolve_context_tier(args.alias, args.context_tier, args.manifest or None)
+    except (SH.TierError, OSError, ValueError) as exc:
+        parser.error("--context-tier: %s" % exc)
 
     api_key = None
     if args.api_key_file:
         with open(args.api_key_file, encoding="utf-8") as handle:
             api_key = handle.read().strip()
 
-    endpoint = Endpoint(args.base_url, args.alias, api_key=api_key, timeout=args.timeout)
+    endpoint = Endpoint(args.base_url, args.alias, api_key=api_key, timeout=args.timeout,
+                        context_tier=shaping["tier"])
+    print("shaping: %s, X-CIA-Context: %s (%s)"
+          % (SH.SAMPLING_NONE, shaping["tier"] or "not sent", shaping["source"]), flush=True)
     base = {"model": args.alias, "max_tokens": args.max_tokens,
             "temperature": args.temperature, "stream": False}
 
@@ -540,6 +571,7 @@ def main():
 
     graded = 0
     passed = 0
+    invalid = 0
     for name, probe in PROBES:
         if only and name not in only:
             continue
@@ -550,6 +582,11 @@ def main():
             result = {"passed": False, "error": "%s: %s" % (type(exc).__name__, exc)}
         result["seconds"] = round(time.time() - started, 1)
         result["informational"] = name in INFORMATIONAL
+        # Every request the probe made, and nothing else: probes run one at a
+        # time and each takes what it produced.
+        result["context_shaping"] = endpoint.shaping.take()
+        result["measurement_valid"] = result["context_shaping"]["valid"]
+        invalid += 0 if result["measurement_valid"] else 1
         report["probes"][name] = result
         if name not in INFORMATIONAL:
             graded += 1
@@ -557,11 +594,21 @@ def main():
             verdict = "PASS" if result.get("passed") else "FAIL"
         else:
             verdict = "INFO"
-        print("  %-24s %-4s %5.1fs" % (name, verdict, result["seconds"]), flush=True)
+        if not result["measurement_valid"]:
+            verdict = "INVALID"
+        print("  %-24s %-7s %5.1fs" % (name, verdict, result["seconds"]), flush=True)
 
     report["graded"] = graded
     report["passed"] = passed
-    report["verdict"] = "PASS" if graded and passed == graded else "FAIL"
+    report["invalid_measurements"] = invalid
+    report["context_shaping"] = SH.run_record(shaping, endpoint.shaping.all())
+    report["measurement_valid"] = report["context_shaping"]["valid"]
+    # A probe the edge served from another tier, or with the card's sampling,
+    # did not measure what was asked; neither PASS nor FAIL would be true.
+    if not report["measurement_valid"]:
+        report["verdict"] = "INVALID"
+    else:
+        report["verdict"] = "PASS" if graded and passed == graded else "FAIL"
 
     directory = os.path.dirname(os.path.abspath(args.out))
     if directory:
@@ -570,6 +617,8 @@ def main():
         json.dump(report, handle, indent=2)
     print("")
     print("%s  %d/%d graded probes  ->  %s" % (report["verdict"], passed, graded, args.out))
+    if not report["measurement_valid"]:
+        print("INVALID MEASUREMENT: %s" % "; ".join(report["context_shaping"]["invalid_reasons"]))
     return 0 if report["verdict"] == "PASS" else 1
 
 

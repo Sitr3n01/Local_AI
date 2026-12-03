@@ -86,6 +86,9 @@ def quality_table(root):
             "pressure": (d.get("gpu_pressure") or {}).get("state"),
             "load_s": d.get("load_seconds"),
             "failure": d.get("failure"),
+            # None for a report that predates fixed request shaping (card S9).
+            "measurement_valid": ev.get("measurement_valid"),
+            "shaping": ev.get("context_shaping") or {},
             "per_task": {r["id"]: {
                 "passed": r.get("passed"),
                 "no_answer": r.get("no_answer"),
@@ -175,6 +178,11 @@ def print_text(root):
             (q["model_bytes"] or 0) / (1024 ** 3)))
         if q["failure"]:
             print("   FAILURE: %s" % q["failure"])
+        if q["measurement_valid"] is False:
+            print("   INVALID MEASUREMENT (asked for %s, served by %s): %s" % (
+                q["shaping"].get("requested_tier") or "no tier",
+                ", ".join(q["shaping"].get("served_tiers") or []) or "-",
+                "; ".join(q["shaping"].get("invalid_reasons") or [])))
         print("   coding  %s/%s pass   (no_answer %s, truncated %s)" % (
             q["coding_passed"], q["coding_total"], q["coding_no_answer"], q["coding_truncated"]))
         for tid, t in q["per_task"].items():

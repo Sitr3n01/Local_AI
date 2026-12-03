@@ -33,6 +33,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import cia_shaping as SH            # noqa: E402
 import coding_tasks as CT           # noqa: E402
 import fixture_corpus as FC         # noqa: E402
 
@@ -42,14 +43,39 @@ import fixture_corpus as FC         # noqa: E402
 # --------------------------------------------------------------------------
 
 class Server:
-    def __init__(self, base_url, alias, timeout=1800, capture_dir=None):
+    def __init__(self, base_url, alias, timeout=1800, capture_dir=None, context_tier=None):
         self.base = base_url.rstrip("/")
         self.alias = alias
         self.timeout = timeout
         self.capture_dir = capture_dir
         self.request_counter = 0
+        # Every request carries X-CIA-Sampling: v=1, apply=none and, when the
+        # run has one, a fixed X-CIA-Context (cia_shaping.py). A direct
+        # llama-server ignores both; through the edge they keep the card's
+        # sampling and the automatic tier out of the measurement.
+        self.shaping = SH.Recorder(context_tier)
 
-    def _capture(self, path, payload, raw_text, parsed, tag=None):
+    def _headers(self, json_body=True):
+        headers = {"Content-Type": "application/json"} if json_body else {}
+        headers.update(self.shaping.headers())
+        return headers
+
+    def _get(self, path, timeout):
+        req = urllib.request.Request(self.base + path, headers=self._headers(json_body=False))
+        return urllib.request.urlopen(req, timeout=timeout)
+
+    def _open(self, path, data, timeout, tag=None):
+        """POSTs and records the shaping the response reports, error or not."""
+        req = urllib.request.Request(self.base + path, data=data, headers=self._headers())
+        try:
+            resp = urllib.request.urlopen(req, timeout=timeout or self.timeout)
+        except urllib.error.HTTPError as exc:
+            self.shaping.observe(exc.headers, status=exc.code, path=path, tag=tag)
+            raise
+        observation = self.shaping.observe(resp.headers, status=resp.status, path=path, tag=tag)
+        return resp, observation
+
+    def _capture(self, path, payload, raw_text, parsed, tag=None, shaping=None):
         if not self.capture_dir:
             return
         self.request_counter += 1
@@ -59,32 +85,30 @@ class Server:
             self.capture_dir, "%04d-%s.json" % (self.request_counter, safe_tag[:80]))
         record = {
             "path": path,
+            "request_headers": self.shaping.headers(),
             "request_payload": payload,
             "raw_wire_response_text": raw_text,
             "raw_wire_response_json": parsed,
+            "context_shaping": shaping,
         }
         with open(out_path, "w", encoding="utf-8") as handle:
             json.dump(record, handle, indent=2, ensure_ascii=False, default=str)
 
     def _post(self, path, payload, timeout=None, tag=None):
         data = json.dumps(payload).encode("utf-8")
-        req = urllib.request.Request(
-            self.base + path, data=data,
-            headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=timeout or self.timeout) as resp:
+        resp, observation = self._open(path, data, timeout, tag=tag)
+        with resp:
             raw_text = resp.read().decode("utf-8", errors="replace")
             parsed = json.loads(raw_text)
-            self._capture(path, payload, raw_text, parsed, tag=tag)
+            self._capture(path, payload, raw_text, parsed, tag=tag, shaping=observation)
             return parsed
 
-    def _post_stream(self, path, payload, timeout=None):
+    def _post_stream(self, path, payload, timeout=None, tag=None):
         data = json.dumps(payload).encode("utf-8")
-        req = urllib.request.Request(
-            self.base + path, data=data,
-            headers={"Content-Type": "application/json"})
         chunks = 0
         done = False
-        with urllib.request.urlopen(req, timeout=timeout or self.timeout) as resp:
+        resp, _ = self._open(path, data, timeout, tag=tag)
+        with resp:
             for raw in resp:
                 line = raw.decode("utf-8", errors="replace").strip()
                 if not line.startswith("data:"):
@@ -101,7 +125,7 @@ class Server:
         deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
             try:
-                with urllib.request.urlopen(self.base + "/health", timeout=5) as resp:
+                with self._get("/health", timeout=5) as resp:
                     if json.loads(resp.read().decode("utf-8")).get("status") == "ok":
                         return True
             except Exception:
@@ -113,7 +137,7 @@ class Server:
 
     def props(self):
         try:
-            with urllib.request.urlopen(self.base + "/props", timeout=30) as resp:
+            with self._get("/props", timeout=30) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except Exception:
             return {}
@@ -183,7 +207,7 @@ class Server:
             "parsed_message": message,
         }
 
-    def stream_chat(self, messages, max_tokens=128, temperature=0.0, timeout=None):
+    def stream_chat(self, messages, max_tokens=128, temperature=0.0, timeout=None, tag=None):
         payload = {
             "model": self.alias,
             "messages": messages,
@@ -193,7 +217,7 @@ class Server:
             "seed": 20260821,
             "stream": True,
         }
-        return self._post_stream("/v1/chat/completions", payload, timeout=timeout)
+        return self._post_stream("/v1/chat/completions", payload, timeout=timeout, tag=tag)
 
 
 # --------------------------------------------------------------------------
@@ -591,6 +615,23 @@ def classify_coding_failure(task, passed, constraint_ok, no_answer, truncated, d
 # suites
 # --------------------------------------------------------------------------
 
+def shaped(server, row):
+    """Attaches the shaping of the requests behind `row` and returns the row.
+
+    Rows are built strictly after their own requests and before the next row's,
+    so "every inference request since the previous row" is exactly this row's.
+    A row the edge served from another tier, or with the card's sampling, keeps
+    its score but says it is not a valid measurement of the requested cell.
+    """
+    row["context_shaping"] = server.shaping.take()
+    row["measurement_valid"] = row["context_shaping"]["valid"]
+    return row
+
+
+def invalid_count(rows):
+    return sum(1 for row in rows if row.get("measurement_valid") is False)
+
+
 def run_coding(server, workdir, only=None, max_tokens_override=0, temperature=0.0,
                seed=20260821, system_policy="current", strict_tool_policy=False,
                tasks=None, suite_name="coding"):
@@ -610,12 +651,12 @@ def run_coding(server, workdir, only=None, max_tokens_override=0, temperature=0.
             # Tagged, because an untagged transport failure in this list is
             # indistinguishable from a model that answered badly.
             taxonomy = classify_request_exception(exc)
-            results.append({"id": task["id"], "family": task["family"],
-                            "lang": task["lang"], "passed": False,
-                            "compiled_or_ran": False, "no_answer": False,
-                            "truncated": False, "request_failed": True,
-                            "error": "request failed: %s" % exc,
-                            "failure_taxonomy": taxonomy})
+            results.append(shaped(server, {"id": task["id"], "family": task["family"],
+                                           "lang": task["lang"], "passed": False,
+                                           "compiled_or_ran": False, "no_answer": False,
+                                           "truncated": False, "request_failed": True,
+                                           "error": "request failed: %s" % exc,
+                                           "failure_taxonomy": taxonomy}))
             print("  %-6s %-24s %-9s (%s)"
                   % (suite_name, task["id"], "REQ-FAIL", taxonomy[0]), flush=True)
             continue
@@ -662,6 +703,7 @@ def run_coding(server, workdir, only=None, max_tokens_override=0, temperature=0.
         })
         results[-1]["failure_taxonomy"] = classify_coding_failure(
             task, bool(passed), constraint_ok, no_answer, truncated, detail, code)
+        shaped(server, results[-1])
         verdict = "PASS" if results[-1]["passed"] else ("NO-ANSWER" if no_answer else "FAIL")
         print("  %-6s %-24s %-9s (%d out tok, %d reasoning chars)"
               % (suite_name, task["id"], verdict, results[-1]["output_tokens"] or 0,
@@ -731,7 +773,7 @@ def run_chat_smoke(server, temperature=0.0, seed=20260821, system_policy="curren
     results = []
 
     def add(row):
-        results.append(row)
+        results.append(shaped(server, row))
         print("  chat   %-24s %s" % (row["id"], "PASS" if row["passed"] else "FAIL"),
               flush=True)
 
@@ -768,7 +810,7 @@ def run_chat_smoke(server, temperature=0.0, seed=20260821, system_policy="curren
     try:
         streamed = server.stream_chat(
             [{"role": "user", "content": "Count from one to five, one number per line."}],
-            max_tokens=128, timeout=300)
+            max_tokens=128, timeout=300, tag="chat-streaming")
         add({"id": "streaming", "passed": streamed["done"] and streamed["chunks"] > 1,
              "chunks": streamed["chunks"], "done": streamed["done"]})
     except Exception as exc:
@@ -827,7 +869,8 @@ def run_chat_smoke(server, temperature=0.0, seed=20260821, system_policy="curren
 
     return {"results": results,
             "passed": sum(1 for r in results if r.get("passed")),
-            "total": len(results)}
+            "total": len(results),
+            "invalid_measurements": invalid_count(results)}
 
 
 def run_tools(server, only=None, max_tokens_override=0, temperature=0.0, seed=20260821,
@@ -850,10 +893,10 @@ def run_tools(server, only=None, max_tokens_override=0, temperature=0.0, seed=20
                 tag="%s-%s" % (suite_name, task["id"]))
         except Exception as exc:
             taxonomy = classify_request_exception(exc)
-            results.append({"id": task["id"], "passed": False,
-                            "request_failed": True,
-                            "error": "request failed: %s" % exc,
-                            "failure_taxonomy": taxonomy})
+            results.append(shaped(server, {"id": task["id"], "passed": False,
+                                           "request_failed": True,
+                                           "error": "request failed: %s" % exc,
+                                           "failure_taxonomy": taxonomy}))
             print("  %-6s %-24s %-9s (%s)"
                   % (suite_name, task["id"], "REQ-FAIL", taxonomy[0]), flush=True)
             continue
@@ -916,7 +959,7 @@ def run_tools(server, only=None, max_tokens_override=0, temperature=0.0, seed=20
             if calls and "MODEL_OUTPUT_FAILURE" not in failure and not row["no_answer"]:
                 failure.insert(0, "MODEL_OUTPUT_FAILURE")
             row["failure_taxonomy"] = failure or ["OTHER"]
-        results.append(row)
+        results.append(shaped(server, row))
         print("  %-6s %-24s %s" % (suite_name, task["id"], "PASS" if row["passed"] else "FAIL"),
               flush=True)
     return results
@@ -933,8 +976,9 @@ def run_json(server, max_tokens_override=0, temperature=0.0, seed=20260821,
             temperature=temperature, seed=seed, timeout=900,
             tag="json-%s" % task["id"])
     except Exception as exc:
-        return {"id": task["id"], "passed": False, "request_failed": True,
-                "error": str(exc), "failure_taxonomy": classify_request_exception(exc)}
+        return shaped(server, {"id": task["id"], "passed": False, "request_failed": True,
+                               "error": str(exc),
+                               "failure_taxonomy": classify_request_exception(exc)})
 
     obj, clean = parse_json_reply(reply["content"])
     row = {"id": task["id"], "parsed": obj is not None, "clean_json": clean,
@@ -976,7 +1020,7 @@ def run_json(server, max_tokens_override=0, temperature=0.0, seed=20260821,
             failure.extend(["MODEL_OUTPUT_FAILURE", "STRUCTURED_OUTPUT_ERROR"])
         row["failure_taxonomy"] = failure or ["OTHER"]
     print("  json   %-24s %s" % (task["id"], "PASS" if row["passed"] else "FAIL"), flush=True)
-    return row
+    return shaped(server, row)
 
 
 def build_corpus_for(server, target_tokens, question_tokens_guess=600, seed=20260821):
@@ -1177,7 +1221,20 @@ def main():
     ap.add_argument("--system-policy", choices=("current", "agentic"), default="current")
     ap.add_argument("--strict-tool-policy", action="store_true")
     ap.add_argument("--tool-schema-policy", action="store_true")
+    ap.add_argument("--context-tier", default="",
+                    help="the one tier sent in X-CIA-Context for the whole run (for "
+                         "example 64k); default: the largest non-experimental "
+                         "placement of --alias in the manifest, none for a model "
+                         "without placements")
+    ap.add_argument("--manifest", default="",
+                    help="manifest the default tier is read from; default: "
+                         "config/models.yaml of this repository")
     args = ap.parse_args()
+
+    try:
+        shaping = SH.resolve_context_tier(args.alias, args.context_tier, args.manifest or None)
+    except (SH.TierError, OSError, ValueError) as exc:
+        ap.error("--context-tier: %s" % exc)
 
     # What the HTTP request asks for. 0 means "each suite keeps its own fixture
     # default".
@@ -1207,7 +1264,10 @@ def main():
         return 3
 
     os.makedirs(args.workdir, exist_ok=True)
-    server = Server(args.base_url, args.alias, capture_dir=args.capture_dir or None)
+    server = Server(args.base_url, args.alias, capture_dir=args.capture_dir or None,
+                    context_tier=shaping["tier"])
+    print("shaping: %s, X-CIA-Context: %s (%s)"
+          % (SH.SAMPLING_NONE, shaping["tier"] or "not sent", shaping["source"]), flush=True)
     if not server.wait_ready(900):
         print("server never became ready", file=sys.stderr)
         return 2
@@ -1261,6 +1321,8 @@ def main():
             "capture_dir": args.capture_dir or None,
             "only_coding": sorted(only),
             "only_tools": sorted(only_tools),
+            "context_tier": args.context_tier or None,
+            "manifest": args.manifest or None,
         },
         "suites": {},
     }
@@ -1288,6 +1350,7 @@ def main():
             "compiled": sum(1 for r in rows if r.get("compiled_or_ran")),
             "no_answer": sum(1 for r in rows if r.get("no_answer")),
             "truncated": sum(1 for r in rows if r.get("truncated")),
+            "invalid_measurements": invalid_count(rows),
         }
 
     if "hard" in suites:
@@ -1308,6 +1371,7 @@ def main():
             "compiled": sum(1 for r in rows if r.get("compiled_or_ran")),
             "no_answer": sum(1 for r in rows if r.get("no_answer")),
             "truncated": sum(1 for r in rows if r.get("truncated")),
+            "invalid_measurements": invalid_count(rows),
         }
 
     if "tools" in suites:
@@ -1324,6 +1388,7 @@ def main():
             "results": rows,
             "passed": sum(1 for r in rows if r.get("passed")),
             "total": len(rows),
+            "invalid_measurements": invalid_count(rows),
         }
 
     if "literal_tools" in suites:
@@ -1342,6 +1407,7 @@ def main():
             "results": rows,
             "passed": sum(1 for r in rows if r.get("passed")),
             "total": len(rows),
+            "invalid_measurements": invalid_count(rows),
         }
 
     if "json" in suites:
@@ -1358,7 +1424,18 @@ def main():
         print("[retention]", flush=True)
         levels = args.retention_tokens or [30000]
         report["suites"]["retention"] = [
-            run_retention(server, t, request_ceiling=effective_ceiling) for t in levels]
+            shaped(server, run_retention(server, t, request_ceiling=effective_ceiling))
+            for t in levels]
+
+    # The run's verdict on its own shaping. A run with one invalid row is not a
+    # measurement of the requested cell; the rows say which, and why.
+    report["context_shaping"] = SH.run_record(shaping, server.shaping.all())
+    report["measurement_valid"] = report["context_shaping"]["valid"]
+    if not report["measurement_valid"]:
+        print("INVALID MEASUREMENT: %d of %d requests were not served as asked: %s"
+              % (report["context_shaping"]["invalid"], report["context_shaping"]["requests"],
+                 "; ".join(report["context_shaping"]["invalid_reasons"])),
+              file=sys.stderr, flush=True)
 
     with open(args.out, "w", encoding="utf-8") as handle:
         json.dump(report, handle, indent=2, default=str)

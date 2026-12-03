@@ -3,6 +3,11 @@
 Run against a qualified edge, or a temporary edge with provisional capabilities.
 A provisional flag is a test input, not permission to promote a model. The caller
 must enforce the deployment's memory admission policy and single-model lifecycle.
+
+Every request sends `X-CIA-Sampling: v=1, apply=none` and one fixed
+`X-CIA-Context` tier (cia_shaping.py). Each check records the tier and sampling
+the edge reports; one served from another tier or with the card's sampling makes
+the run INVALID, never passed.
 """
 import argparse
 import hashlib
@@ -10,13 +15,18 @@ import http.client
 import ipaddress
 import json
 import os
+import sys
 import time
 import urllib.parse
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import cia_shaping as SH  # noqa: E402
+
 
 class Endpoint:
-    def __init__(self, base_url, token, timeout=180):
+    def __init__(self, base_url, token, timeout=180, context_tier=None):
         self.url = urllib.parse.urlsplit(base_url)
         if (self.url.scheme != 'http' or not self.url.hostname
                 or self.url.username or self.url.password
@@ -25,6 +35,12 @@ class Endpoint:
             raise ValueError('contract endpoint must be a literal loopback HTTP origin')
         self.token = token
         self.timeout = timeout
+        self.shaping = SH.Recorder(context_tier)
+
+    def request_headers(self):
+        headers = {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + self.token}
+        headers.update(self.shaping.headers())
+        return headers
 
     def post(self, payload, cancel_after=None):
         connection = http.client.HTTPConnection(self.url.hostname, self.url.port, timeout=self.timeout)
@@ -33,9 +49,11 @@ class Endpoint:
         first_event_ms = None
         digest = hashlib.sha256()
         try:
-            connection.request('POST', '/v1/responses', json.dumps(payload).encode(), {
-                'Content-Type': 'application/json', 'Authorization': 'Bearer ' + self.token})
+            connection.request('POST', '/v1/responses', json.dumps(payload).encode(),
+                               self.request_headers())
             response = connection.getresponse()
+            shaping = self.shaping.observe(response.headers, status=response.status,
+                                           path='/v1/responses')
             if response.status != 200 or not payload.get('stream'):
                 raw = response.read(64 * 1024 * 1024 + 1)
                 if len(raw) > 64 * 1024 * 1024:
@@ -43,7 +61,8 @@ class Endpoint:
                 parsed = json.loads(raw)
                 return response.status, parsed, {
                     'body_sha256': hashlib.sha256(raw).hexdigest(),
-                    'duration_ms': round((time.monotonic() - started) * 1000, 2)}
+                    'duration_ms': round((time.monotonic() - started) * 1000, 2),
+                    'context_shaping': shaping}
             if not response.getheader('Content-Type', '').startswith('text/event-stream'):
                 raise ValueError('stream has no SSE content type')
             size = 0
@@ -66,7 +85,8 @@ class Endpoint:
             return response.status, events, {
                 'body_sha256': digest.hexdigest(), 'event_count': len(events),
                 'first_event_ms': round(first_event_ms, 2) if first_event_ms is not None else None,
-                'duration_ms': round((time.monotonic() - started) * 1000, 2)}
+                'duration_ms': round((time.monotonic() - started) * 1000, 2),
+                'context_shaping': shaping}
         finally:
             connection.close()
 
@@ -122,8 +142,11 @@ def run(endpoint, model, iterations=10, tools=False):
     rows = []
 
     def record(name, status, passed, metadata):
-        rows.append(dict(id=name, status=status, passed=bool(passed), **metadata))
-        print('%s status=%s passed=%s' % (name, status, bool(passed)), flush=True)
+        valid = (metadata.get('context_shaping') or {}).get('valid', True)
+        rows.append(dict(id=name, status=status, passed=bool(passed), measurement_valid=valid,
+                         **metadata))
+        print('%s status=%s passed=%s%s' % (name, status, bool(passed),
+                                            '' if valid else ' INVALID'), flush=True)
 
     status, response, metadata = endpoint.post(dict(base, input='Reply with READY.'))
     record('responses_text', status, status == 200 and valid_response(response), metadata)
@@ -188,13 +211,22 @@ def main():
     parser.add_argument('--tools', action='store_true')
     parser.add_argument('--iterations', type=int, default=10)
     parser.add_argument('--timeout', type=int, default=180)
+    parser.add_argument('--context-tier', default='',
+                        help='the one tier sent in X-CIA-Context; default: the largest '
+                             'non-experimental placement of --model in the manifest')
+    parser.add_argument('--manifest', default='',
+                        help='manifest the default tier is read from')
     args = parser.parse_args()
     if not 1 <= args.iterations <= 100:
         parser.error('iterations must be between 1 and 100')
+    try:
+        shaping = SH.resolve_context_tier(args.model, args.context_tier, args.manifest or None)
+    except (SH.TierError, OSError, ValueError) as exc:
+        parser.error('--context-tier: %s' % exc)
     token = os.environ.get('CIA_LOCAL_API_KEY', '')
     if not token:
         parser.error('CIA_LOCAL_API_KEY must be supplied by the credential helper')
-    endpoint = Endpoint(args.base_url, token, timeout=args.timeout)
+    endpoint = Endpoint(args.base_url, token, timeout=args.timeout, context_tier=shaping['tier'])
     report = {'schema_version': 1, 'scenario': 'native-responses-contract', 'model': args.model,
               'started_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
     try:
@@ -203,6 +235,13 @@ def main():
     except Exception as exc:
         report['passed'] = False
         report['failure_type'] = type(exc).__name__
+    report['context_shaping'] = SH.run_record(shaping, endpoint.shaping.all())
+    report['measurement_valid'] = report['context_shaping']['valid']
+    if not report['measurement_valid']:
+        # Served from another tier or with the card's sampling: not a result.
+        report['passed'] = False
+    report['verdict'] = ('INVALID' if not report['measurement_valid']
+                         else 'PASS' if report['passed'] else 'FAIL')
     Path(args.out).write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(report))
     return 0 if report['passed'] else 1

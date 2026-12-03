@@ -9,6 +9,26 @@ pre-releases (`2.0.0-canary.N`).
 
 ### Added
 
+- Fixed request shaping in the measurement scripts, so a campaign measures the
+  model rather than the edge's card sampling and tier policy. `qualify.py`,
+  `edge_contract.py`, `responses_contract.py`, `edge_overhead.py` and
+  `Test-V2ProfileContracts.ps1` send `X-CIA-Sampling: v=1, apply=none` and one
+  fixed `X-CIA-Context` tier on every request: `--context-tier` /
+  `-ContextTier`, else the model's largest non-experimental placement (none for
+  a model without placements; `auto` and unknown tiers are refused). Each report
+  records the requested tier, the request headers and what the edge answered
+  (`X-CIA-Context-Tier`, `-Window`, `-Event`, `X-CIA-Sampling-Applied`) per row
+  and per run, and a request served from another tier, without naming its tier,
+  or with a sampling set, preset or header fields applied is marked
+  `measurement_valid: false` (`edge_contract.py` and `responses_contract.py`
+  verdict `INVALID`, `Test-V2ProfileContracts.ps1` verdict `contract_invalid`,
+  `edge_overhead.py` fails). A direct llama-server sends none of those headers
+  and stays valid. `Test-V2ProfileContracts.ps1` starts its llama-server at the
+  chosen tier and gains `-DryRun`; `edge_overhead.py` asks the router for the same
+  tier by its router key (`--direct-model` overrides); `summarize_campaign.py`
+  prints invalid cells. Shared rules: `eval/cia_shaping.py` and
+  `RequestShaping.ps1`, pinned to one case table (`eval/shaping-cases.json`) by
+  `eval/test_cia_shaping.py` and `Test-V2RequestShaping.ps1`, both in CI.
 - Adaptive context tiers and request shaping in the edge (ADR 0027, Proposed;
   the contract with the app is `CONTRATO-PERFIS.md` in IA_SH_2). A model with
   `placements` is served at the smallest tier that holds the prompt: the edge
