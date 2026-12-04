@@ -427,6 +427,15 @@ function Assert-V2ManifestSemantics {
             throw "Model '$($model.id)' enables spec_decoding and must set context_shift=false."
         }
 
+        # --lazy-mode on reads table rows from the mapped file on demand; with the
+        # weights copied into memory (none) or read through DirectIO (dio) there is no
+        # mapping to read from, and llama.cpp refuses the combination at load.
+        $lazyMode = [string](Get-V2ModelSetting -Model $model -Name 'lazy_mode' -Default '')
+        $loadMode = [string](Get-V2ModelSetting -Model $model -Name 'load_mode' -Default '')
+        if ($lazyMode -eq 'on' -and $loadMode -in @('none', 'dio')) {
+            throw "Model '$($model.id)' sets lazy_mode=on with load_mode=$loadMode; on-demand reading needs load_mode mmap or auto."
+        }
+
         if ($null -ne $moeOffload) {
             $hasCpuAll = Test-V2ModelSettingDeclared -Model $moeOffload -Name 'cpu_all'
             $hasCpuLayers = Test-V2ModelSettingDeclared -Model $moeOffload -Name 'cpu_layers'
@@ -880,8 +889,11 @@ function Assert-V2ModelPlacements {
         elseif ($null -ne $ropeScale -or $null -ne $yarnOrig) {
             throw "$label sets rope_scale or yarn_orig_ctx without rope_scaling."
         }
-        if ($tier.Experimental -and $context -gt $script:V2NativeContextTokens -and $rope -eq '') {
-            throw "$label is experimental at $context tokens, above the trained context of $($script:V2NativeContextTokens), and must set rope_scaling (yarn) with rope_scale and yarn_orig_ctx."
+        # A model trained wider than the roster default (Qwen 4: 1048576 natively)
+        # says so in native_context_tokens; the rest keep the roster-wide figure.
+        $native = [int64](Get-V2ModelSetting -Model $tier.Model -Name 'native_context_tokens' -Default $script:V2NativeContextTokens)
+        if ($tier.Experimental -and $context -gt $native -and $rope -eq '') {
+            throw "$label is experimental at $context tokens, above the trained context of $native, and must set rope_scaling (yarn) with rope_scale and yarn_orig_ctx."
         }
 
         $tierKv = '{0}/{1}' -f (Get-V2ModelSetting -Model $effective -Name 'cache_type_k' -Default ''), (Get-V2ModelSetting -Model $effective -Name 'cache_type_v' -Default '')
@@ -1042,6 +1054,13 @@ function Assert-V2ModelSamplingConfiguration {
                     throw "Model '$id' reasoning_control.effort uses chat_template_kwargs and needs a key and levels."
                 }
             }
+            # The effort as a top-level request field (Qwen 4: reasoning_effort). llama.cpp
+            # answers 500 when that field travels only inside chat_template_kwargs.
+            'top_level' {
+                if ([string]::IsNullOrWhiteSpace([string]$effortKey) -or $null -eq $levels) {
+                    throw "Model '$id' reasoning_control.effort uses top_level and needs a key and levels."
+                }
+            }
             'reasoning_budget' {
                 if ($null -eq $levels) {
                     throw "Model '$id' reasoning_control.effort uses reasoning_budget and needs levels."
@@ -1055,7 +1074,7 @@ function Assert-V2ModelSamplingConfiguration {
                     throw "Model '$id' reasoning_control.effort is none but declares a key or levels."
                 }
             }
-            default { throw "Model '$id' reasoning_control.effort.via '$effortVia' is not chat_template_kwargs, reasoning_budget or none." }
+            default { throw "Model '$id' reasoning_control.effort.via '$effortVia' is not chat_template_kwargs, top_level, reasoning_budget or none." }
         }
         if ($null -ne $levels) {
             foreach ($level in $levels.PSObject.Properties) {
@@ -1567,6 +1586,19 @@ function New-V2LlamaServerArguments {
     }
     foreach ($override in @(Get-V2ModelSetting -Model $Model -Name 'tensor_overrides' -Default @())) {
         $arguments.AddRange([string[]]@('-ot', ('{0}={1}' -f $override.pattern, $override.buffer)))
+    }
+    # How the weights are loaded. Absent keeps llama-server's own default, which is what
+    # every model generated before these fields existed relies on. Only runtimes from
+    # llama.cpp b12969 on know the flags, so a model on an older runtime must not declare
+    # them. lazy_mode on reads large lookup tables (Qwen 4's n-gram embedding) from disk
+    # on demand instead of keeping them resident, and needs memory-mapped loading.
+    $loadMode = Get-V2ModelSetting -Model $Model -Name 'load_mode'
+    if ($null -ne $loadMode) {
+        $arguments.AddRange([string[]]@('--load-mode', [string]$loadMode))
+    }
+    $lazyMode = Get-V2ModelSetting -Model $Model -Name 'lazy_mode'
+    if ($null -ne $lazyMode) {
+        $arguments.AddRange([string[]]@('--lazy-mode', [string]$lazyMode))
     }
     # YaRN rope scaling, for a context tier served above the GGUF's trained
     # window. Absent on every model that predates tiers, so nothing is emitted.

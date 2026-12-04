@@ -74,6 +74,11 @@ type Model struct {
 	PeakVRAMGiB   *float64 `json:"-"`
 	PeakRAMGiB    *float64 `json:"-"`
 	DeviceVRAMGiB *float64 `json:"-"`
+	// UsableVRAMGiB is the runtime device's measured ceiling of dedicated memory
+	// the whole adapter reaches before the driver pages into shared memory
+	// (runtimes[].device.usable_vram_mib). Nil turns the live VRAM check off for
+	// this model, so admission keeps the static device budget alone.
+	UsableVRAMGiB *float64 `json:"-"`
 	CacheRAMMiB   *int     `json:"-"`
 	// OffloadsTensors marks a model that deliberately keeps part of its weights
 	// in system RAM. Such a model cannot be admitted on an unmeasured profile.
@@ -241,6 +246,12 @@ type Config struct {
 	// always loads the largest non-experimental tier, which is what every model
 	// did before tiers existed.
 	ContextAuto bool
+	// VRAMAdmission refuses a model load that does not fit the VRAM the adapter
+	// has free right now, measured live, instead of loading it to page into
+	// shared memory. It only acts on a model whose runtime declares
+	// usable_vram_mib. Off (CIA_EDGE_VRAM_ADMISSION=off) keeps the static budget
+	// alone, as before.
+	VRAMAdmission bool
 	// SamplingPolicy maps a client label to the apply mode its requests get when
 	// they do not state one (CIA_EDGE_SAMPLING_POLICY=eigent:override).
 	SamplingPolicy  map[string]string
@@ -281,6 +292,7 @@ func DefaultConfig() Config {
 
 		HealthProbeShortcut: true,
 		ContextAuto:         true,
+		VRAMAdmission:       true,
 	}
 }
 
@@ -318,6 +330,9 @@ func ConfigFromEnv() (Config, error) {
 		return Config{}, err
 	}
 	if cfg.ContextAuto, err = envSwitch("CIA_EDGE_CONTEXT_AUTO", cfg.ContextAuto); err != nil {
+		return Config{}, err
+	}
+	if cfg.VRAMAdmission, err = envSwitch("CIA_EDGE_VRAM_ADMISSION", cfg.VRAMAdmission); err != nil {
 		return Config{}, err
 	}
 	if cfg.SamplingPolicy, err = envSamplingPolicy("CIA_EDGE_SAMPLING_POLICY"); err != nil {

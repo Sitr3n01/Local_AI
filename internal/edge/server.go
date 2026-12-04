@@ -761,13 +761,14 @@ func (s *Server) writeStatus(w http.ResponseWriter, r *http.Request) {
 	snapshot := s.routerSnapshot(r.Context())
 	running, runningErr := snapshot.running, snapshot.err
 	memory, metricErr := s.memoryStatus()
-	capacity := capacityFromTiers(s.publicModel(), s.cfg.Models, running, snapshot.tiers, runningErr, memory, metricErr)
+	gpu, gpuErr := s.gpuReading()
+	capacity := s.statusCapacity(s.publicModel(), running, snapshot.tiers, runningErr, memory, metricErr, gpu, gpuErr)
 	modelStatuses := make([]map[string]any, 0, len(s.cfg.Models))
 	runtimes := make([]RuntimeSummary, 0, len(s.cfg.Models))
 	seenRuntimes := make(map[string]struct{}, len(s.cfg.Models))
 	statusModels := make([]statusModel, 0, len(s.cfg.Models))
 	for _, model := range s.cfg.Models {
-		modelCapacity := capacityFromTiers(model, s.cfg.Models, running, snapshot.tiers, runningErr, memory, metricErr)
+		modelCapacity := s.statusCapacity(model, running, snapshot.tiers, runningErr, memory, metricErr, gpu, gpuErr)
 		var loadedTier *string
 		if name, ok := snapshot.tiers[model.ID]; ok && name != "" {
 			loadedTier = &name

@@ -117,10 +117,12 @@ func (s *Server) performModelControl(ctx context.Context, modelID, operation str
 	if operation == "load" || operation == "switch" {
 		capacity, running := s.capacityFor(ctx, model)
 		if !capacity.Available {
+			// The operator's own language, with the numbers and what to close: the
+			// tray and the app show this text as it is.
 			return controlResult{}, &payloadError{
 				Status:  http.StatusServiceUnavailable,
 				Code:    "insufficient_capacity",
-				Message: capacityMessage(capacity.Reason),
+				Message: s.refusalText(capacity),
 				Param:   "model",
 			}
 		}
@@ -288,5 +290,17 @@ func (s *Server) controlTarget(ctx context.Context, model Model) Model {
 	if loaded := loadedTierOf(model, snapshot); loaded != nil {
 		return model.viewOf(*loaded)
 	}
-	return model.viewOf(model.ceilingTier())
+	target := model.viewOf(model.ceilingTier())
+	// The ceiling may not fit the VRAM free right now while a smaller tier does;
+	// loading that one serves the operator instead of refusing outright.
+	if s.cfg.VRAMAdmission {
+		gpu, gpuErr := s.gpuReading()
+		probe := liveVRAMVerdict(capacityStatus{Available: true}, target, s.cfg.Models, snapshot.running, snapshot.tiers, gpu, gpuErr)
+		if !probe.Available {
+			if tier, ok := s.liveFittingTier(model, snapshot.running, snapshot.tiers, gpu, gpuErr); ok {
+				return model.viewOf(tier)
+			}
+		}
+	}
+	return target
 }

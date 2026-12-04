@@ -6,6 +6,7 @@ import (
 	"math/rand"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"strings"
 	"sync"
@@ -19,18 +20,75 @@ var (
 	repoModelsErr  error
 )
 
+// retiredFixtures are the models retired on 2026-12-04 whose entries stay in
+// the manifest. Their cards are still the only ones that exercise translations
+// no deployed model needs today: Qwen 3.8 carries effort through
+// chat_template_kwargs and Qwen 3.6 as a reasoning budget. repoModel brings them
+// back as canary candidates, so these tests keep running on the repository's
+// own data rather than on a hand-written copy.
+var retiredFixtures = map[string]bool{
+	"qwen38-27b-agent-128k":            true,
+	"qwen38-27b-deep-32k":              true,
+	"qwen36-35b-a3b-huge-256k":         true,
+	"qwen38-27b-hauhaucs-agent-128k":   true,
+	"qwen38-27b-swift15-iq3s-128k":     true,
+	"qwen38-27b-byteshape-iq3s-128k":   true,
+	"gemma4-26b-a4b-agentic-iq3m-128k": true,
+}
+
+// loadRepoModels loads the repository manifest for canary with the retired
+// fixtures revived.
+func loadRepoModels() (map[string]Model, error) {
+	data, err := os.ReadFile("../../config/models.yaml")
+	if err != nil {
+		return nil, err
+	}
+	var manifest map[string]any
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		return nil, err
+	}
+	entries, _ := manifest["models"].([]any)
+	for _, raw := range entries {
+		entry, _ := raw.(map[string]any)
+		if id, _ := entry["id"].(string); retiredFixtures[id] && entry["state"] == "retired" {
+			entry["state"] = "candidate"
+			entry["deployments"] = []any{"canary"}
+		}
+	}
+	revived, err := json.Marshal(manifest)
+	if err != nil {
+		return nil, err
+	}
+	file, err := os.CreateTemp("", "models-revived-*.yaml")
+	if err != nil {
+		return nil, err
+	}
+	defer os.Remove(file.Name())
+	if _, err := file.Write(revived); err != nil {
+		file.Close()
+		return nil, err
+	}
+	if err := file.Close(); err != nil {
+		return nil, err
+	}
+	models, _, err := LoadModels(file.Name(), "canary")
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[string]Model, len(models))
+	for _, model := range models {
+		byID[model.ID] = model
+	}
+	return byID, nil
+}
+
 // repoModel returns a model of the repository manifest, so the shaping tests
 // run on the data that is actually deployed and a manifest edit that breaks a
-// translation fails here.
+// translation fails here. Retired fixtures are found too (retiredFixtures).
 func repoModel(t *testing.T, id string) Model {
 	t.Helper()
 	repoModelsOnce.Do(func() {
-		models, _, err := LoadModels("../../config/models.yaml", "canary")
-		repoModelsErr = err
-		repoModels = make(map[string]Model, len(models))
-		for _, model := range models {
-			repoModels[model.ID] = model
-		}
+		repoModels, repoModelsErr = loadRepoModels()
 	})
 	if repoModelsErr != nil {
 		t.Fatal(repoModelsErr)
@@ -457,6 +515,64 @@ func TestShapeEffortAsReasoningBudget(t *testing.T) {
 	})
 }
 
+// Qwen 4 reads its effort as a top-level reasoning_effort field: llama.cpp
+// answers 500 when it travels only inside chat_template_kwargs. Thinking still
+// travels through the template's enable_thinking key. The card is the
+// repository's, with reasoning forced on because the candidate has not passed
+// its reasoning contract yet.
+func TestShapeEffortAsTopLevelField(t *testing.T) {
+	const qwen4 = "qwen4-35b-a3b-iq3xxs-512k"
+	on := boolPtr(true)
+	thinkingSet := `"temperature":1,"top_p":0.95,"top_k":20,"min_p":0,"presence_penalty":0,"repeat_penalty":1`
+	instructSet := `"temperature":0.7,"top_p":0.8,"top_k":20,"min_p":0,"presence_penalty":1.5,"repeat_penalty":1`
+	runShapeCases(t, []shapeCase{
+		{
+			name: "fill puts the chat default at the top level, never in the kwargs", model: qwen4, route: routeChat, reason: on,
+			body: `{"model":"m","messages":[]}`,
+			want: `{"model":"m","messages":[],` + thinkingSet + `,
+				"chat_template_kwargs":{"enable_thinking":true},"reasoning_effort":"low","max_tokens":16384}`,
+			applied: "mode=chat, set=thinking, header=-, body=-, preset=" + presetAll + "+thinking+effort+max_tokens",
+			maxTok:  16384,
+		},
+		{
+			name: "agent mode takes the card's high", model: qwen4, route: routeChat, reason: on, tools: true,
+			body: `{"model":"m","messages":[],"tools":[{"type":"function","function":{"name":"x"}}]}`,
+			want: `{"model":"m","messages":[],"tools":[{"type":"function","function":{"name":"x"}}],` + thinkingSet + `,
+				"chat_template_kwargs":{"enable_thinking":true},"reasoning_effort":"high","max_tokens":16384}`,
+			applied: "mode=agent, set=thinking, header=-, body=-, preset=" + presetAll + "+thinking+effort+max_tokens",
+		},
+		{
+			name: "a level the model does not express maps to the nearest one below", model: qwen4, route: routeChat, reason: on,
+			header:  "v=1, apply=none, effort=medium",
+			body:    `{"model":"m","messages":[]}`,
+			want:    `{"model":"m","messages":[],"reasoning_effort":"low"}`,
+			applied: "mode=chat, set=-, header=effort, body=-, preset=-",
+		},
+		{
+			name: "the client's own level is kept where it already is", model: qwen4, route: routeChat, reason: on,
+			body: `{"model":"m","messages":[],"reasoning_effort":"xhigh","temperature":0.5,"top_p":0.5,"top_k":5,"min_p":0.5,"presence_penalty":0.5,"repeat_penalty":1.1,"max_tokens":10}`,
+			want: `{"model":"m","messages":[],"reasoning_effort":"xhigh","temperature":0.5,"top_p":0.5,"top_k":5,"min_p":0.5,"presence_penalty":0.5,"repeat_penalty":1.1,"max_tokens":10,
+				"chat_template_kwargs":{"enable_thinking":true}}`,
+			applied: "mode=chat, set=thinking, header=-, body=" + presetAll + "+effort+max_tokens, preset=thinking",
+		},
+		{
+			name: "thinking off leaves no effort beside enable_thinking", model: qwen4, route: routeChat, reason: on,
+			header: "v=1, thinking=off",
+			body:   `{"model":"m","messages":[],"reasoning_effort":"high"}`,
+			want: `{"model":"m","messages":[],` + instructSet + `,
+				"chat_template_kwargs":{"enable_thinking":false},"max_tokens":16384}`,
+			applied: "mode=chat, set=instruct, header=thinking, body=-, preset=" + presetAll + "+max_tokens",
+		},
+		{
+			name: "the client's none turns thinking off the same way", model: qwen4, route: routeChat, reason: on,
+			body: `{"model":"m","messages":[],"reasoning_effort":"none"}`,
+			want: `{"model":"m","messages":[],` + instructSet + `,
+				"chat_template_kwargs":{"enable_thinking":false},"max_tokens":16384}`,
+			applied: "mode=chat, set=instruct, header=-, body=thinking, preset=" + presetAll + "+max_tokens",
+		},
+	})
+}
+
 func TestShapeResponsesRoute(t *testing.T) {
 	runShapeCases(t, []shapeCase{
 		{
@@ -616,6 +732,7 @@ func TestShapingThroughTheServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	server.memoryStatus = fixedMemory(64, 64)
+	server.gpuMemory = idleGPU
 
 	secret := "temperature=1.2345678, top_k=77"
 	request := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8090/v1/chat/completions",
@@ -681,6 +798,7 @@ func TestShapingThroughTheServer(t *testing.T) {
 			t.Fatal(err)
 		}
 		server.memoryStatus = fixedMemory(64, 64)
+		server.gpuMemory = idleGPU
 		send := func(header string) *httptest.ResponseRecorder {
 			request := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8090/v1/chat/completions",
 				strings.NewReader(`{"model":"`+weak.ID+`","messages":[],"reasoning_effort":"high"}`))
@@ -757,6 +875,7 @@ func TestAnthropicRouteShapesTheConvertedBodyThroughTheServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	server.memoryStatus = fixedMemory(64, 64)
+	server.gpuMemory = idleGPU
 	send := func(extra, header string) map[string]any {
 		t.Helper()
 		headers := map[string]string{}

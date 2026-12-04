@@ -31,7 +31,8 @@
         "backend": "ROCm",
         "selector": "ROCm0",
         "gpu": "AMD Radeon RX 9070 XT (gfx1201)",
-        "vram_mib": 16304
+        "vram_mib": 16304,
+        "usable_vram_mib": 12990
       },
       "environment": {
         "ROCBLAS_USE_HIPBLASLT": "0"
@@ -52,7 +53,8 @@
         "backend": "ROCm",
         "selector": "ROCm0 after HIP isolation",
         "gpu": "AMD Radeon RX 9070 XT (gfx1201)",
-        "vram_mib": 16304
+        "vram_mib": 16304,
+        "usable_vram_mib": 12990
       },
       "environment": {
         "HIP_VISIBLE_DEVICES": "1"
@@ -73,7 +75,30 @@
         "backend": "ROCm",
         "selector": "ROCm0 after HIP isolation",
         "gpu": "AMD Radeon RX 9070 XT (gfx1201)",
-        "vram_mib": 16304
+        "vram_mib": 16304,
+        "usable_vram_mib": 12990
+      },
+      "environment": {
+        "HIP_VISIBLE_DEVICES": "1"
+      }
+    },
+    {
+      "id": "amd-rocm-b12973",
+      "state": "candidate",
+      "engine": "llama.cpp",
+      "version_label": "b12973",
+      "build_commit": "59b716523",
+      "artifact": {
+        "path": "C:\\IA\\runtimes\\llama.cpp\\b12973-rocm-10.0\\llama-server.exe",
+        "bytes": 10240,
+        "sha256": "FD2A127789A53B5E45139E0F590CFF856A985C2B6ABD19C2D6C5DF35178309B3"
+      },
+      "device": {
+        "backend": "ROCm",
+        "selector": "ROCm0 after HIP isolation",
+        "gpu": "AMD Radeon RX 9070 XT (gfx1201)",
+        "vram_mib": 16304,
+        "usable_vram_mib": 12990
       },
       "environment": {
         "HIP_VISIBLE_DEVICES": "1"
@@ -297,6 +322,61 @@
           }
         }
       }
+    },
+    "qwen4": {
+      "source": "Qwen4-35B-A3B publisher card: thinking and non-thinking sampling.",
+      "sets": {
+        "thinking": {
+          "temperature": 1.0,
+          "top_p": 0.95,
+          "top_k": 20,
+          "min_p": 0.0,
+          "presence_penalty": 0.0,
+          "repeat_penalty": 1.0
+        },
+        "instruct": {
+          "temperature": 0.7,
+          "top_p": 0.8,
+          "top_k": 20,
+          "min_p": 0.0,
+          "presence_penalty": 1.5,
+          "repeat_penalty": 1.0
+        }
+      },
+      "modes": {
+        "chat": {
+          "set": "thinking",
+          "set_when_thinking_off": "instruct",
+          "thinking": "on",
+          "effort": {
+            "default": "low",
+            "selectable": [
+              "low",
+              "high"
+            ],
+            "experimental": [
+              "xhigh"
+            ]
+          },
+          "max_tokens": 16384
+        },
+        "agent": {
+          "set": "thinking",
+          "set_when_thinking_off": "instruct",
+          "thinking": "on",
+          "effort": {
+            "default": "high",
+            "selectable": [
+              "low",
+              "high"
+            ],
+            "experimental": [
+              "xhigh"
+            ]
+          },
+          "max_tokens": 16384
+        }
+      }
     }
   },
   "models": [
@@ -371,10 +451,10 @@
           "context_tokens": 32768,
           "compact_threshold_tokens": 23552,
           "resources": {
-            "peak_vram_gib": 8.69,
-            "peak_commit_gib": 14.91,
-            "peak_ram_gib": 9.94,
-            "provenance": "estimated"
+            "peak_vram_gib": 7.16,
+            "peak_commit_gib": 8.06,
+            "peak_ram_gib": 7.16,
+            "provenance": "measured"
           }
         },
         {
@@ -687,10 +767,8 @@
     {
       "id": "qwen38-27b-deep-32k",
       "display_name": "Qwen 3.8 27B | UD-IQ4_XS | 32k context",
-      "state": "candidate",
-      "deployments": [
-        "canary"
-      ],
+      "state": "retired",
+      "deployments": [],
       "runtime": "amd-rocm-qwen38",
       "artifact": {
         "path": "C:\\IA\\models\\Qwen3.8-27B-GGUF\\Qwen3.8-27B-UD-IQ4_XS.gguf",
@@ -761,10 +839,8 @@
     {
       "id": "qwen38-27b-agent-128k",
       "display_name": "Qwen 3.8 27B | UD-Q3_K_XL | 128k context",
-      "state": "candidate",
-      "deployments": [
-        "canary"
-      ],
+      "state": "retired",
+      "deployments": [],
       "runtime": "amd-rocm-qwen38",
       "artifact": {
         "path": "C:\\IA\\models\\Qwen3.8-27B-GGUF\\Qwen3.8-27B-UD-Q3_K_XL.gguf",
@@ -869,10 +945,8 @@
     {
       "id": "qwen36-35b-a3b-huge-256k",
       "display_name": "Qwen 3.6 35B-A3B | UD-Q2_K_XL | 256k context",
-      "state": "enabled",
-      "deployments": [
-        "canary"
-      ],
+      "state": "retired",
+      "deployments": [],
       "runtime": "amd-rocm-qwen38",
       "artifact": {
         "path": "C:\\IA\\models\\Qwen3.6-35B-A3B-GGUF\\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf",
@@ -1020,10 +1094,8 @@
     {
       "id": "qwen38-27b-hauhaucs-agent-128k",
       "display_name": "Qwen 3.8 27B HauhauCS Aggressive | Q3_K_P | 128k context",
-      "state": "enabled",
-      "deployments": [
-        "canary"
-      ],
+      "state": "retired",
+      "deployments": [],
       "runtime": "amd-rocm-qwen38",
       "artifact": {
         "path": "C:\\IA\\models\\Qwen3.8-27B-HauhauCS-Aggressive-GGUF\\Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-Q3_K_P.gguf",
@@ -1224,10 +1296,8 @@
     {
       "id": "qwen38-27b-swift15-iq3s-128k",
       "display_name": "Qwen 3.8 27B Swift 1.5 GSQ-RCO | IQ3_S | 128k context",
-      "state": "candidate",
-      "deployments": [
-        "canary"
-      ],
+      "state": "retired",
+      "deployments": [],
       "runtime": "amd-rocm-qwen38",
       "artifact": {
         "path": "C:\\IA\\models\\Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF\\Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S.gguf",
@@ -1332,10 +1402,8 @@
     {
       "id": "qwen38-27b-byteshape-iq3s-128k",
       "display_name": "Qwen 3.8 27B ByteShape | IQ3_S 3.23bpw | 128k context",
-      "state": "candidate",
-      "deployments": [
-        "canary"
-      ],
+      "state": "retired",
+      "deployments": [],
       "runtime": "amd-rocm-qwen38",
       "artifact": {
         "path": "C:\\IA\\models\\Qwen3.8-27B-byteshape-GGUF\\Qwen3.8-27B-IQ3_S-3.23bpw.gguf",
@@ -1440,10 +1508,8 @@
     {
       "id": "gemma4-26b-a4b-agentic-iq3m-128k",
       "display_name": "Gemma 4 26B-A4B Agentic | IQ3_M | 128k context",
-      "state": "candidate",
-      "deployments": [
-        "canary"
-      ],
+      "state": "retired",
+      "deployments": [],
       "runtime": "amd-rocm-qwen38",
       "artifact": {
         "path": "C:\\IA\\models\\gemma-4-26B-A4B-agentic-GGUF\\gemma-4-26B-A4B-agentic-IQ3_M.gguf",
@@ -1604,10 +1670,10 @@
           "context_tokens": 32768,
           "compact_threshold_tokens": 23552,
           "resources": {
-            "peak_vram_gib": 9.31,
-            "peak_commit_gib": 15.53,
-            "peak_ram_gib": 10.56,
-            "provenance": "estimated"
+            "peak_vram_gib": 7.79,
+            "peak_commit_gib": 8.75,
+            "peak_ram_gib": 7.79,
+            "provenance": "measured"
           }
         },
         {
@@ -1714,10 +1780,10 @@
           "context_tokens": 32768,
           "compact_threshold_tokens": 23552,
           "resources": {
-            "peak_vram_gib": 9.31,
-            "peak_commit_gib": 15.53,
-            "peak_ram_gib": 10.56,
-            "provenance": "estimated"
+            "peak_vram_gib": 7.78,
+            "peak_commit_gib": 8.66,
+            "peak_ram_gib": 7.61,
+            "provenance": "measured"
           }
         },
         {
@@ -1725,10 +1791,10 @@
           "context_tokens": 65536,
           "compact_threshold_tokens": 53248,
           "resources": {
-            "peak_vram_gib": 9.45,
-            "peak_commit_gib": 15.53,
-            "peak_ram_gib": 10.56,
-            "provenance": "estimated"
+            "peak_vram_gib": 8.01,
+            "peak_commit_gib": 9.03,
+            "peak_ram_gib": 7.88,
+            "provenance": "measured"
           }
         },
         {
@@ -1755,6 +1821,306 @@
             "peak_ram_gib": 10.56,
             "provenance": "estimated"
           }
+        }
+      ]
+    },
+    {
+      "id": "qwen4-35b-a3b-iq3xxs-512k",
+      "display_name": "Qwen 4 35B-A3B | UD-IQ3_XXS | 512k context",
+      "state": "candidate",
+      "deployments": [
+        "canary"
+      ],
+      "runtime": "amd-rocm-b12973",
+      "artifact": {
+        "path": "C:\\IA\\models\\Qwen4-35B-A3B-GGUF\\UD-IQ3_XXS\\Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf",
+        "bytes": 17214963808,
+        "sha256": "5DD9D1B30830D9573649AA1D2D2E5A6533E2F6C8EBA27BD6E042C6A2ADB50ECB"
+      },
+      "source": {
+        "repository": "unsloth/Qwen4-35B-A3B-GGUF",
+        "revision": "a1d33fca9a3f7cab8a959f600ff3afb9a02d3aa3",
+        "license": "Apache-2.0",
+        "filename": "UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf"
+      },
+      "context_tokens": 524288,
+      "native_context_tokens": 1048576,
+      "max_output_tokens": 16384,
+      "n_predict": 32768,
+      "reasoning_budget": 6144,
+      "reasoning_budget_message": "Thinking budget reached. Stop analysing and write the final answer now.",
+      "compact_threshold_tokens": 450560,
+      "cache_ram_mib": 2048,
+      "ctx_checkpoints": 32,
+      "checkpoint_min_step": 8192,
+      "cache_idle_slots": true,
+      "cache_type_k": "q4_0",
+      "cache_type_v": "q4_0",
+      "parallel": 1,
+      "batch_size": 2048,
+      "ubatch_size": 512,
+      "gpu_layers": 99,
+      "jinja": true,
+      "reasoning": "auto",
+      "context_shift": false,
+      "threads": 8,
+      "moe_offload": {
+        "cpu_all": true
+      },
+      "tensor_overrides": [
+        {
+          "pattern": "per_layer_token_embd",
+          "buffer": "CPU"
+        }
+      ],
+      "load_mode": "mmap",
+      "lazy_mode": "on",
+      "capabilities": {
+        "responses": false,
+        "chat_completions": true,
+        "streaming": true,
+        "function_calling": false,
+        "structured_output": false,
+        "reasoning": false
+      },
+      "resources": {
+        "peak_vram_gib": 8.2,
+        "peak_commit_gib": 6.0,
+        "peak_ram_gib": 15.0
+      },
+      "weight_class": "light",
+      "sampling_profile": "qwen4",
+      "reasoning_control": {
+        "thinking": {
+          "via": "chat_template_kwargs",
+          "key": "enable_thinking"
+        },
+        "effort": {
+          "via": "top_level",
+          "key": "reasoning_effort",
+          "levels": {
+            "low": "low",
+            "high": "high",
+            "xhigh": "xhigh"
+          }
+        }
+      },
+      "placements": [
+        {
+          "name": "32k",
+          "context_tokens": 32768,
+          "compact_threshold_tokens": 15360,
+          "cache_type_k": "q4_0",
+          "cache_type_v": "q4_0",
+          "resources": {
+            "peak_vram_gib": 4.36,
+            "peak_commit_gib": 6.0,
+            "peak_ram_gib": 15.0,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "128k",
+          "context_tokens": 131072,
+          "compact_threshold_tokens": 90112,
+          "cache_type_k": "q4_0",
+          "cache_type_v": "q4_0",
+          "resources": {
+            "peak_vram_gib": 5.1,
+            "peak_commit_gib": 6.0,
+            "peak_ram_gib": 15.0,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "256k",
+          "context_tokens": 262144,
+          "compact_threshold_tokens": 221184,
+          "cache_type_k": "q4_0",
+          "cache_type_v": "q4_0",
+          "resources": {
+            "peak_vram_gib": 6.15,
+            "peak_commit_gib": 6.0,
+            "peak_ram_gib": 15.0,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "512k",
+          "context_tokens": 524288,
+          "compact_threshold_tokens": 450560,
+          "cache_type_k": "q4_0",
+          "cache_type_v": "q4_0",
+          "resources": {
+            "peak_vram_gib": 8.2,
+            "peak_commit_gib": 6.0,
+            "peak_ram_gib": 15.0,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "1024k",
+          "context_tokens": 1048576,
+          "compact_threshold_tokens": 917504,
+          "cache_type_k": "q4_0",
+          "cache_type_v": "q4_0",
+          "resources": {
+            "peak_vram_gib": 12.2,
+            "peak_commit_gib": 6.0,
+            "peak_ram_gib": 15.0,
+            "provenance": "estimated"
+          },
+          "experimental": true
+        }
+      ]
+    },
+    {
+      "id": "qwen4-35b-a3b-iq1m-512k",
+      "display_name": "Qwen 4 35B-A3B | UD-IQ1_M | 512k context",
+      "state": "candidate",
+      "deployments": [
+        "canary"
+      ],
+      "runtime": "amd-rocm-b12973",
+      "artifact": {
+        "path": "C:\\IA\\models\\Qwen4-35B-A3B-GGUF\\UD-IQ1_M\\Qwen4-35B-A3B-UD-IQ1_M-00001-of-00002.gguf",
+        "bytes": 10825818208,
+        "sha256": "0E9808D380980E82A8BEE74E3C5DF7D009B0C2534D9649F277A6CB22D1E3A7BF"
+      },
+      "source": {
+        "repository": "unsloth/Qwen4-35B-A3B-GGUF",
+        "revision": "a1d33fca9a3f7cab8a959f600ff3afb9a02d3aa3",
+        "license": "Apache-2.0",
+        "filename": "UD-IQ1_M/Qwen4-35B-A3B-UD-IQ1_M-00001-of-00002.gguf"
+      },
+      "context_tokens": 524288,
+      "native_context_tokens": 1048576,
+      "max_output_tokens": 16384,
+      "n_predict": 32768,
+      "reasoning_budget": 6144,
+      "reasoning_budget_message": "Thinking budget reached. Stop analysing and write the final answer now.",
+      "compact_threshold_tokens": 450560,
+      "cache_ram_mib": 2048,
+      "ctx_checkpoints": 32,
+      "checkpoint_min_step": 8192,
+      "cache_idle_slots": true,
+      "cache_type_k": "q4_0",
+      "cache_type_v": "q4_0",
+      "parallel": 1,
+      "batch_size": 2048,
+      "ubatch_size": 512,
+      "gpu_layers": 99,
+      "jinja": true,
+      "reasoning": "auto",
+      "context_shift": false,
+      "threads": 8,
+      "moe_offload": {
+        "cpu_all": true
+      },
+      "tensor_overrides": [
+        {
+          "pattern": "per_layer_token_embd",
+          "buffer": "CPU"
+        }
+      ],
+      "load_mode": "mmap",
+      "lazy_mode": "on",
+      "capabilities": {
+        "responses": false,
+        "chat_completions": true,
+        "streaming": true,
+        "function_calling": false,
+        "structured_output": false,
+        "reasoning": false
+      },
+      "resources": {
+        "peak_vram_gib": 7.9,
+        "peak_commit_gib": 6.0,
+        "peak_ram_gib": 9.5
+      },
+      "weight_class": "light",
+      "sampling_profile": "qwen4",
+      "reasoning_control": {
+        "thinking": {
+          "via": "chat_template_kwargs",
+          "key": "enable_thinking"
+        },
+        "effort": {
+          "via": "top_level",
+          "key": "reasoning_effort",
+          "levels": {
+            "low": "low",
+            "high": "high",
+            "xhigh": "xhigh"
+          }
+        }
+      },
+      "placements": [
+        {
+          "name": "32k",
+          "context_tokens": 32768,
+          "compact_threshold_tokens": 15360,
+          "cache_type_k": "q4_0",
+          "cache_type_v": "q4_0",
+          "resources": {
+            "peak_vram_gib": 4.06,
+            "peak_commit_gib": 6.0,
+            "peak_ram_gib": 9.5,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "128k",
+          "context_tokens": 131072,
+          "compact_threshold_tokens": 90112,
+          "cache_type_k": "q4_0",
+          "cache_type_v": "q4_0",
+          "resources": {
+            "peak_vram_gib": 4.8,
+            "peak_commit_gib": 6.0,
+            "peak_ram_gib": 9.5,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "256k",
+          "context_tokens": 262144,
+          "compact_threshold_tokens": 221184,
+          "cache_type_k": "q4_0",
+          "cache_type_v": "q4_0",
+          "resources": {
+            "peak_vram_gib": 5.85,
+            "peak_commit_gib": 6.0,
+            "peak_ram_gib": 9.5,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "512k",
+          "context_tokens": 524288,
+          "compact_threshold_tokens": 450560,
+          "cache_type_k": "q4_0",
+          "cache_type_v": "q4_0",
+          "resources": {
+            "peak_vram_gib": 7.9,
+            "peak_commit_gib": 6.0,
+            "peak_ram_gib": 9.5,
+            "provenance": "estimated"
+          }
+        },
+        {
+          "name": "1024k",
+          "context_tokens": 1048576,
+          "compact_threshold_tokens": 917504,
+          "cache_type_k": "q4_0",
+          "cache_type_v": "q4_0",
+          "resources": {
+            "peak_vram_gib": 11.9,
+            "peak_commit_gib": 6.0,
+            "peak_ram_gib": 9.5,
+            "provenance": "estimated"
+          },
+          "experimental": true
         }
       ]
     }

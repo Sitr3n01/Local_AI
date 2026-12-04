@@ -54,8 +54,9 @@ type ModeShaping struct {
 }
 
 // EffortValue is what one effort level becomes on the wire: a template value
-// (Text, when effort travels through chat_template_kwargs) or a reasoning
-// token budget (Tokens, when it travels as reasoning_budget_tokens).
+// (Text, when effort travels through chat_template_kwargs or as a top-level
+// field) or a reasoning token budget (Tokens, when it travels as
+// reasoning_budget_tokens).
 type EffortValue struct {
 	Text   string
 	Tokens int
@@ -65,7 +66,7 @@ type EffortValue struct {
 type ReasoningControl struct {
 	ThinkingVia string // chat_template_kwargs | none
 	ThinkingKey string
-	EffortVia   string // chat_template_kwargs | reasoning_budget | none
+	EffortVia   string // chat_template_kwargs | top_level | reasoning_budget | none
 	EffortKey   string
 	Levels      map[string]EffortValue
 }

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 )
 
 const commitReserveGiB = 4.0
@@ -71,6 +72,15 @@ type capacityStatus struct {
 	// operator can see that the verdict rests on a projected unload.
 	ReclaimableCommitGiB   *float64 `json:"reclaimable_commit_gib,omitempty"`
 	ReclaimablePhysicalGiB *float64 `json:"reclaimable_physical_gib,omitempty"`
+	// The live VRAM check (liveVRAMVerdict), reported for a load it judged:
+	// the model's peak, the ceiling the runtime declares, what the whole adapter
+	// holds right now, what unloading the current model frees and what that
+	// leaves.
+	PeakVRAMGiB        *float64 `json:"peak_vram_gib,omitempty"`
+	UsableVRAMGiB      *float64 `json:"usable_vram_gib,omitempty"`
+	AdapterVRAMGiB     *float64 `json:"adapter_vram_gib,omitempty"`
+	ReclaimableVRAMGiB *float64 `json:"reclaimable_vram_gib,omitempty"`
+	FreeVRAMGiB        *float64 `json:"free_vram_gib,omitempty"`
 	// MissingProfileFields names the measurements this execution mode requires
 	// and does not have. Empty for a complete profile.
 	MissingProfileFields []string `json:"missing_profile_fields,omitempty"`
@@ -89,8 +99,142 @@ type runningResponse struct {
 func (s *Server) capacityFor(ctx context.Context, model Model) (capacityStatus, map[string]string) {
 	snapshot := s.routerSnapshot(ctx)
 	memory, metricErr := s.memoryStatus()
-	return capacityFromTiers(model, s.cfg.Models, snapshot.running, snapshot.tiers, snapshot.err, memory, metricErr), snapshot.running
+	capacity := capacityFromTiers(model, s.cfg.Models, snapshot.running, snapshot.tiers, snapshot.err, memory, metricErr)
+	gpu, gpuErr := s.gpuReading()
+	return s.liveVRAM(capacity, model, snapshot.running, snapshot.tiers, gpu, gpuErr), snapshot.running
 }
+
+// vramSlackGiB is how far a model's peak may exceed the VRAM free right now and
+// still be admitted. The qualification criterion of 2026-12-03 accepts up to
+// ~1 GiB of shared memory, and a reading moves by a few hundred mebibytes with
+// what is on screen; half a gibibyte absorbs that noise without admitting a
+// model that would page in earnest.
+const vramSlackGiB = 0.5
+
+// liveVRAMVerdict refuses a load that does not fit the VRAM the adapter has
+// free right now. A static manifest cannot see the desktop: on the reference
+// workstation the compositor, the browser and the rest hold 3.5 to 5.5 GiB of
+// the card before any model loads, and the Windows driver starts paging into
+// shared memory once the whole adapter holds ~12.7 GiB, well under the 15.9 GiB
+// it reports (2026-12-03). A model admitted past that point does not fail: it
+// pages over PCIe, prompt processing loses a factor of three and the desktop
+// stutters. This turns that silent degradation into a refusal that says what to
+// close.
+//
+// It acts only on a load (a model already running at the requested tier is left
+// alone), only for a runtime that declares its measured ceiling
+// (usable_vram_mib), and only on a successful reading: a host whose counters
+// cannot be read keeps the static checks, because refusing every load on a
+// missing counter would be an outage. Every other refusal takes precedence.
+func liveVRAMVerdict(capacity capacityStatus, model Model, allowed []Model, running, loadedTier map[string]string, gpu gpuMemorySnapshot, gpuErr error) capacityStatus {
+	if !capacity.Available || capacity.ModelRunning || gpuErr != nil ||
+		model.UsableVRAMGiB == nil || model.PeakVRAMGiB == nil {
+		return capacity
+	}
+	adapter := gpu.DedicatedMiB / 1024
+	reclaim := reclaimableVRAMFrom(allowed, running, loadedTier)
+	free := *model.UsableVRAMGiB - adapter + reclaim
+	capacity.PeakVRAMGiB = floatPointer(roundGiB(*model.PeakVRAMGiB))
+	capacity.UsableVRAMGiB = floatPointer(roundGiB(*model.UsableVRAMGiB))
+	capacity.AdapterVRAMGiB = floatPointer(roundGiB(adapter))
+	capacity.FreeVRAMGiB = floatPointer(roundGiB(free))
+	if reclaim > 0 {
+		capacity.ReclaimableVRAMGiB = floatPointer(roundGiB(reclaim))
+	}
+	if *model.PeakVRAMGiB > free+vramSlackGiB {
+		capacity.Available = false
+		capacity.Reason = "insufficient_vram_now"
+	}
+	return capacity
+}
+
+// reclaimableVRAMFrom is the VRAM the router frees when it swaps the loaded
+// model out: its manifest peak at the tier it runs at. Unlike host memory, an
+// estimated peak is credited too, because this projection only decides whether
+// to try the unload; the verdict that admits the incoming model is taken again,
+// on a fresh reading, once the unload is done (capacityAfterUnload).
+func reclaimableVRAMFrom(allowed []Model, running, loadedTier map[string]string) float64 {
+	var reclaim float64
+	for _, candidate := range allowed {
+		if _, loaded := running[candidate.ID]; !loaded {
+			continue
+		}
+		if name := loadedTier[candidate.ID]; name != "" {
+			if tier, found := candidate.tierByName(name); found {
+				candidate = candidate.viewOf(tier)
+			}
+		}
+		if candidate.PeakVRAMGiB != nil {
+			reclaim += *candidate.PeakVRAMGiB
+		}
+	}
+	return reclaim
+}
+
+// liveFittingTier is the largest non-experimental tier of a model that passes
+// static admission and fits the VRAM free right now. The status and the
+// control load otherwise judge a model by its ceiling tier, and on a busy
+// desktop a model whose 512k tier does not fit can still serve its 256k one.
+// False when no tier fits: the caller then reports the ceiling's refusal, which
+// says what to close.
+func (s *Server) liveFittingTier(model Model, running, loadedTier map[string]string, gpu gpuMemorySnapshot, gpuErr error) (Tier, bool) {
+	tiers := model.tierList()
+	for index := len(tiers) - 1; index >= 0; index-- {
+		tier := tiers[index]
+		if tier.Experimental {
+			continue
+		}
+		view := model.viewOf(tier)
+		if !staticallyAdmissible(view) {
+			continue
+		}
+		if liveVRAMVerdict(capacityStatus{Available: true}, view, s.cfg.Models, running, loadedTier, gpu, gpuErr).Available {
+			return tier, true
+		}
+	}
+	return Tier{}, false
+}
+
+// statusCapacity is a model's verdict as /api/v1/status reports it: the static
+// and host-memory checks, then the live VRAM check. A tiered model whose
+// ceiling does not fit right now is still available when a smaller tier does,
+// and the verdict is then that tier's.
+func (s *Server) statusCapacity(model Model, running, loadedTier map[string]string, runningErr error, memory memorySnapshot, metricErr error, gpu gpuMemorySnapshot, gpuErr error) capacityStatus {
+	capacity := s.liveVRAM(capacityFromTiers(model, s.cfg.Models, running, loadedTier, runningErr, memory, metricErr),
+		model, running, loadedTier, gpu, gpuErr)
+	if capacity.Reason == "insufficient_vram_now" && model.hasTiers() {
+		if tier, ok := s.liveFittingTier(model, running, loadedTier, gpu, gpuErr); ok {
+			view := model.viewOf(tier)
+			capacity = s.liveVRAM(capacityFromTiers(view, s.cfg.Models, running, loadedTier, runningErr, memory, metricErr),
+				view, running, loadedTier, gpu, gpuErr)
+		}
+	}
+	return capacity
+}
+
+// liveVRAM applies liveVRAMVerdict when the live check is on.
+func (s *Server) liveVRAM(capacity capacityStatus, model Model, running, loadedTier map[string]string, gpu gpuMemorySnapshot, gpuErr error) capacityStatus {
+	if !s.cfg.VRAMAdmission {
+		return capacity
+	}
+	return liveVRAMVerdict(capacity, model, s.cfg.Models, running, loadedTier, gpu, gpuErr)
+}
+
+// gpuReading is the cached adapter reading the status and admission share.
+func (s *Server) gpuReading() (gpuMemorySnapshot, error) {
+	if s.gpuMemory == nil {
+		return gpuMemorySnapshot{}, errGPUMemoryUnavailable
+	}
+	return s.gpuCache.sample(s.gpuMemory)
+}
+
+// After an unload the outgoing process has exited, but the driver can take a
+// moment to hand its memory back, and the cached reading still shows it.
+// capacityAfterUnload reads fresh, a few times, before calling a model too big.
+var (
+	afterUnloadVRAMReads    = 8
+	afterUnloadVRAMInterval = 250 * time.Millisecond
+)
 
 // reclaimableFrom projects the host memory that becomes free when the router
 // swaps models. provider.max_loaded_models is pinned to 1, so admitting a
@@ -317,6 +461,8 @@ func capacityMessage(reason string) string {
 	switch reason {
 	case "insufficient_vram_budget":
 		return "configured model exceeds the runtime's declared VRAM budget"
+	case "insufficient_vram_now":
+		return "configured model does not fit the VRAM the adapter has free right now"
 	case "insufficient_physical_memory":
 		return "configured model cannot stay resident in the available physical memory"
 	case "insufficient_commit_headroom":
@@ -361,7 +507,23 @@ func (s *Server) capacityAfterUnload(ctx context.Context, model Model) (capacity
 		return capacityStatus{}, errors.New("router still reports a loaded model after unload")
 	}
 	memory, metricErr := s.memoryStatus()
-	return capacityFrom(model, s.cfg.Models, running, nil, memory, metricErr), nil
+	capacity := capacityFrom(model, s.cfg.Models, running, nil, memory, metricErr)
+	if !s.cfg.VRAMAdmission || !capacity.Available || s.gpuMemory == nil {
+		return capacity, nil
+	}
+	verdict := capacity
+	for attempt := 1; ; attempt++ {
+		gpu, gpuErr := s.gpuMemory()
+		verdict = liveVRAMVerdict(capacity, model, s.cfg.Models, running, nil, gpu, gpuErr)
+		if verdict.Available || attempt >= afterUnloadVRAMReads {
+			return verdict, nil
+		}
+		select {
+		case <-ctx.Done():
+			return verdict, nil
+		case <-time.After(afterUnloadVRAMInterval):
+		}
+	}
 }
 
 // refusalText is what a client shows for a refused model. The process table

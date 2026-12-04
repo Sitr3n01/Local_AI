@@ -65,10 +65,15 @@ foreach ($runtime in @($manifest.runtimes)) { $runtimesById[$runtime.id] = $runt
 #    not be reached. gemma4-12b-qat-ud-q4xl-256k is the first: it declares a
 #    reasoning budget and nothing else from this list, and was held to a
 #    historical line it has a documented reason to differ from.
+#
+#    load_mode and lazy_mode were added on 2026-12-04 with the Qwen 4 roster: they
+#    emit --load-mode and --lazy-mode, which only runtimes from llama.cpp b12969 on
+#    know, and nothing is emitted when they are absent.
 $untunedFields = @(
     'context_shift', 'kv_unified', 'threads', 'threads_batch', 'cache_ram_mib', 'ctx_checkpoints',
     'checkpoint_min_step', 'cache_idle_slots', 'spec_decoding', 'moe_offload', 'tensor_overrides',
-    'n_predict', 'reasoning_budget', 'reasoning_budget_message', 'chat_template_file'
+    'n_predict', 'reasoning_budget', 'reasoning_budget_message', 'chat_template_file',
+    'load_mode', 'lazy_mode'
 )
 #    A real entry that declares any of these fields is proved through a copy with
 #    every such field removed: the same artifact, runtime and base fields that a
@@ -940,6 +945,8 @@ usage: llama-server [options]
          --spec-type TYPE
          --spec-draft-n-max N
   -ot,   --override-tensor SPEC
+         --load-mode {auto,none,mmap,mlock,mmap+mlock,dio}
+         --lazy-mode {auto,on,off}
          --rope-scaling {none,linear,yarn}
          --rope-scale N
          --yarn-orig-ctx N

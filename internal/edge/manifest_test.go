@@ -91,21 +91,20 @@ func TestRepositoryManifestExposesCanaryModels(t *testing.T) {
 	// belong to the allowlist even though no capability beyond plain chat has
 	// been demonstrated for them.
 	//
-	// Coding-Monkey (gemma4-12b-coding-monkey-q4km) is the eleventh: a candidate
+	// Coding-Monkey (gemma4-12b-coding-monkey-q4km) was the eleventh: a candidate
 	// with every capability false, so the edge refuses all inference for it
 	// until each contract is demonstrated.
+	//
+	// The owner's roster of 2026-12-04 retired the Qwen 3.6 and 3.8 profiles,
+	// HauhauCS, Swift, byteshape and the Gemma 26B (their files were deleted), and
+	// added the two Qwen 4 35B-A3B files as candidates on the b12973 runtime.
 	want := []string{
 		"gemma4-12b-qat-ud-q4xl-256k",
-		"qwen38-27b-deep-32k",
-		"qwen38-27b-agent-128k",
-		"qwen36-35b-a3b-huge-256k",
-		"qwen38-27b-hauhaucs-agent-128k",
 		"gptoss-20b-mxfp4-128k",
-		"qwen38-27b-swift15-iq3s-128k",
-		"qwen38-27b-byteshape-iq3s-128k",
-		"gemma4-26b-a4b-agentic-iq3m-128k",
 		"gemma4-12b-uncensored-q4km-256k",
 		"gemma4-12b-coding-monkey-q4km",
+		"qwen4-35b-a3b-iq3xxs-512k",
+		"qwen4-35b-a3b-iq1m-512k",
 	}
 	if len(models) != len(want) {
 		t.Fatalf("repository allowlist = %+v, want %d canary models", models, len(want))

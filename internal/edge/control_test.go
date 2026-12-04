@@ -270,9 +270,11 @@ func TestModelControlRefusalMessageFollowsReason(t *testing.T) {
 			apply: func(m *Model) {
 				m.PeakCommitGiB, m.PeakVRAMGiB, m.DeviceVRAMGiB = &commit, &vram, &device
 			},
-			memory:  fixedMemory(60, 40),
-			wantSub: "VRAM budget",
-			notSub:  "commit headroom",
+			memory: fixedMemory(60, 40),
+			// The load refusal is the operator-facing text since 2026-12-04, the
+			// same one a switch and an inference request already gave.
+			wantSub: "não cabe nesta máquina",
+			notSub:  "commit",
 		},
 		{
 			name: "incomplete profile",
@@ -290,8 +292,8 @@ func TestModelControlRefusalMessageFollowsReason(t *testing.T) {
 				m.PeakCommitGiB, m.PeakRAMGiB = &commit, &ram
 			},
 			memory:  fixedMemory(60, 7),
-			wantSub: "physical memory",
-			notSub:  "commit headroom",
+			wantSub: "Não há RAM livre",
+			notSub:  "commit",
 		},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {

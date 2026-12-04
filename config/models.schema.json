@@ -363,6 +363,11 @@
             "vram_mib": {
               "type": "integer",
               "minimum": 1
+            },
+            "usable_vram_mib": {
+              "type": "integer",
+              "minimum": 1,
+              "$comment": "Measured ceiling of dedicated memory the whole adapter (desktop plus model) reaches before the Windows driver starts paging into shared memory; below vram_mib. When declared, cia-edge admits a load only if the model's peak_vram_gib fits under this ceiling minus the adapter's live dedicated usage. Absent, admission keeps the static vram_mib budget only."
             }
           }
         },
@@ -712,6 +717,28 @@
             "$ref": "#/$defs/tensor_override"
           }
         },
+        "native_context_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "$comment": "The context window the GGUF was trained for, when it is wider than the roster-wide 262144 (Qwen 4: 1048576 natively). A tier above it needs YaRN (Assert-V2ManifestSemantics). Absent, the roster-wide figure applies."
+        },
+        "load_mode": {
+          "enum": [
+            "auto",
+            "none",
+            "mmap",
+            "dio"
+          ],
+          "$comment": "Emits --load-mode (llama.cpp b12969 and later). Absent keeps the runtime's own default. mlock variants are not offered: pinning a model's pages is forbidden for every profile."
+        },
+        "lazy_mode": {
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "$comment": "Emits --lazy-mode (llama.cpp b12969 and later): on reads the rows of large lookup tensors, such as Qwen 4's per-layer n-gram embedding, from disk on demand instead of keeping them resident. on requires memory-mapped loading (Assert-V2ManifestSemantics)."
+        },
         "capabilities": {
           "$ref": "#/$defs/capabilities"
         },
@@ -1025,9 +1052,11 @@
             "via": {
               "enum": [
                 "chat_template_kwargs",
+                "top_level",
                 "reasoning_budget",
                 "none"
-              ]
+              ],
+              "$comment": "top_level writes the effort as a top-level request field named by key (Qwen 4: reasoning_effort). llama.cpp answers 500 when that field travels only inside chat_template_kwargs."
             },
             "key": {
               "type": "string",
@@ -1062,6 +1091,21 @@
                 "properties": {
                   "via": {
                     "const": "chat_template_kwargs"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "key",
+                  "levels"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "via": {
+                    "const": "top_level"
                   }
                 }
               },

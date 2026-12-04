@@ -1,543 +1,334 @@
 {
-  "models": [
-    {
-      "slug": "gemma4-12b-qat-ud-q4xl-256k",
-      "display_name": "CIA Local - Gemma 4 12B QAT | UD-Q4_K_XL | 256k context",
-      "description": "Explicit local-only model served from this machine. No cloud fallback.",
-      "default_reasoning_level": "medium",
-      "supported_reasoning_levels": [
-        {
-          "effort": "medium",
-          "description": "Local model default"
-        }
-      ],
-      "shell_type": "shell_command",
-      "visibility": "list",
-      "supported_in_api": true,
-      "priority": 1,
-      "additional_speed_tiers": [],
-      "service_tiers": [],
-      "availability_nux": null,
-      "upgrade": null,
-      "base_instructions": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-      "model_messages": {
-        "instructions_template": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-        "instructions_variables": null,
-        "approvals": null,
-        "auto_review": null,
-        "permissions": null
-      },
-      "include_skills_usage_instructions": false,
-      "default_reasoning_summary": "none",
-      "support_verbosity": true,
-      "default_verbosity": "low",
-      "web_search_tool_type": "text_and_image",
-      "truncation_policy": {
-        "mode": "tokens",
-        "limit": 10000
-      },
-      "supports_parallel_tool_calls": true,
-      "supports_image_detail_original": false,
-      "context_window": 262144,
-      "max_context_window": 262144,
-      "comp_hash": "cia-local-v2-gemma4-12b-qat-ud-q4xl-256k",
-      "effective_context_window_percent": 85,
-      "experimental_supported_tools": [],
-      "input_modalities": [
-        "text"
-      ],
-      "supports_search_tool": false,
-      "use_responses_lite": false
-    },
-    {
-      "slug": "qwen38-27b-deep-32k",
-      "display_name": "CIA Local - Qwen 3.8 27B | UD-IQ4_XS | 32k context",
-      "description": "Explicit local-only model served from this machine. No cloud fallback.",
-      "default_reasoning_level": "medium",
-      "supported_reasoning_levels": [
-        {
-          "effort": "medium",
-          "description": "Local model default"
-        }
-      ],
-      "shell_type": "shell_command",
-      "visibility": "list",
-      "supported_in_api": true,
-      "priority": 2,
-      "additional_speed_tiers": [],
-      "service_tiers": [],
-      "availability_nux": null,
-      "upgrade": null,
-      "base_instructions": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-      "model_messages": {
-        "instructions_template": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-        "instructions_variables": null,
-        "approvals": null,
-        "auto_review": null,
-        "permissions": null
-      },
-      "include_skills_usage_instructions": false,
-      "default_reasoning_summary": "none",
-      "support_verbosity": true,
-      "default_verbosity": "low",
-      "web_search_tool_type": "text_and_image",
-      "truncation_policy": {
-        "mode": "tokens",
-        "limit": 10000
-      },
-      "supports_parallel_tool_calls": true,
-      "supports_image_detail_original": false,
-      "context_window": 32768,
-      "max_context_window": 32768,
-      "comp_hash": "cia-local-v2-qwen38-27b-deep-32k",
-      "effective_context_window_percent": 71,
-      "experimental_supported_tools": [],
-      "input_modalities": [
-        "text"
-      ],
-      "supports_search_tool": false,
-      "use_responses_lite": false
-    },
-    {
-      "slug": "qwen38-27b-agent-128k",
-      "display_name": "CIA Local - Qwen 3.8 27B | UD-Q3_K_XL | 128k context",
-      "description": "Explicit local-only model served from this machine. No cloud fallback.",
-      "default_reasoning_level": "medium",
-      "supported_reasoning_levels": [
-        {
-          "effort": "medium",
-          "description": "Local model default"
-        }
-      ],
-      "shell_type": "shell_command",
-      "visibility": "list",
-      "supported_in_api": true,
-      "priority": 3,
-      "additional_speed_tiers": [],
-      "service_tiers": [],
-      "availability_nux": null,
-      "upgrade": null,
-      "base_instructions": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-      "model_messages": {
-        "instructions_template": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-        "instructions_variables": null,
-        "approvals": null,
-        "auto_review": null,
-        "permissions": null
-      },
-      "include_skills_usage_instructions": false,
-      "default_reasoning_summary": "none",
-      "support_verbosity": true,
-      "default_verbosity": "low",
-      "web_search_tool_type": "text_and_image",
-      "truncation_policy": {
-        "mode": "tokens",
-        "limit": 10000
-      },
-      "supports_parallel_tool_calls": true,
-      "supports_image_detail_original": false,
-      "context_window": 131072,
-      "max_context_window": 131072,
-      "comp_hash": "cia-local-v2-qwen38-27b-agent-128k",
-      "effective_context_window_percent": 87,
-      "experimental_supported_tools": [],
-      "input_modalities": [
-        "text"
-      ],
-      "supports_search_tool": false,
-      "use_responses_lite": false
-    },
-    {
-      "slug": "qwen36-35b-a3b-huge-256k",
-      "display_name": "CIA Local - Qwen 3.6 35B-A3B | UD-Q2_K_XL | 256k context",
-      "description": "Explicit local-only model served from this machine. No cloud fallback.",
-      "default_reasoning_level": "medium",
-      "supported_reasoning_levels": [
-        {
-          "effort": "medium",
-          "description": "Local model default"
-        }
-      ],
-      "shell_type": "shell_command",
-      "visibility": "list",
-      "supported_in_api": false,
-      "priority": 4,
-      "additional_speed_tiers": [],
-      "service_tiers": [],
-      "availability_nux": null,
-      "upgrade": null,
-      "base_instructions": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-      "model_messages": {
-        "instructions_template": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-        "instructions_variables": null,
-        "approvals": null,
-        "auto_review": null,
-        "permissions": null
-      },
-      "include_skills_usage_instructions": false,
-      "default_reasoning_summary": "none",
-      "support_verbosity": true,
-      "default_verbosity": "low",
-      "web_search_tool_type": "text_and_image",
-      "truncation_policy": {
-        "mode": "tokens",
-        "limit": 10000
-      },
-      "supports_parallel_tool_calls": true,
-      "supports_image_detail_original": false,
-      "context_window": 262144,
-      "max_context_window": 262144,
-      "comp_hash": "cia-local-v2-qwen36-35b-a3b-huge-256k",
-      "effective_context_window_percent": 84,
-      "experimental_supported_tools": [],
-      "input_modalities": [
-        "text"
-      ],
-      "supports_search_tool": false,
-      "use_responses_lite": false
-    },
-    {
-      "slug": "qwen38-27b-hauhaucs-agent-128k",
-      "display_name": "CIA Local - Qwen 3.8 27B HauhauCS Aggressive | Q3_K_P | 128k context",
-      "description": "Explicit local-only model served from this machine. No cloud fallback.",
-      "default_reasoning_level": "medium",
-      "supported_reasoning_levels": [
-        {
-          "effort": "medium",
-          "description": "Local model default"
-        }
-      ],
-      "shell_type": "shell_command",
-      "visibility": "list",
-      "supported_in_api": true,
-      "priority": 5,
-      "additional_speed_tiers": [],
-      "service_tiers": [],
-      "availability_nux": null,
-      "upgrade": null,
-      "base_instructions": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-      "model_messages": {
-        "instructions_template": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-        "instructions_variables": null,
-        "approvals": null,
-        "auto_review": null,
-        "permissions": null
-      },
-      "include_skills_usage_instructions": false,
-      "default_reasoning_summary": "none",
-      "support_verbosity": true,
-      "default_verbosity": "low",
-      "web_search_tool_type": "text_and_image",
-      "truncation_policy": {
-        "mode": "tokens",
-        "limit": 10000
-      },
-      "supports_parallel_tool_calls": true,
-      "supports_image_detail_original": false,
-      "context_window": 131072,
-      "max_context_window": 131072,
-      "comp_hash": "cia-local-v2-qwen38-27b-hauhaucs-agent-128k",
-      "effective_context_window_percent": 87,
-      "experimental_supported_tools": [],
-      "input_modalities": [
-        "text"
-      ],
-      "supports_search_tool": false,
-      "use_responses_lite": false
-    },
-    {
-      "slug": "gptoss-20b-mxfp4-128k",
-      "display_name": "CIA Local - gpt-oss 20B | MXFP4 | 128k context",
-      "description": "Explicit local-only model served from this machine. No cloud fallback.",
-      "default_reasoning_level": "medium",
-      "supported_reasoning_levels": [
-        {
-          "effort": "medium",
-          "description": "Local model default"
-        }
-      ],
-      "shell_type": "shell_command",
-      "visibility": "list",
-      "supported_in_api": false,
-      "priority": 6,
-      "additional_speed_tiers": [],
-      "service_tiers": [],
-      "availability_nux": null,
-      "upgrade": null,
-      "base_instructions": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-      "model_messages": {
-        "instructions_template": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-        "instructions_variables": null,
-        "approvals": null,
-        "auto_review": null,
-        "permissions": null
-      },
-      "include_skills_usage_instructions": false,
-      "default_reasoning_summary": "none",
-      "support_verbosity": true,
-      "default_verbosity": "low",
-      "web_search_tool_type": "text_and_image",
-      "truncation_policy": {
-        "mode": "tokens",
-        "limit": 10000
-      },
-      "supports_parallel_tool_calls": false,
-      "supports_image_detail_original": false,
-      "context_window": 131072,
-      "max_context_window": 131072,
-      "comp_hash": "cia-local-v2-gptoss-20b-mxfp4-128k",
-      "effective_context_window_percent": 87,
-      "experimental_supported_tools": [],
-      "input_modalities": [
-        "text"
-      ],
-      "supports_search_tool": false,
-      "use_responses_lite": false
-    },
-    {
-      "slug": "qwen38-27b-swift15-iq3s-128k",
-      "display_name": "CIA Local - Qwen 3.8 27B Swift 1.5 GSQ-RCO | IQ3_S | 128k context",
-      "description": "Explicit local-only model served from this machine. No cloud fallback.",
-      "default_reasoning_level": "medium",
-      "supported_reasoning_levels": [
-        {
-          "effort": "medium",
-          "description": "Local model default"
-        }
-      ],
-      "shell_type": "shell_command",
-      "visibility": "list",
-      "supported_in_api": false,
-      "priority": 7,
-      "additional_speed_tiers": [],
-      "service_tiers": [],
-      "availability_nux": null,
-      "upgrade": null,
-      "base_instructions": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-      "model_messages": {
-        "instructions_template": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-        "instructions_variables": null,
-        "approvals": null,
-        "auto_review": null,
-        "permissions": null
-      },
-      "include_skills_usage_instructions": false,
-      "default_reasoning_summary": "none",
-      "support_verbosity": true,
-      "default_verbosity": "low",
-      "web_search_tool_type": "text_and_image",
-      "truncation_policy": {
-        "mode": "tokens",
-        "limit": 10000
-      },
-      "supports_parallel_tool_calls": false,
-      "supports_image_detail_original": false,
-      "context_window": 131072,
-      "max_context_window": 131072,
-      "comp_hash": "cia-local-v2-qwen38-27b-swift15-iq3s-128k",
-      "effective_context_window_percent": 87,
-      "experimental_supported_tools": [],
-      "input_modalities": [
-        "text"
-      ],
-      "supports_search_tool": false,
-      "use_responses_lite": false
-    },
-    {
-      "slug": "qwen38-27b-byteshape-iq3s-128k",
-      "display_name": "CIA Local - Qwen 3.8 27B ByteShape | IQ3_S 3.23bpw | 128k context",
-      "description": "Explicit local-only model served from this machine. No cloud fallback.",
-      "default_reasoning_level": "medium",
-      "supported_reasoning_levels": [
-        {
-          "effort": "medium",
-          "description": "Local model default"
-        }
-      ],
-      "shell_type": "shell_command",
-      "visibility": "list",
-      "supported_in_api": false,
-      "priority": 8,
-      "additional_speed_tiers": [],
-      "service_tiers": [],
-      "availability_nux": null,
-      "upgrade": null,
-      "base_instructions": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-      "model_messages": {
-        "instructions_template": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-        "instructions_variables": null,
-        "approvals": null,
-        "auto_review": null,
-        "permissions": null
-      },
-      "include_skills_usage_instructions": false,
-      "default_reasoning_summary": "none",
-      "support_verbosity": true,
-      "default_verbosity": "low",
-      "web_search_tool_type": "text_and_image",
-      "truncation_policy": {
-        "mode": "tokens",
-        "limit": 10000
-      },
-      "supports_parallel_tool_calls": false,
-      "supports_image_detail_original": false,
-      "context_window": 131072,
-      "max_context_window": 131072,
-      "comp_hash": "cia-local-v2-qwen38-27b-byteshape-iq3s-128k",
-      "effective_context_window_percent": 87,
-      "experimental_supported_tools": [],
-      "input_modalities": [
-        "text"
-      ],
-      "supports_search_tool": false,
-      "use_responses_lite": false
-    },
-    {
-      "slug": "gemma4-26b-a4b-agentic-iq3m-128k",
-      "display_name": "CIA Local - Gemma 4 26B-A4B Agentic | IQ3_M | 128k context",
-      "description": "Explicit local-only model served from this machine. No cloud fallback.",
-      "default_reasoning_level": "medium",
-      "supported_reasoning_levels": [
-        {
-          "effort": "medium",
-          "description": "Local model default"
-        }
-      ],
-      "shell_type": "shell_command",
-      "visibility": "list",
-      "supported_in_api": false,
-      "priority": 9,
-      "additional_speed_tiers": [],
-      "service_tiers": [],
-      "availability_nux": null,
-      "upgrade": null,
-      "base_instructions": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-      "model_messages": {
-        "instructions_template": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-        "instructions_variables": null,
-        "approvals": null,
-        "auto_review": null,
-        "permissions": null
-      },
-      "include_skills_usage_instructions": false,
-      "default_reasoning_summary": "none",
-      "support_verbosity": true,
-      "default_verbosity": "low",
-      "web_search_tool_type": "text_and_image",
-      "truncation_policy": {
-        "mode": "tokens",
-        "limit": 10000
-      },
-      "supports_parallel_tool_calls": false,
-      "supports_image_detail_original": false,
-      "context_window": 131072,
-      "max_context_window": 131072,
-      "comp_hash": "cia-local-v2-gemma4-26b-a4b-agentic-iq3m-128k",
-      "effective_context_window_percent": 87,
-      "experimental_supported_tools": [],
-      "input_modalities": [
-        "text"
-      ],
-      "supports_search_tool": false,
-      "use_responses_lite": false
-    },
-    {
-      "slug": "gemma4-12b-uncensored-q4km-256k",
-      "display_name": "CIA Local - Gemma 4 12B Uncensored | Q4_K_M | 256k context",
-      "description": "Explicit local-only model served from this machine. No cloud fallback.",
-      "default_reasoning_level": "medium",
-      "supported_reasoning_levels": [
-        {
-          "effort": "medium",
-          "description": "Local model default"
-        }
-      ],
-      "shell_type": "shell_command",
-      "visibility": "list",
-      "supported_in_api": false,
-      "priority": 10,
-      "additional_speed_tiers": [],
-      "service_tiers": [],
-      "availability_nux": null,
-      "upgrade": null,
-      "base_instructions": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-      "model_messages": {
-        "instructions_template": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-        "instructions_variables": null,
-        "approvals": null,
-        "auto_review": null,
-        "permissions": null
-      },
-      "include_skills_usage_instructions": false,
-      "default_reasoning_summary": "none",
-      "support_verbosity": true,
-      "default_verbosity": "low",
-      "web_search_tool_type": "text_and_image",
-      "truncation_policy": {
-        "mode": "tokens",
-        "limit": 10000
-      },
-      "supports_parallel_tool_calls": false,
-      "supports_image_detail_original": false,
-      "context_window": 262144,
-      "max_context_window": 262144,
-      "comp_hash": "cia-local-v2-gemma4-12b-uncensored-q4km-256k",
-      "effective_context_window_percent": 85,
-      "experimental_supported_tools": [],
-      "input_modalities": [
-        "text"
-      ],
-      "supports_search_tool": false,
-      "use_responses_lite": false
-    },
-    {
-      "slug": "gemma4-12b-coding-monkey-q4km",
-      "display_name": "CIA Local - Gemma 4 12B Coding-Monkey | Q4_K_M | coding LoRA",
-      "description": "Explicit local-only model served from this machine. No cloud fallback.",
-      "default_reasoning_level": "medium",
-      "supported_reasoning_levels": [
-        {
-          "effort": "medium",
-          "description": "Local model default"
-        }
-      ],
-      "shell_type": "shell_command",
-      "visibility": "list",
-      "supported_in_api": false,
-      "priority": 11,
-      "additional_speed_tiers": [],
-      "service_tiers": [],
-      "availability_nux": null,
-      "upgrade": null,
-      "base_instructions": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-      "model_messages": {
-        "instructions_template": "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
-        "instructions_variables": null,
-        "approvals": null,
-        "auto_review": null,
-        "permissions": null
-      },
-      "include_skills_usage_instructions": false,
-      "default_reasoning_summary": "none",
-      "support_verbosity": true,
-      "default_verbosity": "low",
-      "web_search_tool_type": "text_and_image",
-      "truncation_policy": {
-        "mode": "tokens",
-        "limit": 10000
-      },
-      "supports_parallel_tool_calls": false,
-      "supports_image_detail_original": false,
-      "context_window": 262144,
-      "max_context_window": 262144,
-      "comp_hash": "cia-local-v2-gemma4-12b-coding-monkey-q4km",
-      "effective_context_window_percent": 85,
-      "experimental_supported_tools": [],
-      "input_modalities": [
-        "text"
-      ],
-      "supports_search_tool": false,
-      "use_responses_lite": false
-    }
-  ]
+    "models":  [
+                   {
+                       "slug":  "gemma4-12b-qat-ud-q4xl-256k",
+                       "display_name":  "CIA Local - Gemma 4 12B QAT | UD-Q4_K_XL | 256k context",
+                       "description":  "Explicit local-only model served from this machine. No cloud fallback.",
+                       "default_reasoning_level":  "medium",
+                       "supported_reasoning_levels":  [
+                                                          {
+                                                              "effort":  "medium",
+                                                              "description":  "Local model default"
+                                                          }
+                                                      ],
+                       "shell_type":  "shell_command",
+                       "visibility":  "list",
+                       "supported_in_api":  true,
+                       "priority":  1,
+                       "additional_speed_tiers":  [
+
+                                                  ],
+                       "service_tiers":  [
+
+                                         ],
+                       "availability_nux":  null,
+                       "upgrade":  null,
+                       "base_instructions":  "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
+                       "model_messages":  {
+                                              "instructions_template":  "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
+                                              "instructions_variables":  null,
+                                              "approvals":  null,
+                                              "auto_review":  null,
+                                              "permissions":  null
+                                          },
+                       "include_skills_usage_instructions":  false,
+                       "default_reasoning_summary":  "none",
+                       "support_verbosity":  true,
+                       "default_verbosity":  "low",
+                       "web_search_tool_type":  "text_and_image",
+                       "truncation_policy":  {
+                                                 "mode":  "tokens",
+                                                 "limit":  10000
+                                             },
+                       "supports_parallel_tool_calls":  true,
+                       "supports_image_detail_original":  false,
+                       "context_window":  262144,
+                       "max_context_window":  262144,
+                       "comp_hash":  "cia-local-v2-gemma4-12b-qat-ud-q4xl-256k",
+                       "effective_context_window_percent":  85,
+                       "experimental_supported_tools":  [
+
+                                                        ],
+                       "input_modalities":  [
+                                                "text"
+                                            ],
+                       "supports_search_tool":  false,
+                       "use_responses_lite":  false
+                   },
+                   {
+                       "slug":  "gptoss-20b-mxfp4-128k",
+                       "display_name":  "CIA Local - gpt-oss 20B | MXFP4 | 128k context",
+                       "description":  "Explicit local-only model served from this machine. No cloud fallback.",
+                       "default_reasoning_level":  "medium",
+                       "supported_reasoning_levels":  [
+                                                          {
+                                                              "effort":  "medium",
+                                                              "description":  "Local model default"
+                                                          }
+                                                      ],
+                       "shell_type":  "shell_command",
+                       "visibility":  "list",
+                       "supported_in_api":  false,
+                       "priority":  2,
+                       "additional_speed_tiers":  [
+
+                                                  ],
+                       "service_tiers":  [
+
+                                         ],
+                       "availability_nux":  null,
+                       "upgrade":  null,
+                       "base_instructions":  "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
+                       "model_messages":  {
+                                              "instructions_template":  "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
+                                              "instructions_variables":  null,
+                                              "approvals":  null,
+                                              "auto_review":  null,
+                                              "permissions":  null
+                                          },
+                       "include_skills_usage_instructions":  false,
+                       "default_reasoning_summary":  "none",
+                       "support_verbosity":  true,
+                       "default_verbosity":  "low",
+                       "web_search_tool_type":  "text_and_image",
+                       "truncation_policy":  {
+                                                 "mode":  "tokens",
+                                                 "limit":  10000
+                                             },
+                       "supports_parallel_tool_calls":  false,
+                       "supports_image_detail_original":  false,
+                       "context_window":  131072,
+                       "max_context_window":  131072,
+                       "comp_hash":  "cia-local-v2-gptoss-20b-mxfp4-128k",
+                       "effective_context_window_percent":  87,
+                       "experimental_supported_tools":  [
+
+                                                        ],
+                       "input_modalities":  [
+                                                "text"
+                                            ],
+                       "supports_search_tool":  false,
+                       "use_responses_lite":  false
+                   },
+                   {
+                       "slug":  "gemma4-12b-uncensored-q4km-256k",
+                       "display_name":  "CIA Local - Gemma 4 12B Uncensored | Q4_K_M | 256k context",
+                       "description":  "Explicit local-only model served from this machine. No cloud fallback.",
+                       "default_reasoning_level":  "medium",
+                       "supported_reasoning_levels":  [
+                                                          {
+                                                              "effort":  "medium",
+                                                              "description":  "Local model default"
+                                                          }
+                                                      ],
+                       "shell_type":  "shell_command",
+                       "visibility":  "list",
+                       "supported_in_api":  false,
+                       "priority":  3,
+                       "additional_speed_tiers":  [
+
+                                                  ],
+                       "service_tiers":  [
+
+                                         ],
+                       "availability_nux":  null,
+                       "upgrade":  null,
+                       "base_instructions":  "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
+                       "model_messages":  {
+                                              "instructions_template":  "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
+                                              "instructions_variables":  null,
+                                              "approvals":  null,
+                                              "auto_review":  null,
+                                              "permissions":  null
+                                          },
+                       "include_skills_usage_instructions":  false,
+                       "default_reasoning_summary":  "none",
+                       "support_verbosity":  true,
+                       "default_verbosity":  "low",
+                       "web_search_tool_type":  "text_and_image",
+                       "truncation_policy":  {
+                                                 "mode":  "tokens",
+                                                 "limit":  10000
+                                             },
+                       "supports_parallel_tool_calls":  false,
+                       "supports_image_detail_original":  false,
+                       "context_window":  262144,
+                       "max_context_window":  262144,
+                       "comp_hash":  "cia-local-v2-gemma4-12b-uncensored-q4km-256k",
+                       "effective_context_window_percent":  85,
+                       "experimental_supported_tools":  [
+
+                                                        ],
+                       "input_modalities":  [
+                                                "text"
+                                            ],
+                       "supports_search_tool":  false,
+                       "use_responses_lite":  false
+                   },
+                   {
+                       "slug":  "gemma4-12b-coding-monkey-q4km",
+                       "display_name":  "CIA Local - Gemma 4 12B Coding-Monkey | Q4_K_M | coding LoRA",
+                       "description":  "Explicit local-only model served from this machine. No cloud fallback.",
+                       "default_reasoning_level":  "medium",
+                       "supported_reasoning_levels":  [
+                                                          {
+                                                              "effort":  "medium",
+                                                              "description":  "Local model default"
+                                                          }
+                                                      ],
+                       "shell_type":  "shell_command",
+                       "visibility":  "list",
+                       "supported_in_api":  false,
+                       "priority":  4,
+                       "additional_speed_tiers":  [
+
+                                                  ],
+                       "service_tiers":  [
+
+                                         ],
+                       "availability_nux":  null,
+                       "upgrade":  null,
+                       "base_instructions":  "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
+                       "model_messages":  {
+                                              "instructions_template":  "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
+                                              "instructions_variables":  null,
+                                              "approvals":  null,
+                                              "auto_review":  null,
+                                              "permissions":  null
+                                          },
+                       "include_skills_usage_instructions":  false,
+                       "default_reasoning_summary":  "none",
+                       "support_verbosity":  true,
+                       "default_verbosity":  "low",
+                       "web_search_tool_type":  "text_and_image",
+                       "truncation_policy":  {
+                                                 "mode":  "tokens",
+                                                 "limit":  10000
+                                             },
+                       "supports_parallel_tool_calls":  false,
+                       "supports_image_detail_original":  false,
+                       "context_window":  262144,
+                       "max_context_window":  262144,
+                       "comp_hash":  "cia-local-v2-gemma4-12b-coding-monkey-q4km",
+                       "effective_context_window_percent":  85,
+                       "experimental_supported_tools":  [
+
+                                                        ],
+                       "input_modalities":  [
+                                                "text"
+                                            ],
+                       "supports_search_tool":  false,
+                       "use_responses_lite":  false
+                   },
+                   {
+                       "slug":  "qwen4-35b-a3b-iq3xxs-512k",
+                       "display_name":  "CIA Local - Qwen 4 35B-A3B | UD-IQ3_XXS | 512k context",
+                       "description":  "Explicit local-only model served from this machine. No cloud fallback.",
+                       "default_reasoning_level":  "medium",
+                       "supported_reasoning_levels":  [
+                                                          {
+                                                              "effort":  "medium",
+                                                              "description":  "Local model default"
+                                                          }
+                                                      ],
+                       "shell_type":  "shell_command",
+                       "visibility":  "list",
+                       "supported_in_api":  false,
+                       "priority":  5,
+                       "additional_speed_tiers":  [
+
+                                                  ],
+                       "service_tiers":  [
+
+                                         ],
+                       "availability_nux":  null,
+                       "upgrade":  null,
+                       "base_instructions":  "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
+                       "model_messages":  {
+                                              "instructions_template":  "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
+                                              "instructions_variables":  null,
+                                              "approvals":  null,
+                                              "auto_review":  null,
+                                              "permissions":  null
+                                          },
+                       "include_skills_usage_instructions":  false,
+                       "default_reasoning_summary":  "none",
+                       "support_verbosity":  true,
+                       "default_verbosity":  "low",
+                       "web_search_tool_type":  "text_and_image",
+                       "truncation_policy":  {
+                                                 "mode":  "tokens",
+                                                 "limit":  10000
+                                             },
+                       "supports_parallel_tool_calls":  false,
+                       "supports_image_detail_original":  false,
+                       "context_window":  524288,
+                       "max_context_window":  524288,
+                       "comp_hash":  "cia-local-v2-qwen4-35b-a3b-iq3xxs-512k",
+                       "effective_context_window_percent":  85,
+                       "experimental_supported_tools":  [
+
+                                                        ],
+                       "input_modalities":  [
+                                                "text"
+                                            ],
+                       "supports_search_tool":  false,
+                       "use_responses_lite":  false
+                   },
+                   {
+                       "slug":  "qwen4-35b-a3b-iq1m-512k",
+                       "display_name":  "CIA Local - Qwen 4 35B-A3B | UD-IQ1_M | 512k context",
+                       "description":  "Explicit local-only model served from this machine. No cloud fallback.",
+                       "default_reasoning_level":  "medium",
+                       "supported_reasoning_levels":  [
+                                                          {
+                                                              "effort":  "medium",
+                                                              "description":  "Local model default"
+                                                          }
+                                                      ],
+                       "shell_type":  "shell_command",
+                       "visibility":  "list",
+                       "supported_in_api":  false,
+                       "priority":  6,
+                       "additional_speed_tiers":  [
+
+                                                  ],
+                       "service_tiers":  [
+
+                                         ],
+                       "availability_nux":  null,
+                       "upgrade":  null,
+                       "base_instructions":  "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
+                       "model_messages":  {
+                                              "instructions_template":  "You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.",
+                                              "instructions_variables":  null,
+                                              "approvals":  null,
+                                              "auto_review":  null,
+                                              "permissions":  null
+                                          },
+                       "include_skills_usage_instructions":  false,
+                       "default_reasoning_summary":  "none",
+                       "support_verbosity":  true,
+                       "default_verbosity":  "low",
+                       "web_search_tool_type":  "text_and_image",
+                       "truncation_policy":  {
+                                                 "mode":  "tokens",
+                                                 "limit":  10000
+                                             },
+                       "supports_parallel_tool_calls":  false,
+                       "supports_image_detail_original":  false,
+                       "context_window":  524288,
+                       "max_context_window":  524288,
+                       "comp_hash":  "cia-local-v2-qwen4-35b-a3b-iq1m-512k",
+                       "effective_context_window_percent":  85,
+                       "experimental_supported_tools":  [
+
+                                                        ],
+                       "input_modalities":  [
+                                                "text"
+                                            ],
+                       "supports_search_tool":  false,
+                       "use_responses_lite":  false
+                   }
+               ]
 }

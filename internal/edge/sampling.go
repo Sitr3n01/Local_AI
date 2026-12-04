@@ -438,10 +438,35 @@ func shapeRequest(in shapeInput) shapeResult {
 					setRaw("reasoning_budget_tokens", control.Levels[level].Tokens)
 					sources["effort"] = effort.source
 				}
+			case "top_level":
+				// The effort is a top-level request field (Qwen 4: reasoning_effort);
+				// llama.cpp answers 500 when it travels only inside
+				// chat_template_kwargs. Under the OpenAI spelling the body's value was
+				// already read as a level above, so it is rewritten to the nearest one
+				// the model expresses; only a differently named key can be native.
+				_, native := payload[control.EffortKey]
+				switch {
+				case control.EffortKey == "":
+				case effort.source == sourceBody && native && control.EffortKey != "reasoning_effort":
+					sources["effort"] = sourceBody
+				case expressible:
+					setRaw(control.EffortKey, control.Levels[level].Text)
+					sources["effort"] = effort.source
+				}
 			}
 		}
 		if kwargsChanged {
 			setRaw("chat_template_kwargs", kwargs)
+		}
+		// Thinking off travels through the thinking key alone. A top-level effort
+		// left beside it (the client's own, or the "none" neutralizeBodyEffort
+		// wrote) would contradict it, and the template refuses contradicting
+		// thinking settings.
+		if thinking.value == "off" && control.EffortVia == "top_level" && control.EffortKey != "" {
+			if _, present := payload[control.EffortKey]; present {
+				delete(payload, control.EffortKey)
+				changed = true
+			}
 		}
 	}
 
@@ -704,6 +729,14 @@ func readBodyReasoning(in shapeInput, payload map[string]json.RawMessage, shapin
 		case "reasoning_budget":
 			if nativeBudgetA || nativeBudgetB {
 				effort = effortNative
+			}
+		case "top_level":
+			// Under the OpenAI spelling the field was read as a level above; any
+			// other top-level key is the template's own value.
+			if key := shaping.Control.EffortKey; key != "" && key != "reasoning_effort" {
+				if _, found := payload[key]; found {
+					effort = effortNative
+				}
 			}
 		}
 	}

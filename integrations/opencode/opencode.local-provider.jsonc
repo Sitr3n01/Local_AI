@@ -1,143 +1,93 @@
 {
-  "$schema": "https://opencode.ai/config.json",
-  "model": "cia-local/gemma4-12b-qat-ud-q4xl-256k",
-  "enabled_providers": [
-    "cia-local"
-  ],
-  "share": "disabled",
-  "provider": {
-    "cia-local": {
-      "npm": "@ai-sdk/openai-compatible",
-      "name": "CIA Local AI",
-      "options": {
-        "baseURL": "http://127.0.0.1:8090/v1",
-        "apiKey": "{env:CIA_LOCAL_API_KEY}"
-      },
-      "models": {
-        "gemma4-12b-qat-ud-q4xl-256k": {
-          "name": "Gemma 4 12B QAT | UD-Q4_K_XL | 256k context",
-          "tool_call": true,
-          "reasoning": true,
-          "attachment": false,
-          "limit": {
-            "context": 262144,
-            "output": 8192
-          }
-        },
-        "qwen38-27b-deep-32k": {
-          "name": "Qwen 3.8 27B | UD-IQ4_XS | 32k context",
-          "tool_call": true,
-          "reasoning": true,
-          "attachment": false,
-          "limit": {
-            "context": 32768,
-            "output": 8192
-          }
-        },
-        "qwen38-27b-agent-128k": {
-          "name": "Qwen 3.8 27B | UD-Q3_K_XL | 128k context",
-          "tool_call": true,
-          "reasoning": true,
-          "attachment": false,
-          "limit": {
-            "context": 131072,
-            "output": 8192
-          }
-        },
-        "qwen36-35b-a3b-huge-256k": {
-          "name": "Qwen 3.6 35B-A3B | UD-Q2_K_XL | 256k context",
-          "tool_call": true,
-          "reasoning": true,
-          "attachment": false,
-          "limit": {
-            "context": 262144,
-            "output": 16384
-          }
-        },
-        "qwen38-27b-hauhaucs-agent-128k": {
-          "name": "Qwen 3.8 27B HauhauCS Aggressive | Q3_K_P | 128k context",
-          "tool_call": true,
-          "reasoning": true,
-          "attachment": false,
-          "limit": {
-            "context": 131072,
-            "output": 8192
-          }
-        },
-        "gptoss-20b-mxfp4-128k": {
-          "name": "gpt-oss 20B | MXFP4 | 128k context",
-          "tool_call": false,
-          "reasoning": false,
-          "attachment": false,
-          "limit": {
-            "context": 131072,
-            "output": 8192
-          }
-        },
-        "qwen38-27b-swift15-iq3s-128k": {
-          "name": "Qwen 3.8 27B Swift 1.5 GSQ-RCO | IQ3_S | 128k context",
-          "tool_call": false,
-          "reasoning": false,
-          "attachment": false,
-          "limit": {
-            "context": 131072,
-            "output": 8192
-          }
-        },
-        "qwen38-27b-byteshape-iq3s-128k": {
-          "name": "Qwen 3.8 27B ByteShape | IQ3_S 3.23bpw | 128k context",
-          "tool_call": false,
-          "reasoning": false,
-          "attachment": false,
-          "limit": {
-            "context": 131072,
-            "output": 8192
-          }
-        },
-        "gemma4-26b-a4b-agentic-iq3m-128k": {
-          "name": "Gemma 4 26B-A4B Agentic | IQ3_M | 128k context",
-          "tool_call": false,
-          "reasoning": false,
-          "attachment": false,
-          "limit": {
-            "context": 131072,
-            "output": 8192
-          }
-        },
-        "gemma4-12b-uncensored-q4km-256k": {
-          "name": "Gemma 4 12B Uncensored | Q4_K_M | 256k context",
-          "tool_call": false,
-          "reasoning": false,
-          "attachment": false,
-          "limit": {
-            "context": 262144,
-            "output": 8192
-          }
-        },
-        "gemma4-12b-coding-monkey-q4km": {
-          "name": "Gemma 4 12B Coding-Monkey | Q4_K_M | coding LoRA",
-          "tool_call": false,
-          "reasoning": false,
-          "attachment": false,
-          "limit": {
-            "context": 262144,
-            "output": 8192
-          }
-        }
-      }
-    }
-  },
-  "mcp": {
-    "cia-local": {
-      "type": "local",
-      "command": [
-        "C:\\IA\\local-ai-v2\\bin\\cia-mcp.exe"
-      ],
-      "enabled": true,
-      "timeout": 10000,
-      "environment": {
-        "CIA_CONTROL_URL": "http://127.0.0.1:8091"
-      }
-    }
-  }
+    "$schema":  "https://opencode.ai/config.json",
+    "model":  "cia-local/gemma4-12b-qat-ud-q4xl-256k",
+    "enabled_providers":  [
+                              "cia-local"
+                          ],
+    "share":  "disabled",
+    "provider":  {
+                     "cia-local":  {
+                                       "npm":  "@ai-sdk/openai-compatible",
+                                       "name":  "CIA Local AI",
+                                       "options":  {
+                                                       "baseURL":  "http://127.0.0.1:8090/v1",
+                                                       "apiKey":  "{env:CIA_LOCAL_API_KEY}"
+                                                   },
+                                       "models":  {
+                                                      "gemma4-12b-qat-ud-q4xl-256k":  {
+                                                                                          "name":  "Gemma 4 12B QAT | UD-Q4_K_XL | 256k context",
+                                                                                          "tool_call":  true,
+                                                                                          "reasoning":  true,
+                                                                                          "attachment":  false,
+                                                                                          "limit":  {
+                                                                                                        "context":  262144,
+                                                                                                        "output":  8192
+                                                                                                    }
+                                                                                      },
+                                                      "gptoss-20b-mxfp4-128k":  {
+                                                                                    "name":  "gpt-oss 20B | MXFP4 | 128k context",
+                                                                                    "tool_call":  false,
+                                                                                    "reasoning":  false,
+                                                                                    "attachment":  false,
+                                                                                    "limit":  {
+                                                                                                  "context":  131072,
+                                                                                                  "output":  8192
+                                                                                              }
+                                                                                },
+                                                      "gemma4-12b-uncensored-q4km-256k":  {
+                                                                                              "name":  "Gemma 4 12B Uncensored | Q4_K_M | 256k context",
+                                                                                              "tool_call":  false,
+                                                                                              "reasoning":  false,
+                                                                                              "attachment":  false,
+                                                                                              "limit":  {
+                                                                                                            "context":  262144,
+                                                                                                            "output":  8192
+                                                                                                        }
+                                                                                          },
+                                                      "gemma4-12b-coding-monkey-q4km":  {
+                                                                                            "name":  "Gemma 4 12B Coding-Monkey | Q4_K_M | coding LoRA",
+                                                                                            "tool_call":  false,
+                                                                                            "reasoning":  false,
+                                                                                            "attachment":  false,
+                                                                                            "limit":  {
+                                                                                                          "context":  262144,
+                                                                                                          "output":  8192
+                                                                                                      }
+                                                                                        },
+                                                      "qwen4-35b-a3b-iq3xxs-512k":  {
+                                                                                        "name":  "Qwen 4 35B-A3B | UD-IQ3_XXS | 512k context",
+                                                                                        "tool_call":  false,
+                                                                                        "reasoning":  false,
+                                                                                        "attachment":  false,
+                                                                                        "limit":  {
+                                                                                                      "context":  524288,
+                                                                                                      "output":  16384
+                                                                                                  }
+                                                                                    },
+                                                      "qwen4-35b-a3b-iq1m-512k":  {
+                                                                                      "name":  "Qwen 4 35B-A3B | UD-IQ1_M | 512k context",
+                                                                                      "tool_call":  false,
+                                                                                      "reasoning":  false,
+                                                                                      "attachment":  false,
+                                                                                      "limit":  {
+                                                                                                    "context":  524288,
+                                                                                                    "output":  16384
+                                                                                                }
+                                                                                  }
+                                                  }
+                                   }
+                 },
+    "mcp":  {
+                "cia-local":  {
+                                  "type":  "local",
+                                  "command":  [
+                                                  "C:\\IA\\local-ai-v2\\bin\\cia-mcp.exe"
+                                              ],
+                                  "enabled":  true,
+                                  "timeout":  10000,
+                                  "environment":  {
+                                                      "CIA_CONTROL_URL":  "http://127.0.0.1:8091"
+                                                  }
+                              }
+            }
 }

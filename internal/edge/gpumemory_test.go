@@ -222,7 +222,12 @@ func TestStatusReportsGPUPressureWithoutAffectingReadiness(t *testing.T) {
 // Inference must not consult the probe at all. A degraded adapter is slow, not
 // broken, and refusing requests on it would be a policy decision taken from one
 // instant of a noisy signal.
-func TestGPUPressureDoesNotBlockInference(t *testing.T) {
+// Since 2026-12-04 a load is admitted against the live reading
+// (liveVRAMVerdict), so the request path may sample the adapter. What must still
+// hold is that a model already running is never refused by it: the reading
+// includes the model itself, and refusing it would turn a slowdown into an
+// outage.
+func TestGPUPressureDoesNotBlockARunningModel(t *testing.T) {
 	var inferenceCalls int
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/running" {
@@ -235,24 +240,21 @@ func TestGPUPressureDoesNotBlockInference(t *testing.T) {
 	defer backend.Close()
 
 	cfg := testConfig(backend.URL)
-	vram := 15.921875
+	vram, usable, peak := 15.921875, 12.68, 9.0
 	cfg.Models[0].DeviceVRAMGiB = &vram
+	cfg.Models[0].UsableVRAMGiB = &usable
+	cfg.Models[0].PeakVRAMGiB = &peak
 	server, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	probed := false
 	server.gpuMemory = func() (gpuMemorySnapshot, error) {
-		probed = true
 		return gpuMemorySnapshot{DedicatedMiB: 16071, SharedMiB: 1350}, nil
 	}
 
 	recorder := dataRequest(t, server.DataHandler(), http.MethodPost, "/v1/responses", []byte(`{"model":"local-coding"}`))
 	if recorder.Code == http.StatusServiceUnavailable {
-		t.Fatalf("a pressured adapter refused inference: %s", recorder.Body.String())
-	}
-	if probed {
-		t.Fatal("the request path sampled the GPU; the probe is observability only")
+		t.Fatalf("a pressured adapter refused a running model: %s", recorder.Body.String())
 	}
 }
 
@@ -287,4 +289,11 @@ func TestMetricsEmitGaugesWhenMeasured(t *testing.T) {
 			t.Fatalf("metrics missing %q:\n%s", want, body)
 		}
 	}
+}
+
+// idleGPU is an adapter holding only a desktop's few hundred mebibytes, so a
+// test that loads a repository model (whose runtime declares usable_vram_mib)
+// is not judged against the GPU of the machine running the tests.
+func idleGPU() (gpuMemorySnapshot, error) {
+	return gpuMemorySnapshot{DedicatedMiB: 600, SharedMiB: 400}, nil
 }

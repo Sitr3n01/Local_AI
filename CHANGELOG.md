@@ -9,6 +9,38 @@ pre-releases (`2.0.0-canary.N`).
 
 ### Added
 
+- The owner's roster of 2026-12-04. The Qwen 3.6 and 3.8 profiles (Agent,
+  Deep, HauhauCS, Swift-1.5, byteshape) and the Gemma 26B A4B are retired: their
+  files were deleted. The Qwen 4 35B-A3B joins as two canary candidates
+  (`qwen4-35b-a3b-iq3xxs-512k`, `qwen4-35b-a3b-iq1m-512k`, Unsloth UD-IQ3_XXS
+  and UD-IQ1_M) on a new runtime, `amd-rocm-b12973`: the official llama.cpp
+  b12973 ROCm 10.0 build, since the architecture first shipped in b12969. Every
+  experts block stays on the CPU, the per-layer n-gram table is read from disk
+  on demand, KV is q4_0 at every tier (32k to 512k, 1M experimental) so a tier
+  change can restore the saved slot, and every capability beyond plain chat is
+  false until its contract passes. Resources are estimates until the long-context
+  campaign measures them. The Gemma 12B tiers that fit without paging in the
+  campaign of 2026-12-03 carry measured resources.
+- Live VRAM admission (`CIA_EDGE_VRAM_ADMISSION`, on by default). A runtime may
+  declare `device.usable_vram_mib`, the measured ceiling of dedicated memory the
+  whole adapter reaches before the Windows driver pages into shared memory
+  (12990 MiB on the reference workstation, against 16304 the card reports). A
+  load is then admitted only if the tier's `peak_vram_gib` fits under that
+  ceiling minus the adapter's live dedicated usage, plus what unloading the
+  current model frees, with 0.5 GiB of slack; otherwise it is refused as
+  `insufficient_vram_now` with the numbers and what to close. A model already
+  running is never refused by it, the status and a tray load fall back to the
+  largest tier that fits, and the reading after an unload is taken fresh, up to
+  eight times, until the driver releases the outgoing model's memory.
+- `reasoning_control.effort.via: top_level`: the effort travels as a top-level
+  request field named by `key` (Qwen 4: `reasoning_effort`), because llama.cpp
+  answers 500 when it travels only inside `chat_template_kwargs`. With thinking
+  off the field is removed, so only `enable_thinking: false` reaches the template.
+- Manifest fields `load_mode` and `lazy_mode` (emit `--load-mode` and
+  `--lazy-mode`, llama.cpp b12969 and later; `lazy_mode: on` requires mapped
+  loading) and `native_context_tokens`, for a GGUF trained wider than the roster's
+  262144 tokens.
+
 - Fixed request shaping in the measurement scripts, so a campaign measures the
   model rather than the edge's card sampling and tier policy. `qualify.py`,
   `edge_contract.py`, `responses_contract.py`, `edge_overhead.py` and
@@ -142,6 +174,12 @@ pre-releases (`2.0.0-canary.N`).
   Both have to move together; either one alone leaves the CI job failing.
 
 ### Changed
+
+- A refused model load through the control API answers with the operator-facing
+  refusal text, with its numbers and what to close, as a switch and an inference
+  request already did, instead of the short English reason.
+- The Codex profiles default to the Gemma 4 12B QAT for agent work; the Qwen 3.8
+  Agent left the roster.
 
 - `max_tokens` (and the Responses `max_output_tokens`) is lowered to the model's
   `max_output_tokens` on every request, and a model whose card sets a `max_tokens`

@@ -23,8 +23,9 @@ type manifestRuntime struct {
 	Engine  string `yaml:"engine"`
 	Variant string `yaml:"variant"`
 	Device  struct {
-		VRAMMiB *int   `yaml:"vram_mib"`
-		Backend string `yaml:"backend"`
+		VRAMMiB       *int   `yaml:"vram_mib"`
+		UsableVRAMMiB *int   `yaml:"usable_vram_mib"`
+		Backend       string `yaml:"backend"`
 	} `yaml:"device"`
 	Artifact struct {
 		SHA256 string `yaml:"sha256"`
@@ -153,6 +154,7 @@ func LoadModels(path, environment string) ([]Model, string, error) {
 		return nil, "", errorsForManifest("provider.public_model is required")
 	}
 	deviceVRAM := make(map[string]*float64, len(manifest.Runtimes))
+	usableVRAM := make(map[string]*float64, len(manifest.Runtimes))
 	runtimes := make(map[string]RuntimeSummary, len(manifest.Runtimes))
 	for _, runtime := range manifest.Runtimes {
 		id := strings.TrimSpace(runtime.ID)
@@ -162,6 +164,10 @@ func LoadModels(path, environment string) ([]Model, string, error) {
 		if runtime.Device.VRAMMiB != nil {
 			budget := float64(*runtime.Device.VRAMMiB) / 1024
 			deviceVRAM[id] = &budget
+		}
+		if runtime.Device.UsableVRAMMiB != nil && *runtime.Device.UsableVRAMMiB > 0 {
+			ceiling := float64(*runtime.Device.UsableVRAMMiB) / 1024
+			usableVRAM[id] = &ceiling
 		}
 		runtimes[id] = summarizeRuntime(runtime)
 	}
@@ -226,6 +232,7 @@ func LoadModels(path, environment string) ([]Model, string, error) {
 			PeakVRAMGiB:     entry.Resources.PeakVRAMGiB,
 			PeakRAMGiB:      entry.Resources.PeakRAMGiB,
 			DeviceVRAMGiB:   deviceVRAM[strings.TrimSpace(entry.Runtime)],
+			UsableVRAMGiB:   usableVRAM[strings.TrimSpace(entry.Runtime)],
 			CacheRAMMiB:     entry.CacheRAMMiB,
 			OffloadsTensors: offloads,
 			ArtifactPath:    strings.TrimSpace(entry.Artifact.Path),

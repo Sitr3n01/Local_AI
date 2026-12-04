@@ -988,6 +988,7 @@ unless the roster changes or a client misbehaves.
 | Knob | Default | Effect |
 |---|---|---|
 | `CIA_EDGE_CONTEXT_AUTO=off` | on | Always load the largest non-experimental tier and ignore `X-CIA-Context`: the behaviour before tiers. The first thing to try when a model loads the wrong window |
+| `CIA_EDGE_VRAM_ADMISSION=off` | on | Stop refusing loads that do not fit the VRAM free right now. When on, a model whose runtime declares `device.usable_vram_mib` (the measured ceiling, 12990 MiB on the reference workstation) is admitted only if its tier's `peak_vram_gib` fits under that ceiling minus the adapter's live dedicated usage, plus what unloading the current model frees, with 0.5 GiB of slack. A refusal (`insufficient_vram_now`) names the numbers and says to close GPU applications; the status and a tray load fall back to the largest tier that fits. A model already running is never refused by it |
 | `CIA_EDGE_SAMPLING_POLICY=eigent:override,opencode:none` | none | Default `apply` mode per client label for requests that do not state one in `X-CIA-Sampling`. `label:none` opts a client out of the card |
 | `X-CIA-Context: auto\|<tier>` | auto | Per request. A named tier means "at least this"; an unknown name is served as auto and counted |
 | `X-CIA-Sampling` / `X-CIA-Mode` | fill | Per request; the contract is `CONTRATO-PERFIS.md` in IA_SH_2 |

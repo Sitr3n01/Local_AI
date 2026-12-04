@@ -39,6 +39,23 @@ func capacityRefusal(capacity capacityStatus, consumers []memoryConsumer) string
 		return fmt.Sprintf("Não há memória reservável (commit) para o modelo %s agora: ele precisa de %s GiB (com %s GiB de reserva) e há %s GiB%s. Faltam %s GiB. Feche programas%s ou aumente o arquivo de paginação.",
 			capacity.Model, gib(*capacity.RequiredCommitGiB), gib(capacity.ReserveCommitGiB), gib(*capacity.CommitHeadroomGiB),
 			reclaimClause(capacity.ReclaimableCommitGiB), gib(*capacity.RequiredCommitGiB-*capacity.CommitHeadroomGiB), consumerClause(consumers, "reservam memória"))
+	case "insufficient_vram_now":
+		if capacity.PeakVRAMGiB == nil || capacity.FreeVRAMGiB == nil || capacity.UsableVRAMGiB == nil || capacity.AdapterVRAMGiB == nil {
+			break
+		}
+		// What the rest of the machine holds: the adapter's reading minus the
+		// model that a swap would unload.
+		others := *capacity.AdapterVRAMGiB
+		if capacity.ReclaimableVRAMGiB != nil {
+			others -= *capacity.ReclaimableVRAMGiB
+		}
+		if others < 0 {
+			others = 0
+		}
+		return fmt.Sprintf("Não há VRAM livre para o modelo %s%s agora: ele precisa de %s GiB e há %s GiB livres%s. A placa entrega %s GiB antes de passar para a memória compartilhada, e o resto da máquina já ocupa %s GiB. Faltam %s GiB. Feche programas que usam a GPU, como o navegador, jogos ou papel de parede animado, ou escolha um contexto menor ou outro modelo.",
+			capacity.Model, tierClause(capacity.Tier), gib(*capacity.PeakVRAMGiB), gib(*capacity.FreeVRAMGiB),
+			reclaimClause(capacity.ReclaimableVRAMGiB), gib(*capacity.UsableVRAMGiB), gib(others),
+			gib(*capacity.PeakVRAMGiB-*capacity.FreeVRAMGiB))
 	case "insufficient_vram_budget":
 		if capacity.RequiredVRAMGiB == nil || capacity.DeviceVRAMGiB == nil {
 			break
@@ -70,6 +87,14 @@ func reclaimClause(reclaimable *float64) string {
 		return ""
 	}
 	return fmt.Sprintf(", já contando os %s GiB que descarregar o modelo atual libera", gib(*reclaimable))
+}
+
+// tierClause names the context tier a refusal is about, when it is one.
+func tierClause(tier string) string {
+	if strings.TrimSpace(tier) == "" {
+		return ""
+	}
+	return " no contexto de " + tier
 }
 
 func consumerClause(consumers []memoryConsumer, verb string) string {
