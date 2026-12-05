@@ -436,6 +436,18 @@ function Assert-V2ManifestSemantics {
             throw "Model '$($model.id)' sets lazy_mode=on with load_mode=$loadMode; on-demand reading needs load_mode mmap or auto."
         }
 
+        # A model that claims to read images must load the projector that encodes
+        # them: without --mmproj, llama-server answers every image with a 500, and
+        # the edge would have let the request through (ADR 0029).
+        $mmproj = Get-V2ModelSetting -Model $model -Name 'mmproj'
+        $vision = [bool](Get-V2ModelSetting -Model $model.capabilities -Name 'vision' -Default $false)
+        if ($vision -and $null -eq $mmproj) {
+            throw "Model '$($model.id)' declares capabilities.vision without mmproj; the runtime cannot read images without the projector."
+        }
+        if ($null -ne $mmproj -and $mmproj.artifact.sha256 -notmatch '^[A-Fa-f0-9]{64}$') {
+            throw "Model '$($model.id)' has an mmproj with an invalid SHA-256."
+        }
+
         if ($null -ne $moeOffload) {
             $hasCpuAll = Test-V2ModelSettingDeclared -Model $moeOffload -Name 'cpu_all'
             $hasCpuLayers = Test-V2ModelSettingDeclared -Model $moeOffload -Name 'cpu_layers'
@@ -1425,7 +1437,7 @@ function ConvertTo-V2CommandLine {
     )
 
     $quotedValueFlags = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-    foreach ($flag in @('--model', '--api-key-file', '-ot', '--reasoning-budget-message', '--chat-template-file')) {
+    foreach ($flag in @('--model', '--api-key-file', '-ot', '--reasoning-budget-message', '--chat-template-file', '--mmproj')) {
         [void]$quotedValueFlags.Add($flag)
     }
 
@@ -1613,6 +1625,15 @@ function New-V2LlamaServerArguments {
     $yarnOrigCtx = Get-V2ModelSetting -Model $Model -Name 'yarn_orig_ctx'
     if ($null -ne $yarnOrigCtx) {
         $arguments.AddRange([string[]]@('--yarn-orig-ctx', [string][int64]$yarnOrigCtx))
+    }
+    # The vision projector (ADR 0029). Absent on every model that predates it, so
+    # nothing is emitted. offload false keeps it in host memory.
+    $mmproj = Get-V2ModelSetting -Model $Model -Name 'mmproj'
+    if ($null -ne $mmproj) {
+        $arguments.AddRange([string[]]@('--mmproj', [string]$mmproj.artifact.path))
+        if (-not [bool](Get-V2ModelSetting -Model $mmproj -Name 'offload' -Default $true)) {
+            $arguments.Add('--no-mmproj-offload')
+        }
     }
 
     if ($IncludeJinja) { $arguments.Add('--jinja') }

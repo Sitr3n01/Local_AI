@@ -158,6 +158,18 @@ qualification run against that artifact in which the field was present; the
 2026-08-23 and 2026-08-25 campaigns are the evidence for the four active
 models. It is optional and absent means `false`.
 
+### `capabilities.vision` needs the projector and an image check
+
+`vision` says the served model reads images (ADR 0029). It requires the profile
+to declare its `mmproj`, and it is turned on only after
+`Test-V2ProfileContracts.ps1`, run with that projector, passes its image check:
+`/props` reports the vision modality and the model names the colours of a red
+disc on a blue background. Declaring the projector changes the runtime command,
+so the profile's other contracts run again in the same pass, and with
+`offload: true` the tier resources are measured with the projector loaded. While
+it is false the edge refuses image content parts with `400 unsupported_feature`.
+It is optional and absent means `false`.
+
 ### What `capabilities.function_calling` does and does not mean
 
 The flag is a **deployment guarantee for one artifact**, not a description of what a chat template is capable of. Reading it the other way is easy and has happened: the 2026-08-23 campaign scored `gemma4-12b-qat-ud-q4xl` at 6/7 on the tool suite while its manifest declares `function_calling: false`, and the campaign report recorded the flag as looking over-conservative. It was not wrong — the two are measuring different things.

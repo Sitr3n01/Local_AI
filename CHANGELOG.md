@@ -9,6 +9,21 @@ pre-releases (`2.0.0-canary.N`).
 
 ### Added
 
+- Vision, as a mechanism (ADR 0029). A profile may declare its projector,
+  `mmproj` (artifact, source and `offload`), which the generator emits as
+  `--mmproj` and, with `offload: false`, `--no-mmproj-offload`, and which canary
+  generation and `Test-V2Manifest.ps1 -VerifyArtifacts` check like the weights;
+  Final generation refuses it for now. `capabilities.vision` requires it, is
+  published in `/v1/models` only when true, and gates the OpenAI routes: an
+  image content part to a model without it is refused with
+  `400 unsupported_feature` before a slot is reserved. The client catalogs list
+  images for Codex and set OpenCode's `attachment` exactly when it is true, and
+  `Test-V2ProfileContracts.ps1` adds an image check when the profile declares a
+  projector. No profile declares one yet, so every command line and catalog is
+  unchanged.
+- ADR 0028: the IA_SH_2 app owns the logon entry and disables `cia-tray`'s in
+  `StartupApproved`, as Task Manager would; nothing in this repository changes.
+
 - The owner's roster of 2026-12-04. The Qwen 3.6 and 3.8 profiles (Agent,
   Deep, HauhauCS, Swift-1.5, byteshape) and the Gemma 26B A4B are retired: their
   files were deleted. The Qwen 4 35B-A3B joins as two canary candidates

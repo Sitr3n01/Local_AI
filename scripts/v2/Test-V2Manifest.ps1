@@ -708,6 +708,35 @@ foreach ($expected in @('qwen38-27b-agent-128k', 'qwen38-27b-hauhaucs-agent-128k
 }
 if ($tieredIds -ccontains 'qwen38-27b-deep-32k') { throw 'qwen38-27b-deep-32k is a fixed 32k profile and must not declare tiers.' }
 
+# ADR 0029: a model that claims vision must load the projector that reads images,
+# and the projector is identified like the weights.
+$visionWithoutProjector = Copy-V2ManifestForSemanticTest -Value $manifest
+$visionWithoutProjector.models[0].capabilities | Add-Member -NotePropertyName 'vision' -NotePropertyValue $true -Force
+Assert-V2SemanticRejection -Candidate $visionWithoutProjector -ExpectedMessage 'capabilities.vision without mmproj'
+
+$projectorFixture = [pscustomobject]@{
+    artifact = [pscustomobject]@{ path = 'C:\IA\models\example-GGUF\mmproj-F16.gguf'; bytes = 899283200; sha256 = ('A' * 64) }
+    source   = [pscustomobject]@{ repository = 'unsloth/example-GGUF'; revision = ('a' * 40); filename = 'mmproj-F16.gguf'; license = 'Apache-2.0' }
+    offload  = $false
+}
+$visionWithProjector = Copy-V2ManifestForSemanticTest -Value $manifest
+$visionWithProjector.models[0] | Add-Member -NotePropertyName 'mmproj' -NotePropertyValue $projectorFixture -Force
+$visionWithProjector.models[0].capabilities | Add-Member -NotePropertyName 'vision' -NotePropertyValue $true -Force
+Assert-V2ManifestSemantics -Manifest $visionWithProjector
+Assert-V2CandidateSchema -Candidate $visionWithProjector -ExpectValid $true -Label 'a model with its vision projector'
+
+$badProjectorHash = ($visionWithProjector | ConvertTo-Json -Depth 20 | ConvertFrom-Json)
+$badProjectorHash.models[0].mmproj.artifact.sha256 = 'invalid'
+Assert-V2SemanticRejection -Candidate $badProjectorHash -ExpectedMessage 'mmproj with an invalid SHA-256'
+
+$strayProjectorField = ($visionWithProjector | ConvertTo-Json -Depth 20 | ConvertFrom-Json)
+$strayProjectorField.models[0].mmproj | Add-Member -NotePropertyName 'gpu_layers' -NotePropertyValue 99
+Assert-V2CandidateSchema -Candidate $strayProjectorField -ExpectValid $false -Label 'an mmproj with a field the schema does not know'
+
+$projectorWithoutSource = ($visionWithProjector | ConvertTo-Json -Depth 20 | ConvertFrom-Json)
+[void]$projectorWithoutSource.models[0].mmproj.PSObject.Properties.Remove('source')
+Assert-V2CandidateSchema -Candidate $projectorWithoutSource -ExpectValid $false -Label 'an mmproj without its source'
+
 if ($VerifyArtifacts) {
     foreach ($runtime in @($manifest.runtimes)) {
         Assert-V2Artifact -Artifact $runtime.artifact -Label "Runtime '$($runtime.id)'" -VerifyHash
@@ -717,6 +746,10 @@ if ($VerifyArtifacts) {
     # artifacts remain mandatory and hash-verified.
     foreach ($model in @($manifest.models | Where-Object { $_.state -ne 'retired' })) {
         Assert-V2Artifact -Artifact $model.artifact -Label "Model '$($model.id)'" -VerifyHash
+        $mmproj = Get-V2ModelSetting -Model $model -Name 'mmproj'
+        if ($null -ne $mmproj) {
+            Assert-V2Artifact -Artifact $mmproj.artifact -Label "Vision projector of model '$($model.id)'" -VerifyHash
+        }
     }
 }
 
@@ -729,8 +762,9 @@ if (-not $Quiet) {
         canary_models     = @($manifest.models | Where-Object { $_.deployments -contains 'canary' }).Count
         final_models      = @($manifest.models | Where-Object { $_.deployments -contains 'final' }).Count
         artifacts_hashed  = [bool]$VerifyArtifacts
-        semantic_policy_tests = 39 + $tierRejections.Count + 12 + 1 + 3 + 3
+        semantic_policy_tests = 39 + $tierRejections.Count + 12 + 1 + 3 + 3 + 3
         tier_schema_tests = $schemaRefusals.Count + 1
+        vision_schema_tests = 3
         router_key_rows   = @($routerKeyFixture.valid).Count + @($routerKeyFixture.invalid).Count
         fork_runtimes     = @($manifest.runtimes | Where-Object { (Get-V2RuntimeVariant -Runtime $_) -eq 'fork' }).Count
         valid             = $true

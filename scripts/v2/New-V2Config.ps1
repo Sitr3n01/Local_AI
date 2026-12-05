@@ -90,6 +90,12 @@ if ($Environment -eq 'Final') {
         $effectiveRuntimes[$runtimeId] = ConvertTo-V2ProductionEntry -Entry $runtime -ProductionPath $productionPath
     }
     foreach ($model in $models) {
+        # The protected artifact store keeps one file per model id. A projector
+        # would need a production record of its own, which no Final has needed
+        # yet; refusing here keeps Final from reading a user-writable candidate.
+        if ($null -ne (Get-V2ModelSetting -Model $model -Name 'mmproj')) {
+            throw "Final generation is blocked because model '$($model.id)' declares an mmproj, which has no production artifact record yet (ADR 0029). Deploy it to canary."
+        }
         $productionPath = Assert-V2ProductionArtifact -InstallRoot $OutputRoot -Kind Model -Id $model.id -Artifact $model.artifact -VerifyHash:$Apply
         $effectiveModels[$model.id] = ConvertTo-V2ProductionEntry -Entry $model -ProductionPath $productionPath
     }
@@ -102,6 +108,11 @@ else {
     }
     foreach ($model in $models) {
         Assert-V2Artifact -Artifact $model.artifact -Label "Model '$($model.id)'" -VerifyHash:$Apply
+        # The projector is identified like the weights: same size and hash checks.
+        $mmproj = Get-V2ModelSetting -Model $model -Name 'mmproj'
+        if ($null -ne $mmproj) {
+            Assert-V2Artifact -Artifact $mmproj.artifact -Label "Vision projector of model '$($model.id)'" -VerifyHash:$Apply
+        }
         $effectiveModels[$model.id] = $model
     }
 }

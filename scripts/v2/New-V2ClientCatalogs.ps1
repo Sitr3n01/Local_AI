@@ -60,6 +60,10 @@ function Get-V2EffectiveContextPercent {
 $instructions = 'You are Codex using an explicitly selected local model. Keep tool arguments exact, use shell_command for file edits and verification, and report capability limitations instead of inventing a cloud fallback. The apply_patch custom tool is intentionally unavailable because this local runtime accepts standard function tools only.'
 $priority = 1
 $codexModels = foreach ($model in $models) {
+    # Images only for a model whose vision was qualified with its projector (ADR 0029).
+    # A typed array, so a single modality still serializes as a JSON list.
+    [string[]]$inputModalities = @('text')
+    if ([bool](Get-V2ModelSetting -Model $model.capabilities -Name 'vision' -Default $false)) { $inputModalities = @('text', 'image') }
     [ordered]@{
         slug = [string]$model.id
         display_name = "CIA Local - $($model.display_name)"
@@ -95,7 +99,7 @@ $codexModels = foreach ($model in $models) {
         comp_hash = "cia-local-v2-$($model.id)"
         effective_context_window_percent = Get-V2EffectiveContextPercent -Model $model
         experimental_supported_tools = @()
-        input_modalities = @('text')
+        input_modalities = $inputModalities
         supports_search_tool = $false
         use_responses_lite = $false
     }
@@ -117,7 +121,7 @@ function New-OpenCodeConfig {
             name = [string]$model.display_name
             tool_call = [bool]$model.capabilities.function_calling
             reasoning = [bool]$model.capabilities.reasoning
-            attachment = $false
+            attachment = [bool](Get-V2ModelSetting -Model $model.capabilities -Name 'vision' -Default $false)
             limit = [ordered]@{
                 context = [int]$model.context_tokens
                 output = [int]$model.max_output_tokens

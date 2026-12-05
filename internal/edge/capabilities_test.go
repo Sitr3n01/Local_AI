@@ -36,6 +36,13 @@ func TestCapabilitiesRefuseUnqualifiedFeaturesAndAllowPlainRequests(t *testing.T
 		{"no tools", "/v1/chat/completions", `{"tool_choice":"none"}`, "", base},
 		{"Responses text", "/v1/responses", `{"input":"hello","text":{"format":{"type":"text"}}}`, "", base},
 		{"qualified features", "/v1/chat/completions", `{"stream":true,"tools":[{}],"response_format":{"type":"json_schema"}}`, "", Capabilities{ChatCompletions: true, Streaming: true, FunctionCalling: true, StructuredOutput: true}},
+		// ADR 0029: images need the projector the vision capability stands for.
+		{"image part", "/v1/chat/completions", `{"messages":[{"role":"user","content":[{"type":"text","text":"o que é?"},{"type":"image_url","image_url":{"url":"data:image/jpeg;base64,AA=="}}]}]}`, "messages", base},
+		{"image in history", "/v1/chat/completions", `{"messages":[{"role":"user","content":[{"type":"image_url","image_url":{"url":"data:image/png;base64,AA=="}}]},{"role":"assistant","content":"um gato"},{"role":"user","content":"e agora?"}]}`, "messages", base},
+		{"Responses image", "/v1/responses", `{"input":[{"role":"user","content":[{"type":"input_image","image_url":"data:image/png;base64,AA=="}]}]}`, "input", base},
+		{"text parts", "/v1/chat/completions", `{"messages":[{"role":"user","content":[{"type":"text","text":"oi"}]}]}`, "", base},
+		{"qualified vision", "/v1/chat/completions", `{"messages":[{"role":"user","content":[{"type":"image_url","image_url":{"url":"data:image/jpeg;base64,AA=="}}]}]}`, "", Capabilities{ChatCompletions: true, Vision: true}},
+		{"qualified Responses vision", "/v1/responses", `{"input":[{"role":"user","content":[{"type":"input_image","image_url":"data:image/png;base64,AA=="}]}]}`, "", Capabilities{Responses: true, Vision: true}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			err := validateCapabilities(test.path, []byte(test.body), test.caps)

@@ -69,11 +69,14 @@ foreach ($runtime in @($manifest.runtimes)) { $runtimesById[$runtime.id] = $runt
 #    load_mode and lazy_mode were added on 2026-12-04 with the Qwen 4 roster: they
 #    emit --load-mode and --lazy-mode, which only runtimes from llama.cpp b12969 on
 #    know, and nothing is emitted when they are absent.
+#
+#    mmproj was added on 2026-12-05 (ADR 0029): it emits --mmproj, and
+#    --no-mmproj-offload when offload is false.
 $untunedFields = @(
     'context_shift', 'kv_unified', 'threads', 'threads_batch', 'cache_ram_mib', 'ctx_checkpoints',
     'checkpoint_min_step', 'cache_idle_slots', 'spec_decoding', 'moe_offload', 'tensor_overrides',
     'n_predict', 'reasoning_budget', 'reasoning_budget_message', 'chat_template_file',
-    'load_mode', 'lazy_mode'
+    'load_mode', 'lazy_mode', 'mmproj'
 )
 #    A real entry that declares any of these fields is proved through a copy with
 #    every such field removed: the same artifact, runtime and base fields that a
@@ -950,6 +953,8 @@ usage: llama-server [options]
          --rope-scaling {none,linear,yarn}
          --rope-scale N
          --yarn-orig-ctx N
+  -mm,   --mmproj FILE
+         --no-mmproj-offload
          --jinja
          --chat-template-file FNAME
          --warmup
@@ -1150,6 +1155,39 @@ if (($mapJson | ConvertFrom-Json).PSObject.Properties['gemma4-12b-qat-ud-q4xl-25
     throw 'The router-key map does not survive the JSON round trip the deployment marker applies.'
 }
 
+# 16h. The vision projector (ADR 0029): --mmproj, quoted like --model, after the
+#      YaRN flags and before --jinja; --no-mmproj-offload only when offload is
+#      false; nothing without the field; and a runtime that does not list the
+#      flags cannot serve the model.
+$projectorFixture = [pscustomobject]@{
+    artifact = [pscustomobject]@{ path = 'C:\IA\models\example GGUF\mmproj-F16.gguf'; bytes = 1; sha256 = ('A' * 64) }
+    source   = [pscustomobject]@{ repository = 'unsloth/example-GGUF'; revision = ('a' * 40); filename = 'mmproj-F16.gguf'; license = 'Apache-2.0' }
+}
+$seeing = ($template | ConvertTo-Json -Depth 20 | ConvertFrom-Json)
+$seeing | Add-Member -NotePropertyName 'mmproj' -NotePropertyValue $projectorFixture
+$seeingCommand = New-V2LlamaServerCommand -Runtime $runtimesById[$seeing.runtime] -Model $seeing -RouterAPIKeyPath $routerAPIKeyPath
+Assert-Contains -Haystack $seeingCommand -Needle '--context-shift --mmproj "C:\IA\models\example GGUF\mmproj-F16.gguf" --jinja' `
+    -Label 'The vision projector is not emitted, quoted, right before --jinja.'
+Assert-NotContains -Haystack $seeingCommand -Needle '--no-mmproj-offload' -Label 'A projector without offload=false was kept off the GPU.'
+$seeingOnCpu = ($seeing | ConvertTo-Json -Depth 20 | ConvertFrom-Json)
+$seeingOnCpu.mmproj | Add-Member -NotePropertyName 'offload' -NotePropertyValue $false
+Assert-Contains -Haystack (New-V2LlamaServerCommand -Runtime $runtimesById[$seeingOnCpu.runtime] -Model $seeingOnCpu -RouterAPIKeyPath $routerAPIKeyPath) `
+    -Needle '--mmproj "C:\IA\models\example GGUF\mmproj-F16.gguf" --no-mmproj-offload --jinja' -Label 'offload=false did not emit --no-mmproj-offload.'
+Assert-NotContains -Haystack (New-V2LlamaServerCommand -Runtime $runtimesById[$template.runtime] -Model $template -RouterAPIKeyPath $routerAPIKeyPath) `
+    -Needle '--mmproj' -Label 'A model without a projector emitted --mmproj.'
+$helpWithoutProjector = Get-V2SupportedFlags -HelpText (($fullHelp -split "`n" | Where-Object { $_ -notmatch 'mmproj' }) -join "`n")
+$projectorRejected = ''
+try {
+    [void](New-V2SwapModelBlocks -Model $seeing -Runtime $runtimesById[$seeing.runtime] -RouterAPIKeyPath $routerAPIKeyPath `
+            -ManifestSha256 $manifestSha -SupportedFlags $helpWithoutProjector)
+}
+catch { $projectorRejected = $_.Exception.Message }
+if ($projectorRejected -notmatch '--mmproj') {
+    throw "A runtime without --mmproj accepted a model with a vision projector: $projectorRejected"
+}
+[void](New-V2SwapModelBlocks -Model $seeing -Runtime $runtimesById[$seeing.runtime] -RouterAPIKeyPath $routerAPIKeyPath `
+        -ManifestSha256 $manifestSha -SupportedFlags $fullFlags)
+
 if (Test-Path -LiteralPath $dryRunRoot) {
     Remove-Item -LiteralPath $dryRunRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
@@ -1160,6 +1198,7 @@ if (-not $Quiet) {
         byte_stable_models    = $untunedCount
         byte_stable_stripped  = $strippedCount
         generation_tests      = 17
+        vision_generation_tests = 5
         tier_generation_tests = $tierBlockCount
         untiered_golden_models = $untieredCount
         argv_quoting_tests    = 5

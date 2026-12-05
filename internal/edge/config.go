@@ -127,6 +127,9 @@ type Capabilities struct {
 	FunctionCalling  bool `json:"function_calling,omitempty" yaml:"function_calling"`
 	StructuredOutput bool `json:"structured_output,omitempty" yaml:"structured_output"`
 	Reasoning        bool `json:"reasoning,omitempty" yaml:"reasoning"`
+	// Vision: the profile loads a vision projector and its image check passed
+	// (ADR 0029). Omitted from /v1/models while false, like the others.
+	Vision bool `json:"vision,omitempty" yaml:"vision"`
 }
 
 // MoEOffloadSummary is the typed MoE expert placement a profile declares.

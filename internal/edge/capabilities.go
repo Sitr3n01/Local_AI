@@ -36,6 +36,7 @@ func validateCapabilities(path string, body []byte, caps Capabilities) *payloadE
 		} `json:"text"`
 		Messages []struct {
 			Role         string            `json:"role"`
+			Content      json.RawMessage   `json:"content"`
 			ToolCalls    []json.RawMessage `json:"tool_calls"`
 			FunctionCall json.RawMessage   `json:"function_call"`
 		} `json:"messages"`
@@ -105,7 +106,50 @@ func validateCapabilities(path string, body []byte, caps Capabilities) *payloadE
 			}
 		}
 	}
+	// A runtime started without the vision projector answers an image with a
+	// 500 after the slot is taken; refuse it here, legibly, instead (ADR 0029).
+	if !caps.Vision {
+		for _, message := range request.Messages {
+			if hasImagePart(message.Content) {
+				return refuse("messages", "image input")
+			}
+		}
+		var items []struct {
+			Type    string          `json:"type"`
+			Content json.RawMessage `json:"content"`
+		}
+		if json.Unmarshal(request.Input, &items) == nil {
+			for _, item := range items {
+				if isImagePartType(item.Type) || hasImagePart(item.Content) {
+					return refuse("input", "image input")
+				}
+			}
+		}
+	}
 	return nil
+}
+
+// isImagePartType names an image content part in either API's spelling: Chat
+// Completions uses image_url, Responses uses input_image.
+func isImagePartType(kind string) bool {
+	return kind == "image_url" || kind == "input_image" || kind == "image"
+}
+
+// hasImagePart reports whether a message content is a list of parts that
+// carries an image. Plain-text content is a string and never does.
+func hasImagePart(raw json.RawMessage) bool {
+	var parts []struct {
+		Type string `json:"type"`
+	}
+	if json.Unmarshal(raw, &parts) != nil {
+		return false
+	}
+	for _, part := range parts {
+		if isImagePartType(part.Type) {
+			return true
+		}
+	}
+	return false
 }
 
 func requiresToolChoice(raw json.RawMessage) bool {

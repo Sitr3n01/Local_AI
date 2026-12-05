@@ -36,12 +36,14 @@ supersedes it, and the older record says so in its status.
 | [0018](0018-webview-operator-console.md) | WebView operator console alongside the native tray | Superseded by 0019 |
 | [0019](0019-browser-monitor.md) | A browser monitor replaces the console direction | Accepted; extended by 0020, 0023 |
 | [0020](0020-monitor-describes-the-machine.md) | The monitor describes the machine, not only the edge | Accepted; extended by 0023 |
-| [0021](0021-ia-local-tray-owns-startup.md) | IA Local: one startup entry and a flyout in the monitor's design | Accepted; amended by 0022 |
+| [0021](0021-ia-local-tray-owns-startup.md) | IA Local: one startup entry and a flyout in the monitor's design | Accepted; amended by 0022 and 0028 |
 | [0022](0022-claude-local-beside-the-signed-in-instance.md) | Claude Local runs beside the signed-in instance; harnesses reach the server only on request | Accepted |
 | [0026](0026-ticketed-fifo-gate-and-per-client-waits.md) | A ticketed FIFO gate with per-client waits and an honest Retry-After | Proposed, pending deployment; refines 0001 |
 | [0023](0023-monitor-explains-and-follows.md) | The monitor explains what it shows and follows what happens | Accepted |
 | [0024](0024-context-tiers-and-per-model-profiles.md) | Context tiers (placements) and per-model sampling and reasoning profiles | Proposed; manifest and generator slice, amended by 0027 |
 | [0027](0027-request-shaping-and-adaptive-context.md) | Request shaping and adaptive context selection in the edge | Proposed, pending GPU measurement; amends 0024, refines 0026 |
+| [0028](0028-ia-sh-2-owns-the-logon-entry.md) | The IA_SH_2 app owns the logon entry in place of `cia-tray` | Accepted; amends 0021 |
+| [0029](0029-vision-projector-and-capability.md) | Vision is a projector in the profile and a capability the edge enforces | Proposed, pending GPU qualification |
 
 ## Writing a new record
 

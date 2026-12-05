@@ -67,6 +67,49 @@ models:
 	if got.Responses || !got.ChatCompletions || !got.Streaming || !got.FunctionCalling || got.StructuredOutput || !got.Reasoning {
 		t.Fatalf("capabilities were not preserved from the YAML manifest: %+v", got)
 	}
+	if got.Vision {
+		t.Fatalf("vision is absent from the manifest and must read as false: %+v", got)
+	}
+}
+
+// ADR 0029: vision is read from the manifest and published in /v1/models only
+// when it is true, so the public list of a model without it is unchanged.
+func TestVisionIsReadFromTheManifestAndPublishedOnlyWhenTrue(t *testing.T) {
+	directory := t.TempDir()
+	path := filepath.Join(directory, "models.yaml")
+	data := []byte(`provider:
+  public_model: sees
+models:
+  - id: sees
+    state: candidate
+    deployments: [canary]
+    mmproj:
+      artifact: {path: 'C:\models\mmproj-F16.gguf', bytes: 1, sha256: '00'}
+    capabilities: {chat_completions: true, streaming: true, vision: true}
+  - id: blind
+    state: candidate
+    deployments: [canary]
+    capabilities: {chat_completions: true, streaming: true}
+`)
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	models, _, err := LoadModels(path, "canary")
+	if err != nil {
+		t.Fatalf("LoadModels: %v", err)
+	}
+	if len(models) != 2 || !models[0].Capabilities.Vision || models[1].Capabilities.Vision {
+		t.Fatalf("vision was not read per model: %+v", models)
+	}
+	for _, model := range models {
+		published, err := json.Marshal(model.Capabilities)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(string(published), `"vision":true`); got != model.Capabilities.Vision {
+			t.Fatalf("%s publishes %s", model.ID, published)
+		}
+	}
 }
 
 func TestRepositoryManifestExposesCanaryModels(t *testing.T) {

@@ -222,9 +222,12 @@ foreach ($catalogModel in @($catalog.models)) {
 # rather than in a client's behaviour.
 $manifestCapabilityById = @{}
 $codexEligibilityById = @{}
+$visionById = @{}
 foreach ($manifestModel in @($manifest.models)) {
 	$manifestCapabilityById[[string]$manifestModel.id] = [bool]$manifestModel.capabilities.function_calling
 	$codexEligibilityById[[string]$manifestModel.id] = [bool]($manifestModel.capabilities.responses -and $manifestModel.capabilities.streaming -and $manifestModel.capabilities.function_calling)
+	# ADR 0029: images are advertised exactly where vision is declared.
+	$visionById[[string]$manifestModel.id] = ($null -ne $manifestModel.capabilities.PSObject.Properties['vision'] -and [bool]$manifestModel.capabilities.vision)
 }
 foreach ($catalogModel in @($catalog.models)) {
 	$slug = [string]$catalogModel.slug
@@ -234,6 +237,7 @@ foreach ($catalogModel in @($catalog.models)) {
 	$advertised = [bool]$catalogModel.supports_parallel_tool_calls
 	Assert-True ($advertised -eq $declared) "Codex supports_parallel_tool_calls=$advertised for '$slug' but the manifest declares function_calling=$declared; regenerate the catalogs with New-V2ClientCatalogs.ps1 instead of editing them."
 	Assert-True ([bool]$catalogModel.supported_in_api -eq $codexEligibilityById[$slug]) "Codex eligibility for '$slug' must require qualified Responses, streaming and function calling."
+	Assert-True ((@($catalogModel.input_modalities) -contains 'image') -eq $visionById[$slug]) "Codex input_modalities for '$slug' must list image exactly when the manifest declares vision (ADR 0029)."
 }
 
 foreach ($profile in $profiles) {
@@ -263,6 +267,7 @@ foreach ($openCodePath in @(
 	foreach ($modelId in $expectedModelIds) {
 		Assert-True ($openCodeModelIds -contains $modelId) "OpenCode config is missing ${modelId}: $openCodePath"
 		Assert-True ([bool]$openCodeConfig.provider.$providerName.models.$modelId.tool_call -eq $manifestCapabilityById[$modelId]) "OpenCode tool_call must match manifest qualifications for ${modelId}: $openCodePath"
+		Assert-True ([bool]$openCodeConfig.provider.$providerName.models.$modelId.attachment -eq $visionById[$modelId]) "OpenCode attachment must match manifest vision for ${modelId} (ADR 0029): $openCodePath"
 	}
 }
 

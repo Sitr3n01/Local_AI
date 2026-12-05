@@ -507,6 +507,32 @@
           "type": "boolean",
           "$comment": "The model emits reasoning (reasoning_content) before its answer. Unlike function_calling this is an observation of the served artifact, not a promise about the quality of the reasoning, but the edge gates on it all the same: while it is false, internal/edge/capabilities.go refuses an explicit reasoning request (reasoning_effort or a reasoning object other than none) on the OpenAI routes with 400 unsupported_feature. It is declared from qualification runs against the served artifact, in which reasoning_content was present in nearly every case (2026-08-23 campaign for the Qwen3.8 profiles, 2026-08-25 for Gemma and Qwen3.6). Optional so that manifests that predate it stay valid; absent means false.",
           "default": false
+        },
+        "vision": {
+          "type": "boolean",
+          "$comment": "The served model reads images: the profile loads a vision projector (mmproj) and the image check of Test-V2ProfileContracts.ps1 passed for this artifact and projector, per docs/MODEL_PROMOTION.md. True requires mmproj (Assert-V2ManifestSemantics). The edge gates on it: while it is false, internal/edge/capabilities.go refuses image content parts (image_url, input_image) on the OpenAI routes with 400 unsupported_feature before an inference slot is reserved, so a projector-less llama-server never sees an image. /v1/models publishes it, and IA_SH_2 only offers its attachment button for a model that declares it (ADR 0029). Optional; absent means false.",
+          "default": false
+        }
+      }
+    },
+    "mmproj": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact",
+        "source"
+      ],
+      "$comment": "The vision projector a multimodal GGUF needs to read images, emitted as --mmproj (ADR 0029). Identified like the model itself, by exact path, byte size, SHA-256 and source revision; Assert-V2Artifact checks it wherever the model artifact is checked. offload false keeps the projector in host memory (--no-mmproj-offload): image encoding is slower and the VRAM envelope the resources declare is unchanged. Absent or true places it on the GPU, and the measured resources must then include it. Declaring a projector changes the runtime command, so the profile is requalified with it (CONTRIBUTING.md).",
+      "properties": {
+        "artifact": {
+          "$ref": "#/$defs/artifact"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "offload": {
+          "type": "boolean",
+          "default": true
         }
       }
     },
@@ -738,6 +764,9 @@
             "off"
           ],
           "$comment": "Emits --lazy-mode (llama.cpp b12969 and later): on reads the rows of large lookup tensors, such as Qwen 4's per-layer n-gram embedding, from disk on demand instead of keeping them resident. on requires memory-mapped loading (Assert-V2ManifestSemantics)."
+        },
+        "mmproj": {
+          "$ref": "#/$defs/mmproj"
         },
         "capabilities": {
           "$ref": "#/$defs/capabilities"

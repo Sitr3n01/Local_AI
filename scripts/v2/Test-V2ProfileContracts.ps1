@@ -34,6 +34,12 @@ edge's `X-CIA-Context-Tier`/`X-CIA-Sampling-Applied` is judged: a request served
 from another tier or with the card's sampling makes the verdict
 `contract_invalid`.
 
+**A projector means the model must see.** When the profile declares an `mmproj`
+(ADR 0029), the run also checks that the server reports the vision modality and
+that the model names the colours of a red disc on a blue background, sent in the
+same content-part shape IA_SH_2 sends. `capabilities.vision` is turned on only
+after this passes for the artifact and projector being promoted.
+
 `-DryRun` resolves the tier, the llama-server command and the headers, returns
 them and stops, without starting anything.
 
@@ -96,6 +102,25 @@ $command = $command -replace '\$\{PORT\}', "$Port"
 $command = $command -replace '\s--api-key-file\s+"[^"]*"', ''
 $argumentText = $command.Substring($command.IndexOf('" ') + 2)
 
+$hasProjector = $null -ne (Get-V2ModelSetting -Model $tierModel -Name 'mmproj')
+
+# A red disc on a blue background, as a base64 PNG, for the image check.
+function New-V2ContractImage {
+    Add-Type -AssemblyName System.Drawing
+    $bitmap = New-Object System.Drawing.Bitmap 768, 512
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $stream = New-Object System.IO.MemoryStream
+    try {
+        $graphics.Clear([System.Drawing.Color]::FromArgb(30, 80, 200))
+        $brush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(220, 30, 30))
+        $graphics.FillEllipse($brush, 230, 102, 308, 308)
+        $brush.Dispose()
+        $bitmap.Save($stream, [System.Drawing.Imaging.ImageFormat]::Png)
+        return [Convert]::ToBase64String($stream.ToArray())
+    }
+    finally { $stream.Dispose(); $graphics.Dispose(); $bitmap.Dispose() }
+}
+
 $contextTokens = [int]$tierModel.context_tokens
 $maxOutput = [int]$tierModel.max_output_tokens
 $declaredNPredict = Get-V2ModelSetting -Model $tierModel -Name 'n_predict'
@@ -121,6 +146,7 @@ if ($DryRun) {
         max_output_tokens      = $maxOutput
         request_headers        = $shapingHeaders
         llama_server_arguments = $argumentText
+        vision_check           = $hasProjector
     }
 }
 
@@ -262,6 +288,39 @@ try {
     $after = Invoke-V2ShapedJsonPost @shapedPost -Uri "$endpoint/v1/chat/completions" -TimeoutSec 600 -Tag 'after_cancellation' `
         -Body (@{ messages = @(@{ role = 'user'; content = 'Reply with the word OK.' }); max_tokens = 128; temperature = 0 } | ConvertTo-Json -Depth 5)
     Assert-Contract -Condition ($null -ne $after.choices) -Message 'the slot was released and serves the next request'
+
+    # --- 6. images, when the profile loads a vision projector (ADR 0029) --
+    # capabilities.vision is turned on only after this passes. The image is
+    # drawn here, a red disc on a blue background, so the answer is known and
+    # nothing is read from disk. Reasoning text counts: a thinking model may
+    # name the colours there before it answers.
+    if ($hasProjector) {
+        $modalities = $null
+        if ($null -ne $props.PSObject.Properties['modalities']) { $modalities = $props.modalities }
+        $observed['modalities'] = $modalities
+        Assert-Contract -Condition ($null -ne $modalities -and $null -ne $modalities.PSObject.Properties['vision'] -and [bool]$modalities.vision) `
+            -Message 'the server reports the vision modality'
+        $content = @(
+            @{ type = 'text'; text = 'Image "contract.png":' },
+            @{ type = 'image_url'; image_url = @{ url = "data:image/png;base64,$(New-V2ContractImage)" } },
+            @{ type = 'text'; text = 'In one sentence: what shape appears, what colour is it, and what colour is the background?' })
+        $body = @{ messages = @(@{ role = 'user'; content = $content }); max_tokens = 2048; temperature = 0 } | ConvertTo-Json -Depth 8
+        $seen = ''
+        try {
+            $answer = Invoke-V2ShapedJsonPost @shapedPost -Uri "$endpoint/v1/chat/completions" -Body $body -TimeoutSec 900 -Tag 'vision'
+            $message = $answer.choices[0].message
+            $seen = [string]$message.content
+            if ($null -ne $message.PSObject.Properties['reasoning_content']) { $seen += ' ' + [string]$message.reasoning_content }
+            $observed['vision'] = [ordered]@{
+                answer        = ([string]$message.content).Substring(0, [Math]::Min(300, ([string]$message.content).Length))
+                prompt_tokens = [int]$answer.usage.prompt_tokens
+            }
+        }
+        catch { $observed['vision'] = [ordered]@{ error = $_.Exception.Message } }
+        $plain = $seen.ToLowerInvariant()
+        Assert-Contract -Condition (($plain -match 'red|vermelh') -and ($plain -match 'blue|azul')) `
+            -Message 'the model reads an image: it names the red disc and the blue background'
+    }
 }
 finally {
     if ($null -ne $process -and -not $process.HasExited) {
