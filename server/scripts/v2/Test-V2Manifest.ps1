@@ -770,3 +770,8 @@ if (-not $Quiet) {
         valid             = $true
     } | ConvertTo-Json -Depth 3
 }
+
+# Reaching here means every check passed (errors stop the script). The last native call above is
+# an expected-to-fail negative test, so without this its exit code would become the script's under
+# CI's pwsh wrapper, which exits with $LASTEXITCODE.
+exit 0
