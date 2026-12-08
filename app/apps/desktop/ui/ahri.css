@@ -1,0 +1,429 @@
+/* Ahri f05f190: visual adaptation of web_ui.py and components/glass_input. */
+:root {
+  --canvas: #f5f5f5; --canvas-raised: rgba(255,255,255,.78);
+  --sidebar: rgba(250,250,250,.88); --line: rgba(0,0,0,.12);
+  --ink: #1f1f1f; --ink-muted: #616161; --ink-faint: #6c6c6c;
+  --ink-max: #000; --on-ink: #fff;
+  --accent: #171717; --accent-hover: #000; --on-accent: #fff; --accent-soft: rgba(0,0,0,.085);
+  --accent-glow: rgba(0,0,0,.14); --focus-ring: #404040; --control-edge: #8a8a8a;
+  --surface: rgba(255,255,255,.82); --surface-strong: #fff;
+  --user-surface: #e7e7e7;
+  --glass-border: rgba(0,0,0,.09); --glass-shine: rgba(255,255,255,.94);
+  --glass-shadow: 0 8px 32px rgba(0,0,0,.07);
+  --danger: var(--ink); --danger-soft: var(--accent-soft); --on-danger: var(--on-ink);
+  --warning: var(--ink-muted); --warning-soft: var(--accent-soft);
+  --surface-page-canvas: var(--canvas); --surface-card-surface: var(--surface);
+  --surface-active-nav: var(--accent-soft); --surface-button-fill: var(--accent);
+  --sidebar-width: 260px; --reading-width: 800px; --composer-max: 800px; --content-max: 900px;
+  --radius-inputs: 16px; --radius-cards: 18px; --radius-buttons: 10px;
+  --font-sans: 'Inter','Segoe UI',system-ui,sans-serif; --leading-body-lg: 1.6;
+  --shadow-subtle: var(--elev-1);
+  /* Profundidade em três níveis: cartões, flutuantes (compositor, menus, avisos) e diálogos. */
+  --elev-1: 0 1px 2px rgba(0,0,0,.04), 0 4px 14px rgba(0,0,0,.04);
+  --elev-2: 0 2px 6px rgba(0,0,0,.05), 0 14px 38px rgba(0,0,0,.09);
+  --composer-shadow: 0 2px 6px rgba(0,0,0,.04), 0 8px 22px rgba(0,0,0,.055);
+  --elev-3: 0 10px 30px rgba(0,0,0,.12), 0 36px 90px rgba(0,0,0,.2);
+  --focus-glow: 0 0 0 4px var(--accent-soft);
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+  --motion-fast: 140ms; --motion-base: 220ms; --motion-slow: 420ms;
+  --motion-sidebar: 220ms;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #161616; --canvas-raised: rgba(42,42,42,.78);
+  --sidebar: rgba(14,14,14,.92); --line: rgba(255,255,255,.12);
+  --ink: #ededed; --ink-muted: #b2b2b2; --ink-faint: #999; --ink-max: #fff; --on-ink: #151515;
+  --accent: #f5f5f5; --accent-hover: #fff; --on-accent: #151515; --accent-soft: rgba(255,255,255,.12);
+  --accent-glow: rgba(255,255,255,.12); --focus-ring: #bdbdbd; --control-edge: #757575;
+  --surface: rgba(36,36,36,.84); --surface-strong: #232323;
+  --user-surface: #2b2b2b;
+  --glass-border: rgba(255,255,255,.14); --glass-shine: rgba(255,255,255,.22);
+  --glass-shadow: 0 8px 32px rgba(0,0,0,.2);
+  --elev-1: 0 1px 2px rgba(0,0,0,.3), 0 4px 14px rgba(0,0,0,.22);
+  --elev-2: 0 2px 8px rgba(0,0,0,.35), 0 16px 42px rgba(0,0,0,.42);
+  --composer-shadow: 0 2px 8px rgba(0,0,0,.24), 0 10px 28px rgba(0,0,0,.2);
+  --elev-3: 0 12px 36px rgba(0,0,0,.5), 0 40px 100px rgba(0,0,0,.55);
+}
+body { isolation: isolate; }
+.app { position: relative; }
+.app-main { animation: ahri-app-enter .65s ease both; }
+.app-nav { --nav-row-height: 40px; --nav-row-radius: 8px; background: var(--sidebar); border-right: 1px solid var(--glass-border); box-shadow: none; padding: 12px; gap: 4px; }
+/* Barra lateral: recolhe e abre deslizando (a coluna anima em servidor.css); o conteúdo mantém a
+   largura e é recortado, sem se espremer. Nas telas estreitas, é uma gaveta. */
+/* largura fixa, presa à direita da coluna: ao recolher, a coluna encolhe e a barra sai pela borda
+   esquerda da janela (recortada pelo overflow clip de .app), sem espremer nem rolar de lado */
+.app-nav { width: var(--sidebar-width); justify-self: end; overflow-x: hidden; }
+.app.nav-collapsed .app-nav { display: flex; visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .app-nav { transition: visibility 0s; }
+  .app.nav-collapsed .app-nav { transition: visibility 0s var(--motion-sidebar); }
+  .app-nav :is(.pg-nav__new, .pg-nav__item, .pg-profile-button, .sidebar-icon-button, .pg-icon-btn) { transition: background-color 150ms ease, color 150ms ease; }
+}
+.brand-row { min-height: 52px; gap: 8px; margin-bottom: 4px; flex-shrink: 0; }
+.pg-nav__brand { min-width: 0; min-height: var(--nav-row-height); padding: 8px 10px; font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -.3px; }
+.pg-nav__brand > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand-row .pg-icon-btn { flex: none; width: 32px; height: 32px; border-radius: var(--nav-row-radius); }
+.app-nav .pg-icon { width: 18px; height: 18px; }
+.pg-nav__new,.pg-nav__item { flex-shrink: 0; min-height: var(--nav-row-height); padding: 10px; border: 0; border-radius: var(--nav-row-radius); font-size: 14px; line-height: 20px; }
+.pg-nav__new { gap: 10px; background: transparent; box-shadow: none; font-weight: 500; }
+.pg-nav__new:hover,.pg-nav__item:hover { background: color-mix(in srgb, var(--accent-soft) 65%, transparent); }
+.pg-nav__item[aria-current='page'] { background: var(--accent-soft); color: var(--ink); box-shadow: none; font-weight: 500; }
+.nav-section { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; flex-shrink: 0; }
+.pg-nav__label { min-height: 32px; padding: 6px 10px; font-size: 13px; line-height: 20px; letter-spacing: 0; font-weight: 500; }
+.pg-nav__future { display: none; }
+.nav-bottom { padding-top: 12px; border-top: 1px solid var(--line); }
+.sidebar-account { display: grid; grid-template-columns: minmax(0,1fr) 28px 28px; align-items: center; gap: 2px; min-height: var(--nav-row-height); padding: 4px; border-radius: var(--nav-row-radius); background: var(--canvas-raised); }
+.pg-profile-button { min-width: 0; min-height: 32px; gap: 7px; padding: 4px 5px; border-radius: 6px; background: transparent; font-size: 13px; line-height: 20px; }
+.pg-profile-button:hover,.pg-profile-button[aria-expanded='true'] { background: var(--accent-soft); }
+.pg-profile-button > [data-profile-nickname] { flex: 1; }
+.sidebar-account .pg-avatar { width: 20px; height: 20px; border: 0; background: var(--accent-soft); color: var(--ink-muted); font-size: 9px; }
+.sidebar-icon-button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; color: var(--ink-muted); background: transparent; }
+.app-nav .sidebar-icon-button .pg-icon { width: 14px; height: 14px; stroke-width: 1.5; }
+.sidebar-icon-button:hover { color: var(--ink); background: var(--accent-soft); }
+/* 64 px: o título fica na mesma linha (centro a 32 px) que o nome na barra lateral e "Servidor"; os
+   botões têm o tamanho dos das barras, para o de abrir o painel não pular quando ele abre */
+.app-top { min-height: 64px; padding: 12px 30px; transition: padding-left var(--motion-sidebar) var(--ease-out); }
+.app-top .pg-icon-btn { width: 32px; height: 32px; border-radius: 8px; }
+.app-top .pg-icon-btn .pg-icon { width: 18px; height: 18px; }
+.top-titles { gap: 10px; text-shadow: none; }
+#page-title { font-size: 13px; font-weight: 500; }
+.top-context { font-size: 11px; }
+.top-divider { opacity: .65; }
+.ahri-theme-button .theme-sun { display: none; }
+[data-theme='dark'] .theme-moon { display: none; }
+[data-theme='dark'] .theme-sun { display: block; }
+/* a calha da barra de rolagem fica reservada dos dois lados: a conversa não pula 5 px quando a
+   barra aparece e continua centrada com o compositor, que fica fora da rolagem */
+.app-scroll { padding: 8px 30px 0; scrollbar-gutter: stable both-edges; }
+.home { justify-content: center; width: 100%; max-width: var(--composer-max); min-height: 100%; padding: 0 0 7vh; gap: 0; }
+.home .pg-composer { min-height: 0; }
+.ahri-composer { width: 100%; max-width: var(--composer-max); padding: 0; gap: 4px; background: transparent; border: 0; border-radius: 0; box-shadow: none; container: composer / inline-size; }
+.ahri-composer:focus-within { outline: 0; border: 0; }
+.composer-controls { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; padding: 0 6px; }
+.ahri-input-row { display: flex; align-items: flex-end; gap: 8px; }
+.model-trigger { min-width: 0; min-height: 32px; padding: 4px 10px; font-size: 12px; color: var(--ink-muted); border: 1px solid transparent; border-radius: 0; background: transparent; box-shadow: none; }
+.model-trigger:hover,.model-trigger[aria-expanded='true'] { color: var(--ink); background: transparent; border-color: transparent; box-shadow: none; }
+.model-trigger :is(.model-name,.mode-name,.engine-name) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Numa conversa o modo é fixo: sem a seta, o seletor não promete um menu que não abre. */
+.model-trigger:disabled { cursor: default; }
+.model-trigger:disabled > .pg-icon { display: none; }
+.ahri-dock { position: relative; padding: 8px 10px; border: 1px solid var(--glass-border); border-top-color: var(--glass-shine); border-radius: 20px; background: var(--surface); backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px); box-shadow: var(--composer-shadow), inset 0 1px 0 var(--glass-shine); transition: background .3s,border-color .3s,box-shadow .3s; }
+.app:not(.settled) .home .ahri-dock { animation: ahri-dock-enter .7s var(--ease-out) .1s both; }
+.ahri-dock:focus-within { border-color: var(--control-edge); box-shadow: var(--composer-shadow), inset 0 1px 0 var(--glass-shine); }
+.pg-composer__input { display: block; flex: 1; min-width: 0; width: auto; min-height: 36px; max-height: 180px; padding: 6px 4px; font-size: 15px; line-height: 1.5; resize: none; }
+.pg-composer__input::placeholder { color: var(--ink-muted); }
+.pg-composer__send,.pg-composer__stop { flex: none; width: 36px; height: 36px; margin: 0; border-radius: 50%; }
+.pg-composer__send { background: var(--accent); color: var(--on-accent); }
+.pg-composer__send .pg-icon { width: 20px; height: 20px; }
+.pg-composer__send:disabled { opacity: .42; }
+.pg-composer__send:hover:not(:disabled) { transform: scale(1.08); box-shadow: 0 4px 16px var(--accent-glow); }
+.pg-composer__stop { border-color: var(--accent); color: var(--ink); background: var(--accent-soft); }
+.content-column { padding-top: 14px; }
+.pg-thread { gap: 32px; }
+.pg-msg { position: relative; gap: 16px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; font-size: 15px; line-height: 1.7; animation: ahri-message-enter .45s cubic-bezier(.2,.8,.2,1) both; }
+.pg-msg--user { background: var(--user-surface); color: var(--ink); border-radius: 18px; max-width: 80%; width: fit-content; margin-left: auto; padding: 12px 18px; }
+.agent-answer p, .agent-answer:not(:has(*)) { white-space: pre-wrap; }
+.agent-answer > * + * { margin-top: .7em; }
+.agent-answer :is(h2, h3, h4, h5, h6) { font-size: 1em; font-weight: 600; line-height: 1.4; }
+.agent-answer h2 { font-size: 1.1em; }
+.agent-answer strong { font-weight: 700; }
+.agent-answer :is(ol, ul) { padding-inline-start: 1.5em; }
+.agent-answer ol { list-style-type: decimal; }
+.agent-answer ul { list-style-type: disc; }
+.agent-answer li > * + * { margin-top: .25em; }
+.agent-answer pre { max-width: 100%; padding: 10px 12px; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas-raised); }
+.agent-answer pre code { padding: 0; border: 0; background: none; white-space: pre; overflow-wrap: normal; }
+/* -6 px: o ícone (16 px num botão de 28) alinha com a borda do texto da resposta */
+.message-actions { gap: 8px; margin-top: 4px; margin-left: -6px; }
+.message-actions .pg-icon-btn { width: 28px; height: 28px; border-radius: 6px; }
+/* o compositor fica fora da rolagem: recua a mesma calha (medida em painel.js) para as bordas baterem */
+/* sem rodapé abaixo, o compositor guarda a própria margem até a borda da janela */
+.conversation-footer { padding: 8px calc(30px + var(--scroll-gutter, 0px)) 14px; }
+.conversation-footer .pg-composer { max-width: var(--reading-width); }
+.conversation-footer .pg-composer__input { min-height: 36px; max-height: 180px; }
+.answer-list { gap: 12px; padding: 0; border: 0; }
+.pg-tool,.pg-ask { background: var(--surface); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid var(--glass-border); box-shadow: var(--shadow-subtle); }
+.pg-tool__title { font-weight: 500; }
+.pg-tool__status:is([data-state='waiting'], [data-state='denied'], [data-state='failed']) { font-weight: 600; }
+summary.pg-tool__head:focus-visible { outline-offset: -3px; border-radius: calc(var(--radius-cards) - 1px); }
+/* Sem faixa lateral (como o acesso à memória): enquanto espera o dono, borda escura em volta e halo. */
+.pg-ask:has(#permission-state[data-state='waiting']) { border-color: var(--ink); box-shadow: var(--elev-1), var(--focus-glow); }
+/* O agente usa a largura de leitura: cartões, mensagens e compositor com as mesmas bordas. */
+.agent.content-column { max-width: var(--reading-width); }
+.pg-ask__what { background: var(--canvas-raised); border-radius: 10px; }
+.agent { gap: 22px; }
+.pg-badge { background: var(--accent-soft); color: var(--ink); border-color: var(--line); }
+.pg-btn--filled { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.pg-btn--filled:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
+.memory { padding: 24px; margin-top: 16px; border: 1px solid var(--glass-border); border-radius: 24px; background: var(--surface); backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px); }
+.page-intro { padding: 8px 0 20px; }
+.page-intro h1 { font-size: 24px; letter-spacing: -.6px; }
+.memory-row strong { font-size: 15px; }
+.composer-menu { background: var(--surface); border: 1px solid var(--glass-border); border-radius: 16px; backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px); box-shadow: var(--elev-2); }
+.composer-menu__option[aria-disabled='true'] { opacity: .55; cursor: not-allowed; }
+.account-menu { width: 296px; padding: 8px; }
+.account-menu__profile { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 58px; padding: 8px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); text-align: left; }
+.account-menu__profile:hover,.account-menu__item:hover { background: var(--accent-soft); }
+.account-menu__profile .pg-avatar { width: 30px; height: 30px; font-size: 11px; }
+.account-menu__identity { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 2px; }
+.account-menu__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; }
+.account-menu__identity small,.account-menu__item small { display: block; color: var(--ink-muted); font-size: 11px; font-weight: 400; margin-top: 2px; }
+.account-menu__divider { height: 1px; margin: 6px 8px; background: var(--line); }
+.account-menu__item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 9px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); text-align: left; font-size: 13px; }
+.account-menu__item > span { flex: 1; min-width: 0; }
+.account-menu .pg-icon { width: 15px; height: 15px; stroke-width: 1.5; color: var(--ink-muted); }
+.account-menu .account-menu__arrow { width: 12px; height: 12px; transform: rotate(-90deg); }
+.composer-menu[data-overlay='true'] > .submenu-back { display: flex; color: var(--ink-muted); }
+.settings-dialog { background: var(--surface-strong); box-shadow: var(--elev-3); border-radius: 20px; border-color: var(--glass-border); }
+.settings-dialog::backdrop { background: rgba(0,0,0,.22); backdrop-filter: blur(8px); }
+.settings-sidebar { background: var(--accent-soft); border-right-color: var(--line); }
+.settings-card { background: var(--canvas-raised); border-radius: 16px; box-shadow: var(--elev-1); }
+.settings-input,select { background-color: var(--canvas-raised); }
+option { background: var(--surface-strong); color: var(--ink); }
+.settings-header h1 { font-size: 20px; font-weight: 600; }
+.settings-section h2 { font-weight: 600; }
+.settings-nav-item[aria-current='page'],
+.settings-row > label, label.settings-row > span:first-child, .diag-row > span:first-child { font-weight: 500; }
+.settings-row small { font-weight: 400; }
+.toast { background: var(--surface-strong); color: var(--ink); border: 1px solid var(--glass-border); box-shadow: var(--elev-2); }
+@keyframes ahri-app-enter { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ahri-dock-enter { from { opacity: 0; transform: translateY(30px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes ahri-message-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: no-preference) { button,a { transition: background .2s,color .2s,border-color .2s,box-shadow .2s,transform .2s; } }
+body:has(.app[data-reduce-motion='true']) *,body:has(.app[data-reduce-motion='true']) *::before,body:has(.app[data-reduce-motion='true']) *::after,body:has(.app[data-reduce-motion='true']) ::backdrop { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { *,*::before,*::after,::backdrop { animation: none !important; transition: none !important; } }
+@container composer (max-width: 460px) {
+  .composer-controls { display: flex; gap: 4px; }
+  .composer-controls .composer-spacer { display: block; flex: 1 1 0; min-width: 0; }
+  .composer-controls .model-trigger { flex: 0 1 auto; min-width: 0; max-width: 140px; padding-inline: 6px; gap: 4px; }
+  .pg-composer__send,.pg-composer__stop { width: 32px; height: 32px; }
+}
+@media (max-width: 760px) {
+  .app-nav { display: flex; position: fixed; inset: 0 auto 0 0; z-index: 12; width: min(300px, calc(100vw - 48px)); transform: translateX(-100%); visibility: hidden; box-shadow: var(--elev-3); }
+  .app.nav-open .app-nav { transform: none; visibility: visible; }
+  .nav-scrim { display: block; position: fixed; inset: 0; z-index: 11; border: 0; background: rgba(0,0,0,.2); opacity: 0; pointer-events: none; }
+  .app.nav-open .nav-scrim { opacity: 1; pointer-events: auto; }
+  .app-top { min-height: 62px; padding: 12px 16px; gap: 8px; }
+  .top-context,.top-divider { display: none; }
+  .app-scroll { padding: 4px 14px 0; }
+  .app.nav-open .app-nav { width: min(300px,calc(100vw - 40px)); background: var(--sidebar); }
+  .app.nav-open .nav-scrim { background: rgba(0,0,0,.2); }
+  .home { justify-content: center; padding-bottom: 4vh; }
+  .ahri-composer { gap: 4px; }
+  .ahri-dock { padding: 8px; border-radius: 18px; }
+  .pg-composer__input { font-size: 15px; }
+  .model-trigger { font-size: 11px; padding-inline: 9px; }
+  .model-trigger :is(.model-name,.mode-name,.engine-name) { overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
+  .pg-thread { gap: 28px; }
+  .pg-msg--user { max-width: 90%; padding: 10px 14px; }
+  .conversation-footer { padding: 8px calc(14px + var(--scroll-gutter, 0px)) 10px; }
+  .memory { padding: 20px 16px; }
+}
+
+/* Perfis por modelo: contexto, esforço e ajustes (refino v1, 29/11) */
+.option-tag { display: inline-block; margin-left: 4px; padding: 0 6px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-muted); font-size: 10px; font-weight: 400; letter-spacing: .02em; vertical-align: 1px; }
+.option-warning { display: none !important; }
+.composer-menu__option:hover .option-warning, .composer-menu__option:focus-visible .option-warning { display: block !important; }
+
+.composer-menu__option[role='menuitem']:not(.submenu-back):not(.submenu-trigger) > .pg-icon { display: none; }
+#context-pill { margin-left: auto; }
+#context-pill[hidden] { display: none; }
+#context-pill + #server-pill { margin-left: 8px; }
+.pf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.pf-field { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.pf-field label { font-size: var(--text-body-sm); color: var(--ink-muted); }
+.pf-field .select-wrap { width: 100%; }
+.pf-modes { display: inline-flex; gap: var(--space-2); }
+.pf-modes .pg-btn[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.pf-modes [hidden] { display: none; }
+#pf-status { overflow-wrap: anywhere; }
+@media (max-width: 560px) { .pf-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Refino: profundidade e movimento (29/11). Movimento curto e calmo; nada na barra lateral nem no
+   painel do servidor; a redução de movimento (do app ou do sistema) desliga tudo acima. */
+.pg-tool,.pg-ask,.mem-item,.srv-card,.srv-totals > div,.srv-table-wrap { box-shadow: var(--elev-1); }
+.mem-form { box-shadow: var(--elev-2); }
+
+/* Menus: sobem 4 px e aparecem; ao fechar, só somem. */
+@media (prefers-reduced-motion: no-preference) {
+  .composer-menu { transition: opacity var(--motion-fast) ease, translate var(--motion-fast) var(--ease-out), overlay var(--motion-fast) allow-discrete, display var(--motion-fast) allow-discrete; }
+  .composer-menu:not(:popover-open) { opacity: 0; }
+  @starting-style { .composer-menu:popover-open { opacity: 0; translate: 0 4px; } }
+  .settings-dialog[open] { animation: ahri-dialog-in var(--motion-base) var(--ease-out); }
+  .settings-dialog[open]::backdrop { animation: ahri-fade-in var(--motion-base) ease; }
+  .toast:not([hidden]) { animation: ahri-toast-in var(--motion-base) var(--ease-out); }
+  .context-ring__fill { transition: stroke-dasharray .5s var(--ease-out); }
+  .srv-panel:not([hidden]) { animation: ahri-fade-in var(--motion-base) ease; }
+}
+@keyframes ahri-fade-in { from { opacity: 0; } }
+@keyframes ahri-fade-out { to { opacity: 0; } }
+@keyframes ahri-dialog-in { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+@keyframes ahri-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+
+/* Enquanto a resposta não começa: três pontos que pulsam (parados com a redução de movimento). */
+[data-waiting='true']::after { content: ''; display: inline-block; width: 26px; height: 8px; vertical-align: middle; background: radial-gradient(circle, var(--ink-muted) 2.4px, transparent 2.9px) 0 50% / 9px 8px repeat-x; opacity: .6; animation: ahri-thinking 1.3s ease-in-out infinite; }
+@keyframes ahri-thinking { 0%, 100% { opacity: .25; } 50% { opacity: .75; } }
+/* Linha de estado da resposta: o que o servidor faz enquanto não aparece nada novo (carregando, lendo, pensando, na fila). */
+.run-status { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-2) 0 0; color: var(--ink-muted); font-size: var(--text-body-sm); line-height: 1.4; }
+.run-status[hidden] { display: none; }
+.run-status::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ink-muted); animation: ahri-thinking 1.3s ease-in-out infinite; }
+.run-status__hint { opacity: .75; }
+
+/* Troca de tela: o compositor desliza do centro para a base, e o conteúdo esmaece. A barra lateral
+   e o painel do servidor (na raiz) trocam na hora. Só um compositor aparece por vez. */
+/* Os nomes só valem durante a transição: um nome fixo isolaria o desfoque do vidro do compositor. */
+:root[data-vt] .app-scroll { view-transition-name: ahri-page; }
+:root[data-vt] .ahri-composer { view-transition-name: ahri-composer; }
+/* As capturas da transição não capturam cliques destinados aos controles persistentes. */
+::view-transition,
+::view-transition-group(*),
+::view-transition-image-pair(*),
+::view-transition-old(*),
+::view-transition-new(*) { pointer-events: none; }
+:root[data-vt='route']::view-transition-old(root) { display: none; }
+:root[data-vt='route']::view-transition-new(root) { animation: none; }
+::view-transition-group(ahri-composer) { animation-duration: var(--motion-slow); animation-timing-function: var(--ease-out); }
+::view-transition-old(ahri-page) { animation: 120ms ease both ahri-fade-out; }
+::view-transition-new(ahri-page) { animation: var(--motion-base) ease 60ms both ahri-fade-in; }
+/* Troca de modo: somente o conteúdo entra; as colunas, o fundo e os controles ficam parados. */
+.app.surface-changing { transition: none !important; }
+.app[data-surface-enter] .app-nav > :not(.brand-row) { animation: sidebar-mode-in 200ms var(--ease-out) both; }
+.app[data-surface-enter] .view:not([hidden]),
+.app[data-surface-enter] .conversation-footer:not([hidden]) { animation: conversation-mode-in 180ms ease-out both; }
+@keyframes sidebar-mode-in { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+@keyframes conversation-mode-in { from { opacity: .3; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* Gaveta da barra lateral nas telas estreitas: desliza da esquerda, e o fundo esmaece. */
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  .app-nav { transition: transform var(--motion-sidebar) var(--ease-out), visibility 0s var(--motion-sidebar); }
+  .app.nav-open .app-nav { transition: transform var(--motion-sidebar) var(--ease-out), visibility 0s; }
+  .nav-scrim { transition: opacity var(--motion-sidebar) ease; }
+}
+
+/* Primeira abertura: uma linha discreta embaixo do compositor do início (decisão do dono, 04/12) */
+.first-run { margin: var(--space-4) 0 0; text-align: center; color: var(--ink-muted); font-size: var(--text-body-sm); }
+.first-run[hidden] { display: none; }
+.first-run__link { min-height: 28px; padding: 2px 5px; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.first-run__link:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 2px; }
+
+/* "Não cabe agora": a recusa por memória do edge na própria resposta (decisão do dono, 04/12) */
+.pg-msg--refusal .refusal__title { font-weight: 600; }
+.refusal__text { color: var(--ink-muted); }
+.refusal__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* O botão da pasta de trabalho no compositor (só no modo agente) e o menu dele (decisão do dono, 04/12) */
+.workspace-trigger { gap: 6px; }
+.workspace-trigger[hidden] { display: none; }
+.workspace-trigger__icon { flex: none; width: 14px; height: 14px; }
+.workspace-name { min-width: 0; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-menu { width: 340px; }
+.workspace-search { display: flex; align-items: center; gap: 8px; min-height: 36px; margin: 2px 2px 6px; padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--radius-inputs); color: var(--ink-muted); }
+.workspace-search:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.workspace-search .pg-icon { flex: none; width: 15px; height: 15px; }
+.workspace-search input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 13px; }
+.workspace-search input::placeholder { color: var(--ink-muted); opacity: 1; }
+.ws-option { justify-content: flex-start; }
+.ws-option__icon { display: grid; place-items: center; flex: none; width: 18px; color: var(--ink-muted); }
+.ws-option__icon .pg-icon { width: 16px; height: 16px; }
+.ws-option__text { flex: 1; min-width: 0; }
+.ws-option__text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-empty { margin: 0; padding: 6px 12px; color: var(--ink-muted); font-size: var(--text-body-sm); }
+
+/* O pedido de permissão do agente, preso ao compositor: continua o contorno da caixa de texto, que
+   perde os cantos de cima enquanto ele está aberto (decisão do dono, 04/12) */
+.permission-dock { display: flex; flex-direction: column; gap: 8px; margin-bottom: -4px; padding: 12px 14px; border: 1px solid var(--glass-border); border-bottom: 0; border-radius: 20px 20px 0 0; background: var(--surface); backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px); box-shadow: inset 0 1px 0 var(--glass-shine); }
+.permission-dock[hidden] { display: none; }
+.ahri-composer:has(> .permission-dock:not([hidden])) .ahri-dock { border-top-left-radius: 0; border-top-right-radius: 0; border-top-color: var(--line); }
+.permission-dock__head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.permission-dock__icon { flex: none; width: 16px; height: 16px; color: var(--ink-muted); }
+.permission-dock__title { margin: 0; color: var(--ink); font-size: 14px; font-weight: 600; }
+.permission-dock__who { min-width: 0; margin-left: auto; overflow: hidden; color: var(--ink-muted); font-size: var(--text-body-sm); text-overflow: ellipsis; white-space: nowrap; }
+.permission-dock__what { max-height: 120px; margin: 0; overflow: auto; padding: 8px 10px; border-radius: 10px; background: var(--canvas); font-family: var(--font-mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.permission-dock__description { margin: 0; color: var(--ink-muted); font-size: var(--text-body-sm); }
+.permission-dock__description[hidden] { display: none; }
+.permission-dock__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+@media (prefers-reduced-motion: no-preference) { .permission-dock:not([hidden]) { animation: ahri-fade-in var(--motion-fast) var(--ease-out); } }
+
+/* As permissões do agente, à direita da pasta: no controle total, o seletor fica em destaque */
+.permission-trigger[data-mode="full"] { color: var(--ink); }
+
+/* Fotos e vídeos do chat (decisão do dono, 05/12): o + à esquerda do texto, do tamanho do enviar e sem
+   fundo; os anexos numa fileira de miniaturas acima do texto, dentro do mesmo vidro. Só as imagens têm cor. */
+.attach-add { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; margin: 0; padding: 0; border: 0; border-radius: 50%; color: var(--ink-muted); background: transparent; cursor: pointer; }
+.attach-add .pg-icon { width: 20px; height: 20px; }
+.attach-add:hover { color: var(--ink); background: var(--canvas-raised); }
+.attach-add[aria-disabled="true"] { opacity: .42; cursor: default; }
+.attach-add[aria-disabled="true"]:hover { color: var(--ink-muted); background: transparent; }
+.attach-add[hidden] { display: none; }
+.attach-tray { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 2px 8px; }
+.attach-tray[hidden] { display: none; }
+.attach-item, .msg-attachment { position: relative; flex: none; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--canvas-raised); }
+.attach-item { width: 64px; height: 64px; }
+.attach-item img, .msg-attachment img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.attach-item[data-state="loading"] { animation: ahri-thinking 1.3s ease-in-out infinite; }
+.attach-item__badge { position: absolute; left: 5px; bottom: 5px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: #fff; background: rgba(0,0,0,.55); pointer-events: none; }
+.attach-item__badge .pg-icon { width: 11px; height: 11px; fill: currentColor; }
+.attach-item__remove { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; color: #fff; background: rgba(0,0,0,.6); opacity: 0; cursor: pointer; }
+.attach-item__remove .pg-icon { width: 12px; height: 12px; }
+.attach-item:hover .attach-item__remove, .attach-item__remove:focus-visible { opacity: 1; }
+@media (hover: none) { .attach-item__remove { opacity: 1; } }
+/* no balão da mensagem: miniaturas maiores, acima do texto */
+.msg-attachments { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.msg-attachments + p { margin-top: 8px; }
+.msg-attachment { width: 132px; height: 132px; }
+@media (max-width: 760px) { .msg-attachment { width: 96px; height: 96px; } }
+
+/* ---- Chat | Agente (decisão do dono e refino, 05/12) ----
+   Controles persistentes no canto esquerdo. Cada interface tem a sua barra lateral; a do chat
+   está dentro do iframe que ocupa a janela toda. O cabeçalho segue a preferência de abertura. */
+.sidebar-controls { position: absolute; z-index: 15; top: 0; left: 0; display: flex; align-items: center; gap: 8px; height: 64px; padding: 0 12px; }
+.sidebar-controls > .pg-icon-btn { width: 32px; height: 32px; border-radius: 8px; }
+.sidebar-controls .pg-icon { width: 18px; height: 18px; stroke-width: 1.75; }
+.surface-switch { position: relative; isolation: isolate; display: inline-flex; flex: none; gap: 2px; padding: 3px; border: 1px solid var(--glass-border); border-radius: 11px; background: var(--accent-soft); }
+.surface-switch::before { content: ""; position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 3px; width: 32px; border: 1px solid var(--glass-border); border-radius: 7px; background: var(--surface-strong); transition: transform 180ms var(--ease-out); }
+.app[data-mode='agente'] .surface-switch::before { transform: translateX(34px); }
+.surface-switch__btn { display: grid; place-items: center; width: 32px; height: 28px; padding: 0; border: 0; border-radius: 7px; color: var(--ink-muted); background: transparent; cursor: pointer; transition: color 140ms ease; }
+.surface-switch__btn:hover { color: var(--ink); }
+.surface-switch__btn[aria-pressed='true'] { color: var(--ink); box-shadow: none; }
+.surface-switch__btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+/* o modo vem do seletor do cabeçalho: o do compositor não aparece */
+.mode-trigger { display: none !important; }
+.llama-model { display: none; }
+.app[data-surface='llama'] .llama-model { display: inline-flex; }
+.app[data-surface='llama'] .top-titles,
+.app[data-surface='llama'] #context-pill,
+.app[data-surface='llama'] .app-scroll,
+.app[data-surface='llama'] .conversation-footer { display: none !important; }
+/* o motor é do agente: no Llama Chat, o menu de modelos fica só com o chat */
+.app[data-surface='llama'] ~ #model-menu #model-engine { display: none; }
+.app[data-surface='llama'] .app-main { position: relative; }
+.app[data-sidebar-expanded='false'] .app-top { padding-left: 156px; }
+.app[data-surface='llama'] .app-top { position: absolute; z-index: 3; top: 0; right: 0; left: 0; background: var(--canvas); transition: left var(--motion-sidebar) var(--ease-out), padding-left var(--motion-sidebar) var(--ease-out); }
+.app[data-surface='llama'][data-sidebar-expanded='true'] .app-top { left: var(--sidebar-width); padding-left: 30px; }
+.app.surface-changing .app-top { transition: none !important; }
+/* O diálogo do Llama Chat fica no iframe; o cabeçalho está por cima dele. O mesmo fundo
+   do b12973 (--surface-overlay: preto a 40%, blur de 2 px) alcança a camada externa. */
+.app[data-llama-modal] .app-top::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.4); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+/* A barra do iframe já está sombreada atrás destes controles transparentes. */
+.app[data-llama-modal] .sidebar-controls,
+.app[data-llama-modal] .server-panel { filter: brightness(.6) blur(2px); }
+[data-reduce-motion='true'] .app-top { transition: none; }
+@media (prefers-reduced-motion: reduce) { .app-top { transition: none; } }
+.llama-surface { display: flex; flex: 1; min-height: 0; }
+.llama-surface[hidden] { display: none; }
+.llama-surface iframe { flex: 1; width: 100%; height: 100%; border: 0; background: var(--canvas); }
+/* a linha de estado do pedido do Llama Chat (decisão do dono, 04/12; refino de 05/12): só por cima dele */
+.llama-status { display: none; margin-left: auto; }
+.app[data-surface='llama'] .llama-status:not([hidden]) { display: inline-flex; }
+#server-pill:not([hidden]) ~ .llama-status { margin-left: 8px; }
+/* as opções do Llama Chat nas Preferências somem sem ele */
+.settings-row[hidden] { display: none; }
+/* A linha reserva o mesmo cabeçalho de 64 px; o apelido fica no rodapé. */
+.brand-row .pg-nav__brand { display: none; }
+/* Configurações → Chat: as partes dos ajustes do Llama Chat em abas, e o quadro com elas */
+.chat-settings[hidden] { display: none; }
+.chat-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.chat-tabs .mem-tab { min-height: 30px; padding: 2px 12px; font-size: 12px; }
+.chat-settings__card { padding: 8px 12px; }
+.chat-settings, .chat-settings__card { overflow-anchor: none; }
+#chat-settings-frame { display: block; width: 100%; height: 480px; border: 0; background: transparent; }

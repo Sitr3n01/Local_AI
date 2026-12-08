@@ -4,9 +4,14 @@ Security problems are not reported through issues or pull requests: follow
 [SECURITY.md](SECURITY.md). Everyone taking part follows the
 [code of conduct](CODE_OF_CONDUCT.md).
 
+The repository has two parts: the server in `server/` (Go, PowerShell) and the
+desktop app in `app/` (Rust, Tauri 2). The rules below are the server's unless
+a section says otherwise; [AGENTS.md](AGENTS.md) has the rules both share.
+
 ## Principles
 
-- Keep the provider local-only, stateless, fail-closed, and independent from harness agent logic.
+- Keep the server local-only, stateless, fail-closed, and independent from harness agent logic.
+- Keep the app's permissions and memory grants failing closed, and its tests off the GPU and the real server (`mock-llm`).
 - Prefer an upstream capability to custom protocol translation.
 - Never mix unrelated user work into a change.
 
@@ -19,11 +24,11 @@ Do not commit:
 - Credentials, authorization headers, cookies, user session material, or private filesystem captures.
 - Unpinned download URLs such as `latest` or a mutable branch revision.
 
-Evaluation evidence under `benchmarks/` is the one place model output belongs.
-It is generated from the synthetic fixtures in `scripts/v2/eval/`, so it may
+Evaluation evidence under `server/benchmarks/` is the one place model output belongs.
+It is generated from the synthetic fixtures in `server/scripts/v2/eval/`, so it may
 hold those fixtures' prompts and the models' answers to them, and nothing else.
 
-Models and runtimes are external artifacts referenced by exact path, byte size, SHA-256, source revision, and license in `config/models.yaml`.
+Models and runtimes are external artifacts referenced by exact path, byte size, SHA-256, source revision, and license in `server/config/models.yaml`.
 
 ## Development workflow
 
@@ -33,7 +38,7 @@ Models and runtimes are external artifacts referenced by exact path, byte size, 
 4. Run formatting, static analysis, vulnerability checks, manifest validation, and tests.
 5. Update the changelog and an ADR when a trust boundary, public API, autonomy rule, deployment mechanism, or compatibility promise changes.
 
-Local checks:
+Local checks for the server, in `server/`:
 
 ```powershell
 .\scripts\v2\Test-V2Manifest.ps1
@@ -47,6 +52,15 @@ govulncheck ./...
 cd frontend; npm ci; npm run lint:monitor; npm run test:monitor
 ```
 
+For the app, in `app/`:
+
+```powershell
+cargo fmt --all --check
+cargo build -p central-mcp
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
 `gofmt -l` lists files that need formatting; run `gofmt -w` on them and review
 the result before committing. The race detector needs cgo, so CI runs
 `go test -race ./...` on Linux; run it under WSL, or on Windows with
@@ -56,13 +70,14 @@ PowerShell operational scripts must be preview-only by default for generated fil
 
 ## Commits
 
-Subjects follow [Conventional Commits](https://www.conventionalcommits.org/):
+Server commits are in English. Their subjects follow [Conventional Commits](https://www.conventionalcommits.org/):
 a type (`feat`, `fix`, `docs`, `test`, `refactor`, `ci`, `chore`, `bench`), an
 optional scope naming the component, and an imperative summary — for example
 `fix(adminpipe): bound pipe I/O by the caller and reject trailing data`. The body explains why
-the change is needed and what it was measured or tested against.
+the change is needed and what it was measured or tested against. App commits
+are in Portuguese, with a short subject and the same kind of body.
 
-## Manifest changes
+## Manifest changes (server)
 
 - A candidate may be added to canary only.
 - Final deployment requires complete qualification evidence described in `docs/MODEL_PROMOTION.md`.
@@ -72,8 +87,9 @@ the change is needed and what it was measured or tested against.
 
 ## Pull requests
 
-The pull request template asks for the evidence below. All six CI checks must
-pass before a change merges into `main`.
+The pull request template asks for the evidence below. The server's six
+checks and the app's check must pass before a change merges into `main`; both
+workflows run on every pull request.
 
 - Intent and affected trust boundary.
 - Tests executed and sanitized result summary.
@@ -86,9 +102,10 @@ Do not include secrets or sensitive logs even in private pull requests.
 ## Releases
 
 Versions follow [Semantic Versioning](https://semver.org/). While v2 is in
-canary, releases are pre-releases such as `v2.0.0-canary.1`. Pushing a `v*` tag
-runs [release.yml](.github/workflows/release.yml), which re-runs the gates,
+canary, server releases are pre-releases. Pushing a `server-v*` tag (for
+example `server-v2.0.0-canary.2`) runs [release.yml](.github/workflows/release.yml), which re-runs the gates,
 builds the Windows binaries, and attaches them with an SBOM and `SHA256SUMS` to
-a GitHub release; its notes come from `docs/releases/<tag>.md` when that file
-exists. Move the changelog's `Unreleased` entries under the new version in the
-same change that adds the notes.
+a GitHub release; its notes come from `server/docs/releases/<tag>.md` when that
+file exists. Move the changelog's `Unreleased` entries under the new version in
+the same change that adds the notes. App releases are tagged `app-v*`; their
+installer is built with `app/scripts/instalador.ps1`.

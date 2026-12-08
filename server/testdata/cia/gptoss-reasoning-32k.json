@@ -1,0 +1,73 @@
+{
+  "v": 1,
+  "weight_class": "light",
+  "context": {
+    "default": "auto",
+    "auto_ceiling": "32k",
+    "tiers": [
+      {
+        "name": "32k",
+        "tokens": 32768,
+        "max_output_tokens": 8192,
+        "compact_threshold_tokens": 23552,
+        "experimental": false,
+        "admissible": true
+      },
+      {
+        "name": "128k",
+        "tokens": 131072,
+        "max_output_tokens": 8192,
+        "compact_threshold_tokens": 114688,
+        "experimental": true,
+        "admissible": false
+      }
+    ]
+  },
+  "reasoning": {
+    "qualified": true,
+    "thinking_toggle": false,
+    "effort_levels": [
+      "low",
+      "medium",
+      "high"
+    ]
+  },
+  "modes": {
+    "chat": {
+      "thinking": "on",
+      "effort": {
+        "default": "low",
+        "selectable": [
+          "low",
+          "medium"
+        ],
+        "experimental": [
+          "high"
+        ]
+      },
+      "set": "default",
+      "sampling": {
+        "temperature": 1,
+        "top_p": 1
+      }
+    },
+    "agent": {
+      "thinking": "on",
+      "effort": {
+        "default": "medium",
+        "selectable": [
+          "low",
+          "medium"
+        ],
+        "experimental": [
+          "high"
+        ]
+      },
+      "set": "default",
+      "sampling": {
+        "temperature": 1,
+        "top_p": 1
+      }
+    }
+  }
+}

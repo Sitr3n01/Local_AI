@@ -1,0 +1,731 @@
+//! O painel do servidor: o estado do edge e da máquina no formato da interface (`ServerView`,
+//! descrito em `ui/api.js`).
+//!
+//! A fonte principal é o snapshot do monitor do servidor (`cia-monitor`), que já traz o status e
+//! a telemetria do edge junto com a máquina (VRAM, RAM, commit, GPU, CPU, sensores e avisos).
+//! Sem o monitor, o painel mostra só o que o edge publica (modelos, veredictos, fila e a
+//! requisição em andamento). As regras de "cabe / não cabe" ficam na interface, como no monitor;
+//! aqui só se copiam os números.
+
+use edge_client::{EdgeStatus, Inference};
+use serde::Serialize;
+use serde_json::Value;
+
+/// Estado do servidor e da máquina para o painel da direita.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerView {
+    /// O edge respondeu.
+    pub online: bool,
+    /// Os números da máquina vieram do monitor do servidor.
+    pub monitor: bool,
+    /// `idle`, `queued`, `loading`, `prompt`, `generating`, `busy` ou `maintenance`.
+    pub phase: String,
+    pub active_model: Option<String>,
+    /// Degrau carregado do modelo ativo.
+    pub loaded_tier: Option<String>,
+    /// O modelo que o servidor carrega no primeiro pedido.
+    pub public_model: Option<String>,
+    /// Quanto da carga já foi (0 a 1), quando o monitor mede.
+    pub load_progress: Option<f64>,
+    pub queue: QueueView,
+    /// A requisição que segura a vaga agora.
+    pub live: Option<LiveView>,
+    /// A última requisição terminada.
+    pub last_request: Option<LastRequestView>,
+    /// A máquina; `None` sem o monitor e sem nada do edge.
+    pub hardware: Option<HardwareView>,
+    pub models: Vec<ServerModelView>,
+    pub advisories: Vec<AdvisoryView>,
+    /// Se o edge aceita pedidos, e por quê não; `None` com o servidor desligado.
+    pub health: Option<HealthView>,
+}
+
+/// Se o edge aceita pedidos: o que a bandeja do servidor usa para decidir o estado ("Pronto",
+/// "Sem espaço", "Degradado").
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HealthView {
+    /// `canary` ou `final`.
+    pub environment: Option<String>,
+    /// O edge aceita pedidos.
+    pub ready: bool,
+    /// O roteador de modelos responde.
+    pub upstream_ready: bool,
+    /// O modelo público cabe agora.
+    pub capacity_ok: bool,
+    /// O motivo de não caber (`insufficient_physical_memory`…).
+    pub capacity_reason: Option<String>,
+}
+
+/// A vaga de inferência e a fila.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct QueueView {
+    pub active: u32,
+    pub queued: u32,
+    /// Rótulo de quem segura a vaga (`X-CIA-Client`).
+    pub client: Option<String>,
+}
+
+/// A requisição em andamento.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LiveView {
+    pub model: String,
+    pub tokens_per_second: Option<f64>,
+    pub output_tokens: u32,
+    pub max_output_tokens: Option<u32>,
+}
+
+/// A última requisição terminada, com os números do runtime.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LastRequestView {
+    pub model: String,
+    pub tokens_per_second: Option<f64>,
+    pub prompt_tokens: Option<u32>,
+    pub cached_tokens: Option<u32>,
+    pub output_tokens: Option<u32>,
+}
+
+/// A máquina, nas unidades do monitor (MiB para a placa, bytes para a memória).
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HardwareView {
+    pub gpu_name: Option<String>,
+    pub gpu_util: Option<f64>,
+    pub vram_total_mib: Option<f64>,
+    pub vram_used_mib: Option<f64>,
+    pub vram_shared_mib: Option<f64>,
+    /// VRAM do processo do modelo carregado.
+    pub model_vram_mib: Option<f64>,
+    pub cpu_name: Option<String>,
+    pub cpu_util: Option<f64>,
+    pub ram_total_bytes: Option<f64>,
+    pub ram_used_bytes: Option<f64>,
+    pub commit_limit_bytes: Option<f64>,
+    pub commit_used_bytes: Option<f64>,
+    pub gpu_temp_c: Option<f64>,
+    pub power_w: Option<f64>,
+    pub disk_bytes_per_second: Option<f64>,
+}
+
+/// Um modelo do manifesto, com o veredicto do edge e os números da admissão.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerModelView {
+    pub id: String,
+    pub name: String,
+    pub active: bool,
+    pub starting: bool,
+    /// O edge admite carregar o modelo agora.
+    pub available: bool,
+    /// Código do motivo (`insufficient_physical_memory`, ...); a interface escreve a frase.
+    pub reason: String,
+    pub loaded_tier: Option<String>,
+    pub capacity: CapacityView,
+}
+
+/// Os números da admissão (GiB), como o edge os calcula.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CapacityView {
+    /// O degrau do veredicto: num modelo com degraus cujo teto não cabe agora, o maior que cabe.
+    pub tier: Option<String>,
+    pub required_vram_gib: Option<f64>,
+    pub device_vram_gib: Option<f64>,
+    pub reserve_vram_gib: Option<f64>,
+    pub required_physical_gib: Option<f64>,
+    pub physical_headroom_gib: Option<f64>,
+    pub reserve_physical_gib: Option<f64>,
+    pub reclaimable_physical_gib: Option<f64>,
+    pub required_commit_gib: Option<f64>,
+    pub commit_headroom_gib: Option<f64>,
+    pub reserve_commit_gib: Option<f64>,
+    pub reclaimable_commit_gib: Option<f64>,
+    /// A conta já desconta o que o modelo carregado devolve na troca.
+    pub reclaimable: bool,
+}
+
+/// O painel completo do servidor: o resumo do painel lateral, os dados como vieram (para as abas
+/// de modelos, requisições e conexão) e os endereços para conectar clientes.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct ServerDetail {
+    pub view: ServerView,
+    /// O snapshot do monitor sem mudanças; `None` sem o monitor.
+    pub snapshot: Option<Value>,
+    /// O status do edge, quando veio direto dele (sem o monitor).
+    pub status: Option<Value>,
+    /// A telemetria do edge, quando veio direto dele (sem o monitor).
+    pub inference: Option<Inference>,
+    pub endpoints: Endpoints,
+}
+
+/// Endereços do servidor local, para conectar outros clientes.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Endpoints {
+    /// Rotas compatíveis com OpenAI (`…/v1`).
+    pub openai: String,
+    /// Rota Anthropic (a raiz da API, como em `ANTHROPIC_BASE_URL`).
+    pub anthropic: String,
+    /// Plano de controle (status e telemetria), sem credencial.
+    pub control: String,
+    /// Monitor do servidor.
+    pub monitor: String,
+}
+
+/// Um aviso do monitor, já escrito.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct AdvisoryView {
+    pub title: String,
+    pub detail: String,
+}
+
+/// Monta o painel. Com `monitor`, o status e a telemetria saem dele e `status`/`inference` são
+/// ignorados. `names` dá o nome que o app usa para um id, quando o status não traz um.
+pub fn build(
+    monitor: Option<&Value>,
+    status: Option<&Value>,
+    inference: Option<Inference>,
+    names: &dyn Fn(&str) -> Option<String>,
+) -> ServerView {
+    let edge = monitor.map(|m| &m["edge"]);
+    let (status, inference) = match edge {
+        Some(edge) => (
+            edge.get("status").filter(|s| s.is_object()),
+            edge.get("inference").map(Inference::from_json),
+        ),
+        None => (status, inference),
+    };
+    let reachable = edge.is_none_or(|e| e["reachable"].as_bool().unwrap_or(true));
+    let Some(status) = status.filter(|_| reachable) else {
+        return ServerView {
+            online: false,
+            monitor: monitor.is_some(),
+            phase: "offline".into(),
+            hardware: monitor.and_then(|m| hardware(m, None)),
+            ..ServerView::default()
+        };
+    };
+    let inference = inference.unwrap_or_default();
+    let typed = EdgeStatus::from_json(status.clone()).ok();
+    let display = |id: &str| {
+        status["models"]
+            .as_array()
+            .and_then(|list| list.iter().find(|m| m["id"].as_str() == Some(id)))
+            .and_then(|m| text(&m["display_name"]))
+            .or_else(|| names(id))
+            .unwrap_or_else(|| id.to_owned())
+    };
+    let loaded_tier_of = |id: &str, entry: Option<&Value>| {
+        entry.and_then(|e| text(&e["loaded_tier"])).or_else(|| {
+            typed
+                .as_ref()
+                .and_then(|t| t.loaded_tier(id))
+                .map(str::to_owned)
+        })
+    };
+    let models: Vec<ServerModelView> = status["model_statuses"]
+        .as_array()
+        .map(|list| {
+            list.iter()
+                .filter_map(|m| {
+                    let id = text(&m["id"])?;
+                    Some(ServerModelView {
+                        name: display(&id),
+                        active: m["active"].as_bool().unwrap_or(false),
+                        starting: m["process_state"].as_str() == Some("starting"),
+                        available: m["available"].as_bool().unwrap_or(false),
+                        reason: text(&m["reason"]).unwrap_or_default(),
+                        loaded_tier: loaded_tier_of(&id, Some(m)),
+                        capacity: capacity(&m["capacity"]),
+                        id,
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let active_model = text(&status["active_model"]);
+    let gate = &status["gate"];
+    let live = inference.live.first().map(|l| LiveView {
+        model: l.model.clone(),
+        tokens_per_second: l.tokens_per_second,
+        output_tokens: l.output_tokens,
+        max_output_tokens: l.max_output_tokens,
+    });
+    let last_request = inference.recent.first().map(|r| LastRequestView {
+        model: r.model.clone(),
+        tokens_per_second: r.decode_tokens_per_second,
+        prompt_tokens: r.prompt_tokens,
+        cached_tokens: r.cached_tokens,
+        output_tokens: r.output_tokens,
+    });
+    let activity = monitor.map(|m| &m["activity"]);
+    let phase = match activity.and_then(|a| a["phase"].as_str()) {
+        Some(phase) => monitor_phase(phase),
+        None => edge_phase(status, &inference, &models),
+    };
+    ServerView {
+        online: true,
+        monitor: monitor.is_some(),
+        phase: phase.into(),
+        loaded_tier: active_model.as_deref().and_then(|id| {
+            models
+                .iter()
+                .find(|m| m.id == id)
+                .and_then(|m| m.loaded_tier.clone())
+                .or_else(|| loaded_tier_of(id, None))
+        }),
+        active_model,
+        public_model: text(&status["capacity"]["model"]),
+        load_progress: activity.and_then(|a| a["progress"]["ratio"].as_f64()),
+        queue: QueueView {
+            active: count(&gate["active"]),
+            queued: count(&gate["queued"]),
+            client: text(&gate["active_client"]),
+        },
+        live,
+        last_request,
+        hardware: match monitor {
+            Some(m) => hardware(m, Some(status)),
+            None => edge_hardware(status),
+        },
+        models,
+        advisories: monitor
+            .and_then(|m| m["advisories"].as_array())
+            .map(|list| list.iter().map(advisory).collect())
+            .unwrap_or_default(),
+        health: Some(HealthView {
+            environment: text(&status["deployment"]["environment"]),
+            ready: status["ready"].as_bool().unwrap_or(true),
+            upstream_ready: status["upstream"]["reachable"].as_bool().unwrap_or(true),
+            capacity_ok: status["capacity"]["available"].as_bool().unwrap_or(true),
+            capacity_reason: text(&status["capacity"]["reason"]),
+        }),
+    }
+}
+
+fn text(v: &Value) -> Option<String> {
+    v.as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+}
+
+fn count(v: &Value) -> u32 {
+    v.as_u64()
+        .map_or(0, |n| u32::try_from(n).unwrap_or(u32::MAX))
+}
+
+fn num(v: &Value) -> Option<f64> {
+    v.as_f64().filter(|n| n.is_finite())
+}
+
+fn capacity(c: &Value) -> CapacityView {
+    let reclaim_physical = num(&c["reclaimable_physical_gib"]);
+    let reclaim_commit = num(&c["reclaimable_commit_gib"]);
+    CapacityView {
+        tier: text(&c["tier"]),
+        required_vram_gib: num(&c["required_vram_gib"]),
+        device_vram_gib: num(&c["device_vram_gib"]),
+        reserve_vram_gib: num(&c["reserve_vram_gib"]),
+        required_physical_gib: num(&c["required_physical_gib"]),
+        physical_headroom_gib: num(&c["physical_headroom_gib"]),
+        reserve_physical_gib: num(&c["reserve_physical_gib"]),
+        reclaimable_physical_gib: reclaim_physical,
+        required_commit_gib: num(&c["required_commit_gib"]),
+        commit_headroom_gib: num(&c["commit_headroom_gib"]),
+        reserve_commit_gib: num(&c["reserve_commit_gib"]),
+        reclaimable_commit_gib: reclaim_commit,
+        reclaimable: reclaim_physical.is_some() || reclaim_commit.is_some(),
+    }
+}
+
+/// As fases do monitor no vocabulário do painel.
+fn monitor_phase(phase: &str) -> &'static str {
+    match phase {
+        "draining" => "maintenance",
+        "loading" => "loading",
+        "prompt" | "working" => "prompt",
+        "generating" => "generating",
+        "queued" => "queued",
+        "external" | "external_ready" => "busy",
+        "offline" => "offline",
+        _ => "idle",
+    }
+}
+
+/// Sem o monitor, a fase sai do status e da telemetria do edge.
+fn edge_phase(status: &Value, inference: &Inference, models: &[ServerModelView]) -> &'static str {
+    let gate = &status["gate"];
+    if status["maintenance"]["draining"].as_bool() == Some(true) {
+        "maintenance"
+    } else if models.iter().any(|m| m.starting) || gate["reloading"].is_object() {
+        "loading"
+    } else if let Some(live) = inference.live.first() {
+        if live.phase == "generating" {
+            "generating"
+        } else {
+            "prompt"
+        }
+    } else if count(&gate["queued"]) > 0 {
+        "queued"
+    } else if count(&gate["active"]) > 0 {
+        "busy"
+    } else {
+        "idle"
+    }
+}
+
+/// A máquina pelo monitor; a placa fica com o total do driver ou o declarado no manifesto.
+fn hardware(monitor: &Value, status: Option<&Value>) -> Option<HardwareView> {
+    let hw = monitor.get("hardware").filter(|h| h.is_object())?;
+    let machine = &monitor["machine"];
+    let cpu_name = text(&machine["cpu_name"]).map(|name| {
+        match (machine["cores"].as_u64(), machine["threads"].as_u64()) {
+            (Some(cores), Some(threads)) => {
+                format!("{name} · {cores} núcleos, {threads} threads")
+            }
+            _ => name,
+        }
+    });
+    let disk = match (
+        num(&hw["disk_read_bytes_per_second"]),
+        num(&hw["disk_write_bytes_per_second"]),
+    ) {
+        (None, None) => None,
+        (read, write) => Some(read.unwrap_or(0.0) + write.unwrap_or(0.0)),
+    };
+    Some(HardwareView {
+        gpu_name: text(&hw["gpu_name"]),
+        gpu_util: num(&hw["gpu_util"]),
+        vram_total_mib: num(&hw["vram_total_mib"]).or_else(|| status.and_then(device_vram_mib)),
+        vram_used_mib: num(&hw["vram_dedicated_mib"]),
+        vram_shared_mib: num(&hw["vram_shared_mib"]),
+        model_vram_mib: num(&hw["model_process"]["vram_dedicated_mib"]),
+        cpu_name,
+        cpu_util: num(&hw["cpu_util"]),
+        ram_total_bytes: num(&hw["ram_total_bytes"]),
+        ram_used_bytes: num(&hw["ram_used_bytes"]),
+        commit_limit_bytes: num(&hw["commit_limit_bytes"]),
+        commit_used_bytes: num(&hw["commit_used_bytes"]),
+        gpu_temp_c: num(&hw["gpu_temp_c"]),
+        power_w: num(&hw["power_w"]),
+        disk_bytes_per_second: disk,
+    })
+}
+
+/// Sem o monitor, o edge ainda diz quanto da placa está ocupado (`gpu_memory`).
+fn edge_hardware(status: &Value) -> Option<HardwareView> {
+    let gpu = &status["gpu_memory"];
+    let used = num(&gpu["dedicated_mib"])?;
+    Some(HardwareView {
+        gpu_name: text(&gpu["adapter"]),
+        vram_used_mib: Some(used),
+        vram_shared_mib: num(&gpu["shared_mib"]),
+        vram_total_mib: device_vram_mib(status),
+        ..HardwareView::default()
+    })
+}
+
+fn device_vram_mib(status: &Value) -> Option<f64> {
+    num(&status["capacity"]["device_vram_gib"]).map(|gib| gib * 1024.0)
+}
+
+/// Tamanho em MiB escrito como no monitor: "800 MiB" ou "1,2 GiB".
+fn size(mib: f64) -> String {
+    if mib >= 1024.0 {
+        format!("{:.1} GiB", mib / 1024.0).replace('.', ",")
+    } else {
+        format!("{} MiB", mib.round())
+    }
+}
+
+/// O aviso do monitor (um código com números) em título e detalhe, como a página do monitor.
+fn advisory(a: &Value) -> AdvisoryView {
+    let value = num(&a["value"]);
+    let limit = num(&a["limit"]);
+    let whole = |v: Option<f64>| v.map_or("–".to_owned(), |v| format!("{}", v.round()));
+    let code = a["code"].as_str().unwrap_or_default();
+    match code {
+        "gpu_video_engine" => AdvisoryView {
+            title: format!(
+                "{} está usando o motor de vídeo da GPU ({}%)",
+                text(&a["process"]).unwrap_or_else(|| "Um programa".into()),
+                whole(value)
+            ),
+            detail: format!(
+                "Parece gravação de tela ou Instant Replay{}. Ela tira folga da VRAM e divide a placa com o modelo.",
+                num(&a["vram_mib"])
+                    .map(|v| format!(", e segura {} de VRAM", size(v)))
+                    .unwrap_or_default()
+            ),
+        },
+        "desktop_vram_over_reserve" => {
+            let holders: Vec<String> = a["holders"]
+                .as_array()
+                .map(|list| {
+                    list.iter()
+                        .filter_map(|h| {
+                            let name = text(&h["name"])?;
+                            let name = name
+                                .strip_suffix(".exe")
+                                .or_else(|| name.strip_suffix(".EXE"))
+                                .unwrap_or(&name)
+                                .to_owned();
+                            Some(format!(
+                                "{name} {}",
+                                size(num(&h["vram_mib"]).unwrap_or(0.0))
+                            ))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            AdvisoryView {
+                title: format!(
+                    "Os outros programas já usam {} de VRAM",
+                    value.map_or("–".into(), size)
+                ),
+                detail: format!(
+                    "O servidor reserva {} para eles. Acima disso, o modelo maior não cabe na placa e o driver pagina pela PCIe: a leitura do prompt fica até 3× mais lenta.{}",
+                    limit.map_or("–".into(), size),
+                    if holders.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" Quem mais ocupa: {}.", holders.join(" · "))
+                    }
+                ),
+            }
+        }
+        "vram_paging" => AdvisoryView {
+            title: "A VRAM está paginando para a RAM".into(),
+            detail: format!(
+                "{}O prompt fica lento enquanto isso durar; feche programas que usam a GPU.",
+                value
+                    .map(|v| format!("{} na memória compartilhada. ", size(v)))
+                    .unwrap_or_default()
+            ),
+        },
+        "gpu_hot" => AdvisoryView {
+            title: format!("GPU a {} °C", whole(value)),
+            detail: format!(
+                "Acima de {} °C a placa reduz o clock e o modelo fica mais lento.",
+                whole(limit)
+            ),
+        },
+        "edge_status_stale" => AdvisoryView {
+            title: "O status do servidor está atrasado".into(),
+            detail: format!(
+                "A última resposta foi há {} s; o painel pode não mostrar o estado atual.",
+                whole(value.map(|ms| ms / 1000.0))
+            ),
+        },
+        other => AdvisoryView {
+            title: other.to_owned(),
+            detail: String::new(),
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn no_names(_: &str) -> Option<String> {
+        None
+    }
+
+    fn status() -> Value {
+        json!({
+            "ready": true,
+            "active_model": "qwen",
+            "gate": { "active": 1, "queued": 2, "active_client": "ia-sh" },
+            "capacity": { "model": "gemma", "device_vram_gib": 15.9 },
+            "gpu_memory": { "dedicated_mib": 12000.0, "shared_mib": 600.0, "adapter": "RX 9070 XT" },
+            "models": [
+                { "id": "qwen", "display_name": "Qwen 4 35B", "loaded_tier": "64k" },
+                { "id": "gemma", "display_name": "Gemma 4 12B" }
+            ],
+            "model_statuses": [
+                { "id": "qwen", "available": true, "active": true, "process_state": "running",
+                  "reason": "model_already_running", "capacity": {} },
+                { "id": "gemma", "available": false, "active": false, "process_state": "stopped",
+                  "reason": "insufficient_physical_memory",
+                  "capacity": { "required_physical_gib": 18.2, "physical_headroom_gib": 17.6,
+                                "reclaimable_physical_gib": 6.0, "required_vram_gib": 9.7 } }
+            ]
+        })
+    }
+
+    #[test]
+    fn edge_only_gives_models_verdicts_queue_and_the_card() {
+        let inference = Inference::from_json(&json!({
+            "live": [{ "model": "qwen", "phase": "generating", "output_tokens": 50,
+                       "tokens_per_second": 40.0, "max_output_tokens": 8192 }],
+            "recent": [{ "model": "qwen", "prompt_tokens": 9000, "output_tokens": 300,
+                         "decode_tokens_per_second": 38.5 }]
+        }));
+        let view = build(None, Some(&status()), Some(inference), &no_names);
+        assert!(view.online && !view.monitor);
+        assert_eq!(view.phase, "generating");
+        assert_eq!(view.active_model.as_deref(), Some("qwen"));
+        assert_eq!(view.loaded_tier.as_deref(), Some("64k"));
+        assert_eq!(view.public_model.as_deref(), Some("gemma"));
+        assert_eq!(
+            (view.queue.active, view.queue.queued),
+            (1, 2),
+            "a fila vem do gate"
+        );
+        assert_eq!(view.live.as_ref().unwrap().tokens_per_second, Some(40.0));
+        assert_eq!(
+            view.last_request.as_ref().unwrap().prompt_tokens,
+            Some(9000)
+        );
+        let gemma = &view.models[1];
+        assert_eq!(
+            (gemma.name.as_str(), gemma.available),
+            ("Gemma 4 12B", false)
+        );
+        assert_eq!(gemma.reason, "insufficient_physical_memory");
+        assert!(gemma.capacity.reclaimable);
+        assert_eq!(view.models[0].loaded_tier.as_deref(), Some("64k"));
+        let hw = view.hardware.unwrap();
+        assert_eq!(hw.vram_used_mib, Some(12000.0));
+        assert_eq!(hw.vram_total_mib, Some(15.9 * 1024.0));
+        assert!(
+            hw.ram_total_bytes.is_none(),
+            "sem o monitor não há RAM nem CPU"
+        );
+    }
+
+    #[test]
+    fn the_monitor_brings_the_machine_phase_progress_and_advisories() {
+        let monitor = json!({
+            "edge": { "reachable": true, "status": status(),
+                      "inference": { "live": [], "recent": [] } },
+            "activity": { "phase": "loading", "progress": { "model": "gemma", "ratio": 0.42 } },
+            "machine": { "cpu_name": "AMD Ryzen 7 7700X", "cores": 8, "threads": 16 },
+            "hardware": { "gpu_name": "AMD Radeon RX 9070 XT", "gpu_util": 97.0,
+                          "vram_total_mib": 16304.0, "vram_dedicated_mib": 12100.0,
+                          "vram_shared_mib": 610.0, "model_process": { "vram_dedicated_mib": 8900.0 },
+                          "cpu_util": 12.0, "ram_total_bytes": 33393000000.0, "ram_used_bytes": 21000000000.0,
+                          "commit_limit_bytes": 67700000000.0, "commit_used_bytes": 50000000000.0,
+                          "disk_read_bytes_per_second": 1000.0, "disk_write_bytes_per_second": 500.0,
+                          "gpu_temp_c": 71.0, "power_w": 233.0 },
+            "advisories": [
+                { "code": "gpu_video_engine", "process": "obs64.exe", "value": 18.0, "vram_mib": 700.0 },
+                { "code": "desktop_vram_over_reserve", "value": 5200.0, "limit": 4096.0,
+                  "holders": [{ "name": "chrome.exe", "vram_mib": 2048.0 }] },
+                { "code": "novo_codigo" }
+            ]
+        });
+        let view = build(Some(&monitor), None, None, &no_names);
+        assert!(view.online && view.monitor);
+        assert_eq!(view.phase, "loading");
+        assert_eq!(view.load_progress, Some(0.42));
+        let hw = view.hardware.unwrap();
+        assert_eq!(
+            hw.cpu_name.as_deref(),
+            Some("AMD Ryzen 7 7700X · 8 núcleos, 16 threads")
+        );
+        assert_eq!(hw.model_vram_mib, Some(8900.0));
+        assert_eq!(hw.disk_bytes_per_second, Some(1500.0));
+        assert_eq!(
+            view.advisories[0].title,
+            "obs64.exe está usando o motor de vídeo da GPU (18%)"
+        );
+        assert!(view.advisories[0].detail.contains("700 MiB"));
+        assert_eq!(
+            view.advisories[1].title,
+            "Os outros programas já usam 5,1 GiB de VRAM"
+        );
+        assert!(
+            view.advisories[1]
+                .detail
+                .contains("Quem mais ocupa: chrome 2,0 GiB.")
+        );
+        assert_eq!(view.advisories[2].title, "novo_codigo");
+    }
+
+    #[test]
+    fn an_unreachable_edge_is_offline_but_the_machine_still_shows() {
+        let monitor = json!({
+            "edge": { "reachable": false, "status": null },
+            "activity": { "phase": "offline" },
+            "hardware": { "cpu_util": 5.0 }
+        });
+        let view = build(Some(&monitor), None, None, &no_names);
+        assert!(!view.online && view.monitor);
+        assert_eq!(view.phase, "offline");
+        assert_eq!(view.hardware.unwrap().cpu_util, Some(5.0));
+        let nothing = build(None, None, None, &no_names);
+        assert!(!nothing.online && nothing.hardware.is_none() && nothing.models.is_empty());
+    }
+
+    #[test]
+    fn phases_without_the_monitor() {
+        let names = |id: &str| (id == "x").then(|| "Modelo X".to_owned());
+        let idle = json!({ "gate": { "active": 0 }, "model_statuses": [{ "id": "x" }] });
+        let view = build(None, Some(&idle), None, &names);
+        assert_eq!(view.phase, "idle");
+        assert_eq!(
+            view.models[0].name, "Modelo X",
+            "o nome do app vale sem display_name"
+        );
+        let draining = json!({ "maintenance": { "draining": true } });
+        assert_eq!(
+            build(None, Some(&draining), None, &no_names).phase,
+            "maintenance"
+        );
+        let queued = json!({ "gate": { "active": 0, "queued": 1 } });
+        assert_eq!(build(None, Some(&queued), None, &no_names).phase, "queued");
+        let starting = json!({ "model_statuses": [{ "id": "x", "process_state": "starting" }] });
+        assert_eq!(
+            build(None, Some(&starting), None, &no_names).phase,
+            "loading"
+        );
+        let prompt =
+            Inference::from_json(&json!({ "live": [{ "model": "x", "phase": "prompt" }] }));
+        assert_eq!(
+            build(None, Some(&idle), Some(prompt), &no_names).phase,
+            "prompt"
+        );
+        let other = json!({ "gate": { "active": 1, "active_client": "Claude Local" } });
+        let busy = build(None, Some(&other), None, &no_names);
+        assert_eq!(
+            (busy.phase.as_str(), busy.queue.client.as_deref()),
+            ("busy", Some("Claude Local"))
+        );
+    }
+
+    #[test]
+    fn health_says_why_the_edge_is_not_ready() {
+        let full = json!({
+            "ready": false,
+            "upstream": { "reachable": true },
+            "capacity": { "model": "gemma", "available": false, "reason": "insufficient_physical_memory" },
+            "deployment": { "environment": "canary" }
+        });
+        let health = build(None, Some(&full), None, &no_names).health.unwrap();
+        assert_eq!(
+            health,
+            HealthView {
+                environment: Some("canary".into()),
+                ready: false,
+                upstream_ready: true,
+                capacity_ok: false,
+                capacity_reason: Some("insufficient_physical_memory".into()),
+            }
+        );
+        // um edge antigo sem esses campos conta como pronto, como antes
+        let old = build(None, Some(&json!({ "gate": {} })), None, &no_names)
+            .health
+            .unwrap();
+        assert!(old.ready && old.upstream_ready && old.capacity_ok);
+        assert!(
+            build(None, None, None, &no_names).health.is_none(),
+            "desligado não tem saúde"
+        );
+    }
+}

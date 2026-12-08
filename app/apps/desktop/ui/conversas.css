@@ -1,0 +1,48 @@
+/* Conversas guardadas na barra lateral. Só tokens e classes da Ahri: nada de cor ou fonte nova. */
+.nav-list { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nav-empty { margin: 0; padding: 6px 10px; font-size: 13px; line-height: 20px; color: var(--ink-faint); }
+.nav-list > .pg-nav__item { flex-shrink: 0; }
+
+.conv-row { position: relative; display: flex; align-items: center; min-width: 0; }
+.conv-row > .pg-nav__item { padding-right: 38px; }
+.conv-row .pg-nav__item .pg-icon { flex: none; width: 16px; height: 16px; }
+.conv-more { position: absolute; top: 50%; right: 4px; width: 28px; height: 28px; translate: 0 -50%; border-radius: 8px; opacity: 0; }
+.conv-row:hover .conv-more, .conv-row:focus-within .conv-more, .conv-more[aria-expanded="true"],
+.conv-row:has([aria-current="page"]) .conv-more { opacity: 1; }
+@media (hover: none), (max-width: 760px) { .conv-more { opacity: 1; } }
+
+.conv-rename { padding: 2px 4px; }
+.conv-rename__input { width: 100%; min-height: 36px; padding: 4px 10px; font-size: 14px; }
+.conv-confirm { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--nav-row-radius); background: var(--canvas-raised); }
+.conv-confirm__text { flex: 1 1 100%; color: var(--ink); font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.conv-confirm .pg-btn { min-height: 30px; padding: 2px 12px; font-size: 13px; }
+.conv-move__select { flex: 1 1 100%; min-height: 32px; padding: 4px 8px; font-size: 13px; }
+
+/* O modo é o da conversa: o botão fica visível, mas parado. */
+.pg-chip:disabled { opacity: .55; }
+/* Quebras de linha das respostas (guardadas ou chegando em pedaços) aparecem como foram escritas. */
+.pg-msg > p { white-space: pre-wrap; }
+
+/* Projetos na barra lateral: cada um abre a lista das conversas dele (decisão do dono, 04/12) */
+button.nav-label-link { border: 0; background: transparent; text-align: left; cursor: pointer; }
+.prj-group { display: flex; flex-direction: column; min-width: 0; }
+.prj-row { position: relative; display: flex; align-items: center; min-width: 0; }
+.prj-toggle { cursor: pointer; }
+.prj-toggle .pg-icon { flex: none; width: 16px; height: 16px; }
+.prj-toggle .pg-nav__text { flex: 0 1 auto; }
+.prj-toggle .prj-toggle__chevron { width: 14px; height: 14px; color: var(--ink-faint); rotate: -90deg; }
+.prj-toggle[aria-expanded="true"] .prj-toggle__chevron { rotate: 0deg; }
+@media (prefers-reduced-motion: no-preference) { .prj-toggle__chevron { transition: rotate 150ms ease; } }
+.nav-sublist { padding-left: 16px; }
+.nav-sublist[hidden] { display: none; }
+
+/* A conversa que está respondendo: os mesmos três pontos da resposta, à direita do nome, no lugar do botão
+   de ações; passar o mouse (ou o foco do teclado) troca os pontos pelo botão (decisão do dono, 04/12) */
+.conv-busy { position: absolute; top: 50%; right: 7px; width: 22px; height: 8px; translate: 0 -50%; background: radial-gradient(circle, var(--ink-muted) 2.2px, transparent 2.7px) 0 50% / 7.5px 8px repeat-x; opacity: .7; pointer-events: none; animation: ahri-thinking 1.3s ease-in-out infinite; }
+.conv-row:has(.conv-busy) .conv-more { opacity: 0; }
+.conv-row:has(.conv-busy):is(:hover, :has(:focus-visible)) .conv-more, .conv-row:has(.conv-busy) .conv-more[aria-expanded="true"] { opacity: 1; }
+.conv-row:is(:hover, :has(:focus-visible)) .conv-busy, .conv-row:has(.conv-more[aria-expanded="true"]) .conv-busy { visibility: hidden; }
+@media (hover: none), (max-width: 760px) {
+  .conv-row:has(.conv-busy) .conv-more { opacity: 1; }
+  .conv-busy, .conv-row:is(:hover, :has(:focus-visible)) .conv-busy { right: 36px; visibility: visible; }
+}

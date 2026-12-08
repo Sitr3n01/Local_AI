@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Interface do Local AI com o visual do Ahri: vidro, animações e temas. Prévia isolada.">
+<title>Local AI · Ahri — prévia da interface</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='none' stroke='%2327251e' stroke-width='2' d='M6 6h20v20H6zM6 16h20M16 6v20M6 6l20 20M26 6L6 26'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components/bundle.css">
+<link rel="stylesheet" href="painel.css">
+<link rel="stylesheet" href="configuracoes.css">
+<link rel="stylesheet" href="ahri.css">
+<link rel="stylesheet" href="memoria.css">
+<link rel="stylesheet" href="conversas.css">
+<link rel="stylesheet" href="servidor.css">
+<script src="painel.js" defer></script>
+<script src="configuracoes.js" defer></script>
+<script src="api.js" defer></script>
+<script src="perfis.js" defer></script>
+<script src="vendor/marked-18.3.0.js" defer></script>
+<script src="agente-resposta.js" defer></script>
+<script src="ligacao.js" defer></script>
+<script src="anexos.js" defer></script>
+<script src="memoria.js" defer></script>
+<script src="projetos.js" defer></script>
+<script src="conversas.js" defer></script>
+<script src="pasta.js" defer></script>
+<script src="servidor.js" defer></script>
+<script src="servidor-pagina.js" defer></script>
+<script src="ahri.js" defer></script>
+<script src="superficie.js" defer></script>
+<script src="diagnostico.js" defer></script>
+</head>
+<body>
+<svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="i-agent" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-13h-7z"/></symbol>
+<symbol id="i-memory" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h5l2 2h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M8 11h8M8 15h5"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+<symbol id="i-chevron" viewBox="0 0 24 24"><path d="m8 10 4 4 4-4"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4M12 14v3"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h5l3 4h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6M16 6l6 6-6 6M14 3l-4 18"/></symbol>
+<symbol id="i-mode-chat" viewBox="0 0 24 24"><path d="M7 4.5h10a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1-3.5 3.5h-6l-5.5 3v-3.35A3.5 3.5 0 0 1 3.5 14V8A3.5 3.5 0 0 1 7 4.5Z"/></symbol>
+<symbol id="i-mode-agent" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="m7.5 9 3 3-3 3M13.5 15h3"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="m15 4 5 5M3 21l6-2L21 7a2 2 0 0 0-5-5L4 14z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+<symbol id="i-terminal" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 4 3-4 3M13 15h4"/></symbol>
+<symbol id="i-chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
+<symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="m4 4 17 8-17 8 3-8zM7 12h14"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V3H3v13h5"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M12 5v16M12 5C9 2 5 2 2 3v16c4-1 7-1 10 2 3-3 6-3 10-2V3c-3-1-7-1-10 2Z"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M6 3v5m0 4v9M12 3v11m0 4v3M18 3v2m0 4v12"/><path d="M3 8h6M9 14h6M15 5h6"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 3v18h17M8 16v-4M13 16V7M18 16v-7"/></symbol>
+</defs></svg>
+<a class="skip-link pg-btn pg-btn--filled" href="#main">Ir para o conteúdo</a>
+<div class="app" id="app" data-view="inicio">
+  <div class="sidebar-controls" role="group" aria-label="Navegação e modo">
+    <button type="button" class="pg-icon-btn" id="sidebar-toggle" aria-label="Recolher barra lateral" title="Recolher barra lateral" aria-expanded="true" aria-controls="sidebar"><svg class="pg-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v15"/></svg></button>
+    <div class="surface-switch" role="group" aria-label="Interface"><button type="button" class="surface-switch__btn" data-surface-choice="chat" aria-pressed="true" aria-label="Chat" title="Chat"><svg class="pg-icon" aria-hidden="true"><use href="#i-mode-chat"/></svg></button><button type="button" class="surface-switch__btn" data-surface-choice="agente" aria-pressed="false" aria-label="Agente" title="Agente"><svg class="pg-icon" aria-hidden="true"><use href="#i-mode-agent"/></svg></button></div>
+  </div>
+  <button class="nav-scrim" id="nav-scrim" aria-label="Fechar navegação" hidden></button>
+  <aside class="pg-nav app-nav" id="sidebar" aria-label="Barra lateral">
+    <div class="brand-row">
+      <a href="#inicio" class="pg-nav__brand"><span data-profile-nickname>Usuário</span></a>
+    </div>
+    <button class="pg-btn pg-nav__new" data-new><svg class="pg-icon" aria-hidden="true"><use href="#i-plus"/></svg>Novo<kbd>Ctrl K</kbd></button>
+    <section class="nav-section" aria-label="Projetos">
+      <button type="button" class="pg-nav__label nav-label-link" data-settings="projetos" title="Gerenciar os projetos">Projetos</button>
+      <div class="nav-list" id="project-list"></div>
+    </section>
+    <section class="nav-section nav-history" aria-label="Conversas recentes">
+      <div class="pg-nav__label">Recentes</div>
+      <div class="nav-list" id="conversation-list"></div>
+    </section>
+    <div class="nav-bottom">
+      <div class="sidebar-account" role="group" aria-label="Perfil e preferências">
+        <button class="pg-profile-button" id="profile-settings" type="button" popovertarget="user-menu" aria-haspopup="menu" aria-controls="user-menu" aria-expanded="false" aria-labelledby="sidebar-profile-name profile-menu-label" title="Menu do usuário"><span class="pg-avatar" data-profile-avatar aria-hidden="true">U</span><span id="sidebar-profile-name" data-profile-nickname>Usuário</span><span class="sr-only" id="profile-menu-label">abrir menu do usuário</span></button>
+        <button class="sidebar-icon-button" id="sidebar-settings" type="button" data-settings="preferencias" aria-label="Configurações" title="Configurações" aria-haspopup="dialog" aria-controls="settings-dialog"><svg class="pg-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h3m4 0h9M4 17h9m4 0h3"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg></button>
+        <button class="sidebar-icon-button ahri-theme-button" id="ahri-theme" type="button" aria-label="Usar tema escuro" aria-pressed="false"><svg class="pg-icon theme-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"/></svg><svg class="pg-icon theme-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+      </div>
+    </div>
+  </aside>
+  <main id="main" class="app-main" tabindex="-1">
+    <header class="app-top">
+      <div class="top-heading"><div class="top-titles"><span id="page-title">Nova conversa</span></div><button type="button" class="pg-chip model-trigger llama-model" id="llama-model" popovertarget="model-menu" aria-haspopup="menu" aria-controls="model-menu" aria-expanded="false" aria-label="Escolher modelo: Gemma 12B QAT"><span class="model-name">Gemma 12B QAT</span><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></button></div>
+      <span class="pg-status" id="context-pill" role="status" hidden><span class="pg-status__dot" aria-hidden="true"></span><span id="context-pill-text"></span></span>
+      <span class="pg-status" id="server-pill" role="status" hidden><span class="pg-status__dot" aria-hidden="true"></span><span id="server-pill-text"></span></span>
+      <span class="pg-status llama-status" id="llama-status" role="status" hidden><span class="pg-status__dot" aria-hidden="true"></span><span id="llama-status-text"></span></span>
+      <button class="pg-icon-btn server-toggle" id="open-server" type="button" aria-label="Abrir o painel do servidor" title="Servidor" aria-expanded="false" aria-controls="server-panel"><svg class="pg-icon mirror" aria-hidden="true"><use href="#i-panel"/></svg></button>
+    </header>
+    <div class="app-scroll" id="scroll-area">
+      <section class="home view" data-view="inicio" aria-label="Nova conversa">
+        <h1 class="sr-only">Nova conversa</h1>
+        <form class="pg-composer ahri-composer" id="home-form">
+          <label class="sr-only" for="home-input">Sua mensagem</label>
+          <div class="ahri-dock">
+            <div class="attach-tray" data-attach-tray role="list" aria-label="Anexos" hidden></div>
+            <div class="ahri-input-row">
+              <button type="button" class="attach-add" data-attach aria-label="Anexar fotos e vídeos" title="Anexar fotos e vídeos"><svg class="pg-icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+              <textarea class="pg-composer__input" id="home-input" rows="1" placeholder="Escreva uma mensagem..."></textarea>
+              <button type="button" class="pg-composer__stop" aria-label="Parar resposta" title="Parar (Esc)" hidden><svg class="pg-icon" aria-hidden="true"><use href="#i-stop"/></svg></button>
+              <button type="submit" class="pg-composer__send" aria-label="Enviar mensagem" disabled><svg class="pg-icon" aria-hidden="true"><use href="#i-send"/></svg></button>
+            </div>
+          </div>
+          <div class="pg-composer__bar composer-controls">
+            <button type="button" class="pg-chip model-trigger mode-trigger" id="home-mode" data-composer-mode data-mode="Chat" popovertarget="mode-menu" aria-haspopup="menu" aria-controls="mode-menu" aria-expanded="false" aria-label="Escolher modo: Chat"><span class="mode-name">Chat</span><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+            <button type="button" class="pg-chip model-trigger workspace-trigger" id="home-workspace" data-workspace popovertarget="workspace-menu" aria-haspopup="menu" aria-controls="workspace-menu" aria-expanded="false" aria-label="Pasta de trabalho" hidden><svg class="pg-icon workspace-trigger__icon" aria-hidden="true"><use href="#i-folder"/></svg><span class="workspace-name">Pasta</span><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+            <button type="button" class="pg-chip model-trigger workspace-trigger permission-trigger" id="home-permission" data-permission-chip popovertarget="permission-mode-menu" aria-haspopup="menu" aria-controls="permission-mode-menu" aria-expanded="false" aria-label="Permissões do agente: Perguntar" hidden><svg class="pg-icon workspace-trigger__icon" aria-hidden="true"><use href="#i-lock"/></svg><span class="permission-mode-name">Perguntar</span><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+            <span class="composer-spacer"></span>
+            <button type="button" class="pg-chip model-trigger" id="home-model" popovertarget="model-menu" aria-haspopup="menu" aria-controls="model-menu" aria-expanded="false" aria-label="Escolher modelo: Gemma 12B QAT"><span class="model-name">Gemma 12B QAT</span><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+            <span class="gen-speed" data-gen-speed hidden></span>
+            <span class="context-ring" data-context-ring tabindex="0" role="img" aria-label="Janela de contexto: sem medição ainda"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="context-ring__track" cx="10" cy="10" r="7.5"/><circle class="context-ring__fill" cx="10" cy="10" r="7.5" pathLength="100" stroke-dasharray="0 100"/></svg><span class="context-ring__tip" aria-hidden="true"><span>Janela de contexto:</span><span data-ring-percent>sem medição ainda</span><strong data-ring-tokens></strong></span></span>
+          </div>
+        </form>
+        <p class="first-run" id="first-run" hidden><span id="first-run-text"></span> <button type="button" class="first-run__link" data-settings="ambiente">Abrir o diagnóstico</button></p>
+      </section>
+      <section class="conversation view content-column" data-view="conversa" hidden aria-label="Conversa">
+        <div class="pg-thread" id="chat-messages"></div>
+      </section>
+      <section class="agent view content-column" data-view="agente" hidden aria-label="Agente">
+        <div class="activity-stack"></div>
+      </section>
+      <section class="server-page view content-column" data-view="servidor" hidden aria-labelledby="srv-title">
+        <div class="srv-intro"><h1 id="srv-title">Painel do servidor</h1></div>
+        <div class="mem-tabs srv-tabs" role="tablist" aria-label="Partes do painel">
+          <button type="button" class="pg-chip mem-tab" role="tab" id="srv-tab-overview" data-srv-tab="overview" aria-controls="srv-panel-overview" aria-selected="true">Visão geral</button>
+          <button type="button" class="pg-chip mem-tab" role="tab" id="srv-tab-models" data-srv-tab="models" aria-controls="srv-panel-models" aria-selected="false" tabindex="-1">Modelos<span class="pg-chip__meta" data-srv-count="models"></span></button>
+          <button type="button" class="pg-chip mem-tab" role="tab" id="srv-tab-requests" data-srv-tab="requests" aria-controls="srv-panel-requests" aria-selected="false" tabindex="-1">Requisições<span class="pg-chip__meta" data-srv-count="requests"></span></button>
+          <button type="button" class="pg-chip mem-tab" role="tab" id="srv-tab-connection" data-srv-tab="connection" aria-controls="srv-panel-connection" aria-selected="false" tabindex="-1">Conexão</button>
+        </div>
+        <div class="srv-panel" role="tabpanel" id="srv-panel-overview" data-srv-panel="overview" aria-labelledby="srv-tab-overview" tabindex="0"></div>
+        <div class="srv-panel" role="tabpanel" id="srv-panel-models" data-srv-panel="models" aria-labelledby="srv-tab-models" tabindex="0" hidden></div>
+        <div class="srv-panel" role="tabpanel" id="srv-panel-requests" data-srv-panel="requests" aria-labelledby="srv-tab-requests" tabindex="0" hidden></div>
+        <div class="srv-panel" role="tabpanel" id="srv-panel-connection" data-srv-panel="connection" aria-labelledby="srv-tab-connection" tabindex="0" hidden></div>
+        <p class="srv-foot" id="srv-foot" role="status"></p>
+      </section>
+    </div>
+    <section class="llama-surface" id="llama-surface" aria-label="Chat" hidden>
+      <iframe id="llama-frame" title="Chat" allow="clipboard-write" referrerpolicy="no-referrer"></iframe>
+    </section>
+    <div class="conversation-footer" id="conversation-footer" hidden>
+        <form class="pg-composer ahri-composer" id="thread-form">
+          <label class="sr-only" for="thread-input">Mensagem</label>
+          <div class="permission-dock" id="permission-section" role="group" aria-labelledby="permission-title" hidden>
+            <div class="permission-dock__head"><svg class="pg-icon permission-dock__icon" aria-hidden="true"><use href="#i-terminal"/></svg><p class="permission-dock__title" id="permission-title">Posso executar este comando?</p><span class="permission-dock__who" id="permission-who"></span></div>
+            <pre class="permission-dock__what" id="permission-what"></pre>
+            <p class="permission-dock__description" id="permission-description"></p>
+            <div class="permission-dock__actions"><button type="button" class="pg-btn" data-permission="deny">Negar</button><button type="button" class="pg-btn" data-permission="session" id="permission-session">Permitir nesta sessão</button><button type="button" class="pg-btn pg-btn--filled" data-permission="once">Permitir uma vez</button></div>
+          </div>
+          <div class="ahri-dock">
+            <div class="attach-tray" data-attach-tray role="list" aria-label="Anexos" hidden></div>
+            <div class="ahri-input-row">
+              <button type="button" class="attach-add" data-attach aria-label="Anexar fotos e vídeos" title="Anexar fotos e vídeos"><svg class="pg-icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+              <textarea class="pg-composer__input" id="thread-input" rows="1" placeholder="Continue a conversa"></textarea>
+              <button type="button" class="pg-composer__stop" aria-label="Parar resposta" title="Parar (Esc)" hidden><svg class="pg-icon" aria-hidden="true"><use href="#i-stop"/></svg></button>
+              <button type="submit" class="pg-composer__send" aria-label="Enviar mensagem" disabled><svg class="pg-icon" aria-hidden="true"><use href="#i-send"/></svg></button>
+            </div>
+          </div>
+          <div class="pg-composer__bar composer-controls">
+            <button type="button" class="pg-chip model-trigger mode-trigger" id="thread-mode" data-composer-mode data-mode="Chat" popovertarget="mode-menu" aria-haspopup="menu" aria-controls="mode-menu" aria-expanded="false" aria-label="Escolher modo: Chat"><span class="mode-name">Chat</span><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+            <button type="button" class="pg-chip model-trigger workspace-trigger" id="thread-workspace" data-workspace popovertarget="workspace-menu" aria-haspopup="menu" aria-controls="workspace-menu" aria-expanded="false" aria-label="Pasta de trabalho" hidden><svg class="pg-icon workspace-trigger__icon" aria-hidden="true"><use href="#i-folder"/></svg><span class="workspace-name">Pasta</span><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+            <button type="button" class="pg-chip model-trigger workspace-trigger permission-trigger" id="thread-permission" data-permission-chip popovertarget="permission-mode-menu" aria-haspopup="menu" aria-controls="permission-mode-menu" aria-expanded="false" aria-label="Permissões do agente: Perguntar" hidden><svg class="pg-icon workspace-trigger__icon" aria-hidden="true"><use href="#i-lock"/></svg><span class="permission-mode-name">Perguntar</span><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+            <span class="composer-spacer"></span>
+            <button type="button" class="pg-chip model-trigger" id="thread-model" popovertarget="model-menu" aria-haspopup="menu" aria-controls="model-menu" aria-expanded="false" aria-label="Escolher modelo: Gemma 12B QAT"><span class="model-name">Gemma 12B QAT</span><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+            <span class="gen-speed" data-gen-speed hidden></span>
+            <span class="context-ring" data-context-ring tabindex="0" role="img" aria-label="Janela de contexto: sem medição ainda"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="context-ring__track" cx="10" cy="10" r="7.5"/><circle class="context-ring__fill" cx="10" cy="10" r="7.5" pathLength="100" stroke-dasharray="0 100"/></svg><span class="context-ring__tip" aria-hidden="true"><span>Janela de contexto:</span><span data-ring-percent>sem medição ainda</span><strong data-ring-tokens></strong></span></span>
+          </div>
+        </form>
+    </div>
+  </main>
+  <input type="file" id="attach-input" accept="image/*,video/*" multiple hidden>
+  <button class="server-scrim" id="server-scrim" type="button" aria-label="Fechar o painel do servidor" hidden></button>
+  <aside class="server-panel" id="server-panel" aria-labelledby="server-title">
+    <div class="server-head">
+      <h2 id="server-title">Servidor</h2>
+      <button class="pg-icon-btn" id="close-server" type="button" aria-label="Fechar o painel do servidor" title="Fechar"><svg class="pg-icon mirror" aria-hidden="true"><use href="#i-panel"/></svg></button>
+    </div>
+    <section class="server-state" aria-live="polite">
+      <p class="server-phase" id="server-phase">Conectando…</p>
+      <p class="server-phase-detail" id="server-phase-detail"></p>
+      <div class="server-meter server-load" id="server-load" hidden><span class="server-meter__fill" id="server-load-fill"></span></div>
+    </section>
+    <section class="server-section" aria-labelledby="server-res-title">
+      <div class="server-section__head"><h3 id="server-res-title">Recursos</h3><span class="server-lens" id="server-lens"></span></div>
+      <p class="server-fit" id="server-fit" hidden><span class="server-tag" id="server-fit-tag"></span><span id="server-fit-text"></span></p>
+      <div class="server-bars" id="server-bars"></div>
+    </section>
+    <section class="server-section" aria-labelledby="server-sensors-title">
+      <div class="server-section__head"><h3 id="server-sensors-title">Sensores</h3></div>
+      <dl class="server-sensors" id="server-sensors"></dl>
+    </section>
+    <section class="server-section" id="server-advice" aria-labelledby="server-advice-title" hidden>
+      <div class="server-section__head"><h3 id="server-advice-title">Avisos</h3></div>
+      <ul class="server-advice" id="server-advice-list"></ul>
+    </section>
+    <section class="server-section" aria-labelledby="server-models-title">
+      <div class="server-section__head"><h3 id="server-models-title">Modelos</h3><span class="server-lens" id="server-models-count"></span></div>
+      <ul class="server-models" id="server-models"></ul>
+    </section>
+    <div class="server-foot"><p id="server-foot"></p><button type="button" class="server-more" data-open-server-page>Abrir o painel completo</button></div>
+  </aside>
+</div>
+<div id="user-menu" class="composer-menu account-menu" popover="auto" role="menu" aria-label="Menu do usuário">
+  <button type="button" class="account-menu__profile" role="menuitem" data-settings="conta" tabindex="-1"><span class="pg-avatar" data-profile-avatar aria-hidden="true">U</span><span class="account-menu__identity"><span class="account-menu__name" data-profile-nickname>Usuário</span></span><svg class="pg-icon account-menu__arrow" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+  <div class="account-menu__divider" role="separator"></div>
+  <button type="button" class="account-menu__item" role="menuitem" data-account-route="servidor" tabindex="-1"><svg class="pg-icon" aria-hidden="true"><use href="#i-chart"/></svg><span>Painel do servidor</span></button>
+  <button type="button" class="account-menu__item" role="menuitem" data-settings="preferencias" tabindex="-1"><svg class="pg-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h3m4 0h9M4 17h9m4 0h3"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg><span>Todas as configurações</span></button>
+</div>
+<div id="conversation-menu" class="composer-menu" popover="auto" role="menu" aria-label="Ações da conversa">
+  <button type="button" class="composer-menu__option" role="menuitem" data-conversation-action="rename" tabindex="-1"><span>Renomear</span></button>
+  <button type="button" class="composer-menu__option" role="menuitem" data-conversation-action="move" tabindex="-1"><span>Mover para projeto</span></button>
+  <button type="button" class="composer-menu__option" role="menuitem" data-conversation-action="delete" tabindex="-1"><span>Apagar</span></button>
+</div>
+<div id="mode-menu" class="composer-menu" popover="auto" role="menu" aria-label="Modo da conversa">
+  <div class="composer-menu__heading" role="presentation">Modo</div>
+  <button type="button" class="composer-menu__option" role="menuitemradio" aria-checked="true" data-mode-option="Chat" tabindex="-1"><span>Chat<small>Converse com um modelo.</small></span><svg class="pg-icon" aria-hidden="true"><use href="#i-check"/></svg></button>
+  <button type="button" class="composer-menu__option" role="menuitemradio" aria-checked="false" data-mode-option="Agente" tabindex="-1"><span>Agente<small>Trabalhe em uma tarefa com ferramentas.</small></span><svg class="pg-icon" aria-hidden="true"><use href="#i-check"/></svg></button>
+</div>
+<div id="workspace-menu" class="composer-menu workspace-menu" popover="auto" role="menu" aria-label="Pasta de trabalho do agente">
+  <label class="workspace-search"><svg class="pg-icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="workspace-search" placeholder="Pesquisar projetos" aria-label="Pesquisar projetos" autocomplete="off" spellcheck="false"></label>
+  <div id="workspace-options" role="none"></div>
+  <div class="account-menu__divider" role="separator"></div>
+  <button type="button" class="composer-menu__option ws-option" role="menuitem" data-workspace-new tabindex="-1"><span class="ws-option__icon" aria-hidden="true"><svg class="pg-icon"><use href="#i-plus"/></svg></span><span class="ws-option__text">Novo projeto<small>A partir de uma pasta do computador</small></span></button>
+  <button type="button" class="composer-menu__option ws-option" role="menuitem" data-workspace-manage tabindex="-1"><span class="ws-option__icon" aria-hidden="true"><svg class="pg-icon"><use href="#i-sliders"/></svg></span><span class="ws-option__text">Gerenciar projetos</span></button>
+</div>
+<div id="permission-mode-menu" class="composer-menu permission-mode-menu" popover="auto" role="menu" aria-label="Permissões do agente">
+  <div class="composer-menu__heading" role="presentation">Permissões</div>
+  <button type="button" class="composer-menu__option" role="menuitemradio" aria-checked="true" data-permission-mode="ask" tabindex="-1" title="Pede antes de editar ou rodar comandos."><span>Perguntar</span><svg class="pg-icon" aria-hidden="true"><use href="#i-check"/></svg></button>
+  <button type="button" class="composer-menu__option" role="menuitemradio" aria-checked="false" data-permission-mode="edits" tabindex="-1" title="Edita os arquivos da pasta sem perguntar; comandos ainda perguntam."><span>Aceitar edições</span><svg class="pg-icon" aria-hidden="true"><use href="#i-check"/></svg></button>
+  <button type="button" class="composer-menu__option" role="menuitemradio" aria-checked="false" data-permission-mode="plan" tabindex="-1" title="Só lê e planeja; não edita nada."><span>Planejar</span><svg class="pg-icon" aria-hidden="true"><use href="#i-check"/></svg></button>
+  <button type="button" class="composer-menu__option" role="menuitemradio" aria-checked="false" data-permission-mode="full" tabindex="-1" title="Edita e roda comandos sem perguntar, fora da pasta e com internet. Pode ler a memória sem pedir."><span>Controle total</span><svg class="pg-icon" aria-hidden="true"><use href="#i-check"/></svg></button>
+</div>
+<div id="model-menu" class="composer-menu" data-align="end" popover="auto" role="menu" aria-label="Escolher modelo">
+  <button type="button" class="composer-menu__option submenu-trigger" id="model-engine" role="menuitem" popovertarget="engine-menu" aria-haspopup="menu" aria-controls="engine-menu" aria-expanded="false" aria-label="Motor: OpenCode" tabindex="-1"><span>Motor<small id="model-engine-hint">Usado no modo agente</small></span><span class="submenu-value"><span class="engine-name">OpenCode</span><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></span></button>
+  <div id="engine-menu" class="composer-menu effort-submenu" popover="auto" role="menu" aria-label="Motor do agente">
+    <button type="button" class="composer-menu__option submenu-back" role="menuitem" data-engine-back tabindex="-1"><span>Voltar aos modelos</span></button>
+    <div class="composer-menu__heading" role="presentation">Motor do agente</div>
+    <button type="button" class="composer-menu__option" role="menuitemradio" aria-checked="true" data-engine-option="OpenCode" tabindex="-1"><span>OpenCode</span><svg class="pg-icon" aria-hidden="true"><use href="#i-check"/></svg></button>
+    <button type="button" class="composer-menu__option" role="menuitemradio" aria-checked="false" data-engine-option="Claude Agent" tabindex="-1"><span>Claude Agent</span><svg class="pg-icon" aria-hidden="true"><use href="#i-check"/></svg></button>
+    <button type="button" class="composer-menu__option" role="menuitemradio" aria-checked="false" data-engine-option="Codex" tabindex="-1"><span>Codex</span><svg class="pg-icon" aria-hidden="true"><use href="#i-check"/></svg></button>
+    <button type="button" class="composer-menu__option" role="menuitemradio" aria-checked="false" aria-disabled="true" data-engine-option="Hermes · indisponível" tabindex="-1"><span>Hermes<small>Indisponível</small></span><svg class="pg-icon" aria-hidden="true"><use href="#i-check"/></svg></button>
+  </div>
+  <div class="composer-menu__heading composer-menu__group-start" role="presentation">Modelo</div>
+  <button type="button" class="composer-menu__option" role="menuitemradio" aria-checked="true" data-model-option="Gemma 12B QAT" tabindex="-1"><span>Gemma 12B QAT</span><svg class="pg-icon" aria-hidden="true"><use href="#i-check"/></svg></button>
+  <button type="button" class="composer-menu__option" role="menuitemradio" aria-checked="false" data-model-option="Qwen 4 35B" tabindex="-1"><span>Qwen 4 35B</span><svg class="pg-icon" aria-hidden="true"><use href="#i-check"/></svg></button>
+  <button type="button" class="composer-menu__option submenu-trigger composer-menu__group-start" id="model-context" role="menuitem" popovertarget="context-menu" aria-haspopup="menu" aria-controls="context-menu" aria-expanded="false" aria-label="Contexto: Automático" tabindex="-1" hidden><span>Contexto</span><span class="submenu-value"><span id="context-name">Automático</span><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></span></button>
+  <div id="context-menu" class="composer-menu effort-submenu" popover="auto" role="menu" aria-label="Contexto do modelo">
+    <button type="button" class="composer-menu__option submenu-back" role="menuitem" data-context-back tabindex="-1"><span>Voltar aos modelos</span></button>
+    <div class="composer-menu__heading" role="presentation">Contexto</div>
+    <div id="context-options" role="none"></div>
+  </div>
+  <button type="button" class="composer-menu__option submenu-trigger" id="model-effort" role="menuitem" popovertarget="effort-menu" aria-haspopup="menu" aria-controls="effort-menu" aria-expanded="false" aria-label="Esforço: Baixo" tabindex="-1" hidden><span>Esforço</span><span class="submenu-value"><span id="effort-name">Baixo</span><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></span></button>
+  <div id="effort-menu" class="composer-menu effort-submenu" popover="auto" role="menu" aria-label="Esforço de raciocínio">
+    <button type="button" class="composer-menu__option submenu-back" role="menuitem" data-effort-back tabindex="-1"><span>Voltar aos modelos</span></button>
+    <div class="composer-menu__heading" role="presentation">Esforço de raciocínio</div>
+    <div id="effort-options" role="none"></div>
+  </div>
+</div>
+<dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
+  <div class="settings-layout">
+    <aside class="settings-sidebar" aria-label="Navegação das configurações">
+      <label class="settings-search"><svg class="pg-icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="settings-search" placeholder="Pesquisar configurações" aria-label="Pesquisar configurações" autocomplete="off"></label>
+      <nav class="settings-navigation" aria-label="Categorias das configurações">
+        <section class="settings-nav-group" data-settings-group><h2>Conta</h2>
+          <button class="settings-nav-item" data-settings-tab="conta" data-settings-search="perfil nome apelido usuário" aria-controls="settings-conta" aria-current="page"><svg class="pg-icon" aria-hidden="true"><use href="#i-user"/></svg>Conta</button>
+          <button class="settings-nav-item" data-settings-tab="preferencias" data-settings-search="idioma enviar mensagem enter windows iniciar inicialização bandeja servidor" aria-controls="settings-preferencias"><svg class="pg-icon" aria-hidden="true"><use href="#i-sliders"/></svg>Preferências</button>
+          <button class="settings-nav-item" data-settings-tab="personalizacao" data-settings-search="instruções tom resposta sobre você nome trabalho preferências perfil" aria-controls="settings-personalizacao"><svg class="pg-icon" aria-hidden="true"><use href="#i-pencil"/></svg>Personalização</button>
+          <button class="settings-nav-item" data-settings-tab="memoria" data-settings-search="contexto acesso agentes memórias salvas histórico auditoria apagar dados privacidade" aria-controls="settings-memoria"><svg class="pg-icon" aria-hidden="true"><use href="#i-memory"/></svg>Memória</button>
+        </section>
+        <section class="settings-nav-group" data-settings-group><h2>Ambiente</h2>
+          <button class="settings-nav-item" data-settings-tab="projetos" data-settings-search="projeto pasta de trabalho conversas memórias do projeto descrição apagar" aria-controls="settings-projetos"><svg class="pg-icon" aria-hidden="true"><use href="#i-folder"/></svg>Projetos</button>
+          <button class="settings-nav-item" data-settings-tab="chat" data-settings-search="chat llama interface personalizada pesquisa web exa ajustes mensagem de sistema exibição voz ferramentas mcp agente amostragem penalidades importar exportar" aria-controls="settings-chat"><svg class="pg-icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
+          <button class="settings-nav-item" data-settings-tab="ambiente" data-settings-search="configuração modelo motor agente gemma qwen gpt-oss opencode claude codex diagnóstico node adaptadores credenciais tarefas ponte monitor" aria-controls="settings-ambiente"><svg class="pg-icon" aria-hidden="true"><use href="#i-chip"/></svg>Modelos e agentes</button>
+        </section>
+        <p class="settings-search-empty" id="settings-search-empty" hidden>Nenhuma configuração encontrada.</p>
+      </nav>
+    </aside>
+    <div class="settings-main">
+      <header class="settings-header"><h1 id="settings-title">Conta</h1><button class="pg-icon-btn settings-close" data-close aria-label="Fechar configurações" autofocus><svg class="pg-icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+      <div class="settings-content" id="settings-content">
+        <section class="settings-panel" id="settings-conta" data-settings-panel="conta" aria-label="Conta">
+          <form id="profile-form" novalidate>
+            <section class="settings-section"><h2>Detalhes</h2><div class="settings-card">
+              <div class="settings-row"><label for="profile-nickname">Apelido</label><div class="settings-field-control"><input class="settings-input" id="profile-nickname" name="nickname" value="Usuário" autocomplete="nickname" maxlength="32" aria-describedby="profile-nickname-error" required><p class="settings-error" id="profile-nickname-error" hidden>Informe um apelido.</p></div></div>
+            </div><div class="settings-actions"><p id="profile-save-status" role="status"></p><button type="button" class="pg-btn" id="profile-cancel" hidden>Descartar alterações</button><button type="submit" class="pg-btn pg-btn--filled" id="profile-save" disabled>Salvar alterações</button></div></section>
+          </form>
+        </section>
+        <section class="settings-panel" id="settings-preferencias" data-settings-panel="preferencias" aria-label="Preferências" hidden>
+          <section class="settings-section"><h2>Ao ligar o computador</h2><div class="settings-card">
+            <label class="settings-row" for="start-with-windows"><span>Abrir o Local AI com o Windows<small>Abre na bandeja, sem a janela, no lugar do cia-tray.</small></span><input class="settings-switch" type="checkbox" role="switch" id="start-with-windows"></label>
+            <label class="settings-row" for="start-server"><span>Iniciar o servidor junto<small>Sem carregar modelo: ele carrega na primeira mensagem.</small></span><input class="settings-switch" type="checkbox" role="switch" id="start-server" checked></label>
+          </div></section>
+          <section class="settings-section"><h2>Conversas</h2><div class="settings-card"><div class="settings-row"><label for="send-shortcut">Enviar mensagem com<small>Shift + Enter insere uma nova linha.</small></label><div class="select-wrap"><select id="send-shortcut"><option value="enter">Enter</option><option value="ctrl-enter">Ctrl + Enter</option></select><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></div></div></div></section>
+          <section class="settings-section"><h2>Acessibilidade</h2><div class="settings-card"><label class="settings-row" for="reduce-motion"><span>Reduzir movimento<small>Desativa as animações da interface.</small></span><input class="settings-switch" type="checkbox" role="switch" id="reduce-motion"></label></div></section>
+        </section>
+        <section class="settings-panel" id="settings-personalizacao" data-settings-panel="personalizacao" aria-label="Personalização" hidden>
+          <section class="settings-section" aria-labelledby="mem-about-title">
+            <h2 id="mem-about-title">Sobre você</h2>
+            <p class="settings-note mem-lead">O que os modelos devem saber para responder do seu jeito, em toda conversa em que você liberar o perfil (em Memória).</p>
+            <form class="settings-card mem-about" id="mem-about" novalidate>
+              <div class="mem-field"><label for="mem-about-nome">Como os modelos devem te chamar?</label><input class="settings-input" id="mem-about-nome" data-about-key="nome" type="text" maxlength="2000" autocomplete="off" placeholder="Seu nome ou apelido"></div>
+              <div class="mem-field"><label for="mem-about-trabalho">O que você faz?</label><textarea class="settings-input" id="mem-about-trabalho" data-about-key="trabalho" rows="2" maxlength="2000" placeholder="Por exemplo: desenvolvo jogos e estudo IA local."></textarea></div>
+              <div class="mem-field"><label for="mem-about-preferencias">Como você prefere as respostas?</label><textarea class="settings-input" id="mem-about-preferencias" data-about-key="preferencias" rows="3" maxlength="2000" placeholder="Por exemplo: em português, direto ao ponto, com exemplos práticos."></textarea></div>
+              <div class="mem-facts">
+                <div class="mem-facts__head"><span>Outros fatos</span><button type="button" class="pg-btn mem-btn" id="mem-fact-add"><svg class="pg-icon" aria-hidden="true"><use href="#i-plus"/></svg>Adicionar fato</button></div>
+                <ul class="mem-facts__list" id="mem-facts" aria-label="Outros fatos"></ul>
+              </div>
+              <p class="settings-error mem-error" id="mem-about-error" role="alert" hidden></p>
+              <div class="mem-actions"><p class="mem-status" id="mem-about-status" role="status"></p><button type="button" class="pg-btn" id="mem-about-reset" hidden>Descartar</button><button type="submit" class="pg-btn pg-btn--filled" id="mem-about-save" disabled>Salvar</button></div>
+            </form>
+            <p class="mem-state" data-mem-state="profile" role="status" hidden></p>
+          </section>
+        </section>
+        <section class="settings-panel" id="settings-memoria" data-settings-panel="memoria" aria-label="Memória" hidden>
+          <p class="settings-note mem-lead mem-lead--panel">Fica só neste computador. Um agente só lê com a sua licença, pedida a cada leitura, e cada leitura fica no histórico.</p>
+          <section class="settings-section" aria-labelledby="mem-access-title">
+            <h2 id="mem-access-title">Acesso dos agentes</h2>
+            <div class="settings-card memory-summary mem-access">
+              <p class="pg-ask__who">Escolha o que a próxima conversa com um agente pode ler.</p>
+              <div class="memory-list" role="group" aria-label="Partes da memória">
+                <button type="button" class="memory-row" data-memory="Perfil" aria-pressed="false"><svg class="pg-icon" aria-hidden="true"><use href="#i-user"/></svg><span><strong>Sobre você<span class="mem-count" data-mem-count="profile"></span></strong><small>Como te chamar, o que você faz e como prefere as respostas (em Personalização).</small></span><span class="memory-state">Desligado</span><span class="switch" aria-hidden="true"></span></button>
+                <button type="button" class="memory-row" data-memory="Projetos" aria-pressed="false"><svg class="pg-icon" aria-hidden="true"><use href="#i-folder"/></svg><span><strong>Projetos<span class="mem-count" data-mem-count="projects"></span></strong><small>O que cada projeto é e o que você já decidiu.</small></span><span class="memory-state">Desligado</span><span class="switch" aria-hidden="true"></span></button>
+                <button type="button" class="memory-row" data-memory="Memórias" aria-pressed="false"><svg class="pg-icon" aria-hidden="true"><use href="#i-book"/></svg><span><strong>Memórias salvas<span class="mem-count" data-mem-count="memories"></span></strong><small>Notas que um agente pode buscar.</small></span><span class="memory-state">Desligado</span><span class="switch" aria-hidden="true"></span></button>
+              </div>
+              <p id="memory-summary">Nenhuma parte da memória está selecionada.</p>
+              <div class="memory-actions"><button class="pg-btn pg-btn--filled" id="memory-confirm" disabled>Liberar para a próxima conversa</button><button class="pg-btn" id="memory-deny" hidden>Negar</button></div>
+            </div>
+          </section>
+          <section class="settings-section" aria-labelledby="mem-saved-title">
+            <h2 id="mem-saved-title">Memórias salvas<span class="mem-count" data-mem-count="memories"></span></h2>
+            <div class="mem-toolbar"><label class="mem-search"><svg class="pg-icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="mem-search" placeholder="Buscar nas memórias" aria-label="Buscar nas memórias" autocomplete="off"></label><button type="button" class="pg-btn pg-btn--filled" id="mem-new"><svg class="pg-icon" aria-hidden="true"><use href="#i-plus"/></svg>Nova memória</button></div>
+            <div id="mem-composer-slot"></div>
+            <p class="mem-state" data-mem-state="memories" role="status" hidden></p>
+            <ul class="mem-notes" id="mem-list" aria-label="Memórias salvas"></ul>
+          </section>
+          <details class="settings-section mem-history" id="mem-history">
+            <summary><span class="mem-history__title"><h2>Histórico de acesso<span class="mem-count" data-mem-count="audit"></span></h2><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></span><span class="mem-history__hint">Quem leu o quê, quando, e o que foi negado. Ninguém edita nem apaga este histórico.</span></summary>
+            <div class="mem-toolbar"><button type="button" class="pg-btn mem-btn" id="mem-audit-refresh"><svg class="pg-icon" aria-hidden="true"><use href="#i-clock"/></svg>Atualizar</button></div>
+            <p class="mem-state" data-mem-state="audit" role="status" hidden></p>
+            <ul class="mem-items mem-audit-list" data-mem-list="audit" aria-label="Leituras da memória"></ul>
+          </details>
+        </section>
+        <section class="settings-panel" id="settings-projetos" data-settings-panel="projetos" aria-label="Projetos" hidden>
+          <div class="prj-index" id="prj-index">
+            <p class="settings-note mem-lead mem-lead--panel">Cada projeto é uma pasta do computador. As conversas dele ficam na barra lateral.</p>
+            <div class="mem-toolbar"><label class="mem-search"><svg class="pg-icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="prj-search" placeholder="Buscar projetos" aria-label="Buscar projetos" autocomplete="off"></label><button type="button" class="pg-btn pg-btn--filled" id="prj-new"><svg class="pg-icon" aria-hidden="true"><use href="#i-plus"/></svg>Novo projeto</button></div>
+            <p class="mem-state" id="prj-state" role="status" hidden></p>
+            <ul class="settings-card prj-list" id="prj-grid" aria-label="Projetos"></ul>
+          </div>
+          <div class="prj-detail" id="prj-detail" hidden>
+            <button type="button" class="prj-back" id="prj-back"><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg>Projetos</button>
+            <header class="prj-detail-head"><svg class="pg-icon prj-detail-icon" aria-hidden="true"><use href="#i-folder"/></svg><div><h2 id="prj-name">Projeto</h2><p id="prj-meta"></p></div></header>
+            <section class="settings-section" aria-labelledby="prj-about-title">
+              <h2 id="prj-about-title">Sobre o projeto</h2>
+              <form class="mem-card prj-about" id="prj-about" novalidate>
+                <p class="mem-hint">É o que um agente lê sobre este projeto, com a sua licença.</p>
+                <div class="mem-field"><label for="prj-about-name">Nome</label><input class="settings-input" id="prj-about-name" type="text" maxlength="120" autocomplete="off"></div>
+                <div class="mem-field"><label for="prj-about-summary">Descrição</label><textarea class="settings-input" id="prj-about-summary" rows="4" maxlength="1000" placeholder="O objetivo, o estado atual e as decisões importantes."></textarea><small class="mem-counter" id="prj-about-count"></small></div>
+                <p class="settings-error mem-error" id="prj-about-error" role="alert" hidden></p>
+                <div class="mem-actions"><p class="mem-status" id="prj-about-status" role="status"></p><button type="submit" class="pg-btn pg-btn--filled" id="prj-about-save" disabled>Salvar</button></div>
+              </form>
+            </section>
+            <section class="settings-section prj-folder" aria-labelledby="prj-folder-title">
+              <h2 id="prj-folder-title">Pasta de trabalho</h2>
+              <div class="mem-card">
+                <p class="mem-hint">O agente das conversas deste projeto lê e escreve só nesta pasta. Sem uma, ele usa a pasta padrão de Modelos e agentes.</p>
+                <p class="prj-folder__path" id="prj-folder-path"></p>
+                <p class="settings-error mem-error" id="prj-folder-error" role="alert" hidden></p>
+                <div class="mem-actions"><p class="mem-status" id="prj-folder-status" role="status"></p><button type="button" class="pg-btn" id="prj-folder-clear" hidden>Usar a padrão</button><button type="button" class="pg-btn pg-btn--filled" id="prj-folder-pick">Escolher…</button></div>
+              </div>
+            </section>
+            <section class="settings-section prj-convs" aria-labelledby="prj-convs-title">
+              <div class="settings-head-row"><h2 id="prj-convs-title">Conversas</h2><button type="button" class="pg-btn pg-btn--filled" id="prj-chat-new"><svg class="pg-icon" aria-hidden="true"><use href="#i-plus"/></svg>Nova conversa</button></div>
+              <p class="mem-state" id="prj-convs-state" role="status" hidden></p>
+              <ul class="prj-convs__list" id="prj-convs" aria-label="Conversas do projeto"></ul>
+            </section>
+            <section class="settings-section prj-notes" aria-labelledby="prj-notes-title">
+              <div class="settings-head-row"><h2 id="prj-notes-title">Memórias do projeto</h2><button type="button" class="pg-btn pg-btn--filled" id="prj-note-new"><svg class="pg-icon" aria-hidden="true"><use href="#i-plus"/></svg>Nova memória</button></div>
+              <div id="prj-composer-slot"></div>
+              <p class="mem-state" id="prj-notes-state" role="status" hidden></p>
+              <ul class="mem-notes" id="prj-notes" aria-label="Memórias do projeto"></ul>
+            </section>
+            <section class="settings-section prj-danger" aria-labelledby="prj-danger-title">
+              <h2 id="prj-danger-title">Apagar projeto</h2>
+              <div class="mem-card">
+                <p class="mem-hint">As memórias e as conversas dele continuam salvas, sem projeto. A pasta no computador não é tocada.</p>
+                <div class="mem-actions" id="prj-danger-actions"><button type="button" class="pg-btn" id="prj-delete"><svg class="pg-icon" aria-hidden="true"><use href="#i-trash"/></svg>Apagar projeto</button></div>
+              </div>
+            </section>
+          </div>
+        </section>
+        <section class="settings-panel" id="settings-chat" data-settings-panel="chat" aria-label="Chat" hidden>
+          <section class="settings-section"><h2>Interface</h2><div class="settings-card"><div class="settings-row"><label for="chat-interface">Interface do chat<small>O Llama Chat tem pesquisa na web. A personalizada é a interface própria do app.</small></label><div class="select-wrap"><select id="chat-interface"><option value="llama">Llama Chat</option><option value="custom">Personalizada</option></select><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></div></div><label class="settings-row" for="chat-search" data-llama-setting><span>Pesquisa na web<small>O modelo pode buscar na web pelo Exa, um serviço de fora: a busca sai do computador.</small><small class="settings-row__warning" id="chat-search-note" hidden></small></span><input class="settings-switch" type="checkbox" role="switch" id="chat-search" disabled></label></div></section>
+          <section class="settings-section chat-settings" id="chat-settings" data-llama-setting aria-labelledby="chat-settings-title">
+            <h2 id="chat-settings-title">Conversa</h2>
+            <div class="mem-tabs chat-tabs" id="chat-tabs" role="group" aria-label="Partes dos ajustes do chat"></div>
+            <div class="settings-card chat-settings__card"><iframe id="chat-settings-frame" title="Ajustes do chat" referrerpolicy="no-referrer"></iframe></div>
+          </section>
+        </section>
+        <section class="settings-panel" id="settings-ambiente" data-settings-panel="ambiente" aria-label="Modelos e agentes" hidden>
+          <section class="settings-section" aria-labelledby="diag-title">
+            <div class="settings-head-row"><h2 id="diag-title">Diagnóstico</h2><button type="button" class="pg-btn" id="diag-run">Conferir de novo</button></div>
+            <p class="settings-note diag-summary" id="diag-summary" role="status"></p>
+            <div class="settings-card diag-list" id="diag-list"></div>
+          </section>
+          <section class="settings-section"><h2>Seu ambiente local</h2><div class="settings-card"><div class="settings-row"><label for="model-select">Modelo</label><div class="select-wrap"><select id="model-select"><option>Gemma 12B QAT</option><option>Qwen 4 35B</option></select><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></div></div><div class="settings-row"><label for="engine-select">Motor do agente</label><div class="select-wrap"><select id="engine-select"><option>OpenCode</option><option>Claude Agent</option><option>Codex</option><option disabled>Hermes · indisponível</option></select><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></div></div><div class="settings-row"><label for="agent-workdir">Pasta de trabalho do agente<small>Vale para as conversas sem projeto ou de projeto sem pasta.</small></label><div class="settings-field-control settings-folder"><input class="settings-input" id="agent-workdir" type="text" placeholder="C:\Users\você\projeto" autocomplete="off" spellcheck="false"><button class="pg-btn" type="button" id="agent-workdir-pick">Escolher…</button></div></div><label class="settings-row" for="claude-user-config"><span>Claude carrega minhas skills e hooks<small>Importa as skills e os hooks do seu Claude para a pasta do app. Nunca lê credenciais.</small></span><input class="settings-switch" type="checkbox" role="switch" id="claude-user-config" checked></label></div></section>
+          <section class="settings-section"><h2>Esforço de raciocínio</h2><div class="settings-card"><label class="settings-row" for="experimental-effort"><span>Liberar esforço experimental (lento)<small>Libera os níveis experimentais: mais lentos, podem perder detalhes.</small></span><input class="settings-switch" type="checkbox" role="switch" id="experimental-effort"></label></div></section>
+          <section class="settings-section" id="profile-section" hidden><h2>Ajustes por modelo</h2><div class="settings-card">
+            <div class="settings-row"><label for="pf-model">Modelo</label><div class="select-wrap"><select id="pf-model"></select><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
+            <div class="settings-row"><span id="pf-mode-label">Modo</span><div class="pf-modes" role="group" aria-labelledby="pf-mode-label"><button type="button" class="pg-btn" data-pf-mode="chat" aria-pressed="true">Chat</button><button type="button" class="pg-btn" data-pf-mode="agent" aria-pressed="false">Agente</button></div></div>
+            <div class="pf-grid">
+              <div class="pf-field"><label for="pf-context">Contexto</label><div class="select-wrap"><select id="pf-context"></select><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
+              <div class="pf-field"><label for="pf-thinking">Raciocínio</label><div class="select-wrap"><select id="pf-thinking"><option value="">Padrão</option><option value="on">Ligado</option><option value="off">Desligado</option></select><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
+              <div class="pf-field"><label for="pf-effort">Esforço</label><div class="select-wrap"><select id="pf-effort"></select><svg class="pg-icon" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
+              <div class="pf-field"><label for="pf-temperature">Temperatura</label><input class="settings-input" id="pf-temperature" data-pf-num="temperature" type="number" step="any" inputmode="decimal"></div>
+              <div class="pf-field"><label for="pf-topP">Top P</label><input class="settings-input" id="pf-topP" data-pf-num="topP" type="number" step="any" inputmode="decimal"></div>
+              <div class="pf-field"><label for="pf-topK">Top K</label><input class="settings-input" id="pf-topK" data-pf-num="topK" type="number" step="1" inputmode="numeric"></div>
+              <div class="pf-field"><label for="pf-minP">Min P</label><input class="settings-input" id="pf-minP" data-pf-num="minP" type="number" step="any" inputmode="decimal"></div>
+              <div class="pf-field"><label for="pf-presencePenalty">Penalidade de presença</label><input class="settings-input" id="pf-presencePenalty" data-pf-num="presencePenalty" type="number" step="any" inputmode="decimal"></div>
+              <div class="pf-field"><label for="pf-repeatPenalty">Penalidade de repetição</label><input class="settings-input" id="pf-repeatPenalty" data-pf-num="repeatPenalty" type="number" step="any" inputmode="decimal"></div>
+              <div class="pf-field"><label for="pf-maxTokens">Saída máxima (tokens)</label><input class="settings-input" id="pf-maxTokens" data-pf-num="maxTokens" type="number" step="1" inputmode="numeric"></div>
+            </div>
+            <p class="settings-note" id="pf-hint">Campo vazio usa o padrão do modelo, mostrado em cinza.</p>
+            <div class="settings-actions"><p id="pf-status" role="status"></p><button type="button" class="pg-btn" id="pf-reset">Restaurar padrões</button><button type="button" class="pg-btn pg-btn--filled" id="pf-save">Salvar</button></div>
+          </div></section>
+        </section>
+      </div>
+    </div>
+  </div>
+</dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>

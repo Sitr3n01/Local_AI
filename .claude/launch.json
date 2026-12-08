@@ -1,0 +1,29 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "pergaminho-preview",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-I", "-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "app/design/pergaminho"],
+      "port": 8765
+    },
+    {
+      "name": "app-ui-preview",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-I", "-m", "http.server", "8766", "--bind", "127.0.0.1", "--directory", "app/apps/desktop/ui"],
+      "port": 8766
+    },
+    {
+      "name": "app-ui-preview-8767",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-I", "-m", "http.server", "8767", "--bind", "127.0.0.1", "--directory", "app/apps/desktop/ui"],
+      "port": 8767
+    },
+    {
+      "name": "console-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--prefix", "server/frontend", "--", "--port", "5199", "--strictPort"],
+      "port": 5199
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mode-state"
+description = "Enables the mode_state command without any pre-configured scope."
+commands.allow = ["mode_state"]
+
+[[permission]]
+identifier = "deny-mode-state"
+description = "Denies the mode_state command without any pre-configured scope."
+commands.deny = ["mode_state"]

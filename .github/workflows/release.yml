@@ -12,7 +12,9 @@ name: release
 on:
   push:
     tags:
-      - 'v*'
+      # Server releases only. The app is tagged app-v*, so its tags never
+      # build a server payload.
+      - 'server-v*'
   workflow_dispatch:
     inputs:
       version:
@@ -27,6 +29,9 @@ jobs:
   package:
     name: Package Windows release artifacts
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: server
     timeout-minutes: 40
     permissions:
       # Needed only by the tagged path, to attach the artifacts to the release.
@@ -38,7 +43,8 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
         with:
-          go-version-file: go.mod
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
           cache: true
 
       - name: Resolve the release label
@@ -181,7 +187,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: cia-local-ai-${{ steps.label.outputs.value }}
-          path: dist
+          path: server/dist
           if-no-files-found: error
 
       - name: Attach the payload to the tagged release

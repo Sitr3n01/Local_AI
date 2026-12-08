@@ -1,0 +1,212 @@
+/*
+ * O Local AI dentro do Llama Chat: a moldura é do app (decisão do dono, 05/12).
+ * As regras ficam fora de camada (@layer): vencem as do Tailwind do Llama Chat sem `!important`.
+ * As variáveis --ahri-* vêm de ahri-tema.css, gerado do ui/ahri.css pelo build.rs.
+ */
+
+/* ---- Tema: as variáveis do Llama Chat apontam para as do Ahri ---- */
+:root:root {
+  --font-sans: var(--ahri-font-sans);
+  --surface-page: var(--ahri-canvas);
+  --surface-raised: var(--ahri-surface-strong);
+  --surface-lifted: var(--ahri-surface-strong);
+  --surface-glass: var(--ahri-surface);
+  --surface-muted: var(--ahri-accent-soft);
+  --surface-emphasis: var(--ahri-accent-soft);
+  --surface-selected: var(--ahri-accent-soft);
+  --surface-pressed: var(--ahri-accent-soft);
+  --surface-code: var(--ahri-canvas-raised);
+  --fg-default: var(--ahri-ink);
+  --fg-muted: var(--ahri-ink-muted);
+  --line-default: var(--ahri-line);
+  --line-control: var(--ahri-line);
+  --line-field: var(--ahri-glass-border);
+  --line-focus: var(--ahri-focus-ring);
+  --action-primary: var(--ahri-accent);
+  --fg-on-action: var(--ahri-on-accent);
+  /* Só as imagens têm cor: o âmbar dos avisos (a janela de erro do servidor) e o vermelho do
+     "destrutivo" usam a tinta do app, como o --danger do ahri.css. As misturas com transparência
+     viram cinzas. */
+  --fill-danger: var(--ahri-accent);
+  --fg-danger: var(--ahri-accent);
+  --fg-on-danger: var(--ahri-on-accent);
+  --color-amber-400: var(--ahri-accent);
+  --color-amber-500: var(--ahri-accent);
+  --color-amber-600: var(--ahri-accent);
+  --edge-rest: var(--ahri-glass-border);
+  --user-bubble-background: var(--ahri-user-surface);
+  --sidebar-width: var(--ahri-sidebar-width);
+  --elevation-surface: var(--ahri-elev-2);
+  --elevation-key: var(--ahri-elev-1);
+  /* o painel que aparece ao passar o mouse na barra recolhida tem o fundo da barra do app */
+  --sidebar-reveal-tint: var(--ahri-sidebar);
+}
+html, body {
+  background: var(--ahri-canvas);
+  color: var(--ahri-ink);
+  font-family: var(--ahri-font-sans);
+}
+
+/* O app controla a abertura. Sem trilho de hover nem botão duplicado dentro do iframe. */
+aside {
+  position: relative;
+  flex: none;
+  top: 0;
+  left: 0;
+  width: var(--ahri-sidebar-width);
+  margin: 0 !important;
+  height: 100dvh;
+  padding-top: 0;
+  overflow: hidden;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  background: var(--ahri-sidebar);
+  border-right: 1px solid var(--ahri-glass-border);
+  transition: width var(--ahri-motion-sidebar) var(--ahri-ease-out), visibility 0s;
+}
+:root[data-sidebar-expanded="false"] aside {
+  width: 0;
+  visibility: hidden;
+  padding: 0;
+  border: 0;
+  pointer-events: none;
+  transition: width var(--ahri-motion-sidebar) var(--ahri-ease-out), visibility 0s var(--ahri-motion-sidebar);
+}
+[data-ia-sh-layout] { display: flex; flex-direction: row; height: 100dvh; overflow: hidden; }
+[data-ia-sh-conversa] { transform: none !important; touch-action: auto; min-height: 100dvh !important; min-width: 0; }
+aside > * { width: var(--ahri-sidebar-width); min-width: var(--ahri-sidebar-width); align-self: flex-end; flex-shrink: 0; }
+aside > div:first-child > div:first-child { height: 64px; min-height: 64px; }
+/* Mesma primeira linha de ação do app: topo em 72 px e alvo de 40 px. */
+aside > div:first-child > div:nth-child(2) { margin-top: 8px; }
+aside > div:first-child > div:nth-child(2) > div:first-child { margin-block: 0; }
+aside > div:first-child > div:nth-child(2) > div:first-child button { height: 40px; }
+aside div.relative[role="button"], .sidebar-reveal-pin-top { display: none !important; }
+/* O fundo e a linha bastam na coluna fixa; o vidro fica nos elementos flutuantes. */
+aside[class*="sidebar-surface"] { box-shadow: none; backdrop-filter: none; }
+:root[data-surface-enter] aside > div:first-child > div:not(:first-child),
+:root[data-surface-enter] aside > :last-child { animation: ia-sidebar-content-in 200ms var(--ahri-ease-out) both; }
+:root[data-surface-enter] [data-ia-sh-conversa] main { animation: ia-conversation-in 180ms ease-out both; }
+@keyframes ia-sidebar-content-in { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+@keyframes ia-conversation-in { from { opacity: .3; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  aside { transition: none !important; }
+}
+/* o botão sem o fundo de pastilha, como os botões de ícone do app (a cor vem dessas variáveis) */
+div.relative[role="button"] > button {
+  --surface-raised: transparent;
+  --elevation-key: 0 0 0 transparent;
+}
+/* a barra do app não muda de largura: sem a alça de arrastar */
+[data-slot="sidebar-resize-handle"] {
+  display: none;
+}
+
+/* A logo do llama sai do botão da barra lateral. No lugar, o ícone de barra lateral do app. */
+svg[viewBox="0 0 600 600"] {
+  display: none !important;
+}
+:has(> svg[viewBox="0 0 600 600"])::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M9 4v16'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M9 4v16'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* ---- As páginas começam abaixo do cabeçalho do app, que fica por cima delas ----
+   (a conversa, os ajustes e as outras usam o mesmo recuo do Llama Chat, pt-(--page-top)) */
+[class*="pt-(--page-top)"] {
+  padding-top: 64px;
+}
+/* a conversa tem a altura da janela menos este recuo: sem ele, sobrava 64 px e ela rolava */
+:root:root {
+  --chat-tabs-offset: 64px;
+}
+[class*="settings-tabs-top"] {
+  --settings-tabs-top: 76px;
+}
+
+/* ---- O compositor com o vidro do Ahri ---- */
+.chat-form-surface {
+  border-radius: 20px;
+  background: var(--ahri-surface);
+  border: 1px solid var(--ahri-glass-border);
+  border-top-color: var(--ahri-glass-shine);
+  box-shadow: var(--ahri-composer-shadow), inset 0 1px 0 var(--ahri-glass-shine);
+  backdrop-filter: blur(25px);
+}
+.chat-form-surface:focus-within { border-color: var(--ahri-control-edge); box-shadow: var(--ahri-composer-shadow), inset 0 1px 0 var(--ahri-glass-shine); }
+
+/* ---- Só o usuário em balão, como no app ---- */
+.chat-message-user-bubble {
+  background: var(--ahri-user-surface);
+  background-image: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  border-radius: 18px;
+  padding: 12px 18px;
+}
+.chat-message-user-bubble::before,
+.chat-message-user-bubble::after {
+  display: none;
+}
+
+/* ---- Uma coisa de cada: o modelo e o esforço ficam no menu de modelos do app ---- */
+form button[class*="text-caption"][class*="rounded-sm"],
+button[aria-label="Reasoning effort"],
+button[aria-label="Esforço de raciocínio"] {
+  display: none !important;
+}
+/* "Pular o raciocínio" pede ao edge a rota de controle: o botão só aparece quando o servidor diz
+   que o modelo de chat a aceita (o llama.js marca html[data-ia-sh-pular-raciocinio]); com um edge
+   antigo, fica escondido */
+html:not([data-ia-sh-pular-raciocinio]) button[title="Pular o raciocínio"],
+html:not([data-ia-sh-pular-raciocinio]) button[title="Skip reasoning"] {
+  display: none !important;
+}
+/* nos ajustes, o que é do app sai (llama.js marca o tema e a chave) */
+[data-ia-sh-escondido] {
+  display: none !important;
+}
+
+/* ---- A cópia dos ajustes, no balão das configurações do app (?ajustes=1) ----
+   Só as opções da parte escolhida: sem a barra lateral, o título e a lista de partes (as partes
+   viram abas do app). O fundo é o do balão. */
+:root:root[data-ia-sh-ajustes],
+html[data-ia-sh-ajustes] body {
+  background: transparent;
+  --surface-page: transparent;
+  --background: transparent;
+}
+html[data-ia-sh-ajustes] aside,
+html[data-ia-sh-ajustes] [class*="settings-tabs-top"] > div:first-child,
+html[data-ia-sh-ajustes] [class*="settings-tabs-top"] [class*="w-64"] {
+  display: none;
+}
+html[data-ia-sh-ajustes] button[aria-label="Abrir a barra lateral"],
+html[data-ia-sh-ajustes] button[aria-label="Recolher a barra lateral"],
+html[data-ia-sh-ajustes] button[aria-label="Expand navigation"],
+html[data-ia-sh-ajustes] button[aria-label="Collapse navigation"],
+html[data-ia-sh-ajustes] .sidebar-reveal-pin-top {
+  display: none;
+}
+html[data-ia-sh-ajustes] [class*="pt-(--page-top)"] {
+  padding-top: 0;
+}
+html[data-ia-sh-ajustes] [class*="settings-tabs-top"] [class*="max-w-2xl"] {
+  max-width: none;
+  margin: 0;
+  padding: 4px 4px 12px;
+}
+
+/* A preferência do app também vale dentro dos dois iframes. */
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}

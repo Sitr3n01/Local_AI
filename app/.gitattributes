@@ -1,0 +1,3 @@
+# O bundle do Llama Chat (b12973) fica byte a byte: as traduções do chat_ui.rs procuram trechos
+# com quebras de linha, e o core.autocrlf trocaria LF por CRLF num clone novo.
+apps/desktop/llama-chat/b12973/** -text

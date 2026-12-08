@@ -1,0 +1,50 @@
+{
+  "inicio": "2026-11-26T01:18:22.009002-03:00",
+  "escopo": "Qwen 3.8 64k, Q3_K_XL e IQ4_XS em disco, varredura CPU/GPU KV q4_0 e complemento KV q8_0; somente testes e documentacao",
+  "validar_py": "PASS, exit 0",
+  "llama_ativo": 0,
+  "livre_gib": {
+    "ram": 20.622833251953125,
+    "commit": 44.925697326660156
+  },
+  "disco_c_livre_gib": 39.38,
+  "modelos": {
+    "qwen38-q3": {
+      "path": "C:\\IA\\models\\Qwen3.8-27B-GGUF\\Qwen3.8-27B-UD-Q3_K_XL.gguf",
+      "bytes": 13146393504,
+      "mtime": "2026-08-21T16:02:30.215226-03:00"
+    },
+    "qwen38-iq4": {
+      "path": "C:\\IA\\models\\Qwen3.8-27B-GGUF\\Qwen3.8-27B-UD-IQ4_XS.gguf",
+      "bytes": 14252845984,
+      "mtime": "2026-08-21T10:31:13.294786-03:00"
+    }
+  },
+  "hashes_sha256": {
+    "C:\\IA\\tmp\\plano-servidor-20261125\\noite\\noite.py": "4b2d38f807a8128ce2f506dff478b7c3cf383d72e4a0a0263c356b6b717d6736",
+    "C:\\IA\\tmp\\plano-servidor-20261125\\noite\\medir.py": "020ff52e341c9ffd019840deab88d76c98d981b65467be07dd53a57f2172e5c8",
+    "C:\\IA\\tmp\\plano-servidor-20261125\\noite\\comum.py": "c557df4c1ad224a30da92cc1c7c62b606db3f54979be78f64d58c415d7cb8886",
+    "C:\\IA\\tmp\\plano-servidor-20261125\\noite\\resumo.py": "848a49f7ab464948bdb9ce29961cff9174bde8e8db2d255d9bf465328c3a5912",
+    "C:\\IA\\IA_local_server\\scripts\\v2\\eval\\qualify.py": "8bb2aa2ad4526ed694cb904a6a23fe3ed83d4dd5bf6a8a61eb334628158f2372",
+    "C:\\IA\\IA_local_server\\scripts\\v2\\eval\\fixture_corpus.py": "0bae2a4722a277994e923d396ad58a232653443a3cd882eeb9589c5afd113e20",
+    "C:\\IA\\IA_local_server\\scripts\\v2\\Telemetry.ps1": "a314f0f8df1002393081c3a9a5a4ff5a702441f8b71f5c017c6d62bd20c6d8fc",
+    "C:\\IA\\runtimes\\llama.cpp\\b12676-mix-c32dcc8-rocm-gfx120X\\llama-server.exe": "152624c236c1c9e5c7b674e0f40d9c36516982da58f480b7c91fb3619a6ffc9b",
+    "C:\\IA\\IA_local_server\\config\\models.yaml": "421360dafd101ef39acf0bd43aca7a7456a3f64595c0cbf9a0d466d0b7de3a4d",
+    "C:\\IA\\IA_local_server\\config\\models.schema.json": "1241cdbde9816bfad6c0bc5efa00954a70d51e9e65d6a668b9706feb3561bd7c"
+  },
+  "git_status_inicial": " M config/models.schema.json\n?? benchmarks/campaign-inkling2-mini-20261123/\n?? docs/reports/INKLING2-MINI-E1-E4-20261126.md\n",
+  "git_head": "e59337e3e7bc8fc9e39f2040c5ccbf73acb924b5",
+  "comando_inicial": "python -B noite.py --grupos qwen",
+  "limites": {
+    "vram_processo_gib": 12,
+    "ram_livre_gib": 2,
+    "geracao_46k_tps": 12,
+    "compartilhada_adicional_plano_mib": 400,
+    "compartilhada_adicional_executor_mib": 700
+  },
+  "observacoes": [
+    "Cache de prompt em RAM desativado nas medidas.",
+    "Selecao automatica de noite.py usa 700 MiB e nao verifica teto de 12 GiB; sera avaliada separadamente do aceite do plano.",
+    "Suíte de codigo/qualidade nao e a sonda sintetica de retencao."
+  ]
+}

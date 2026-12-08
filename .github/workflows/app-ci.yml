@@ -1,0 +1,61 @@
+# The desktop app (app/): formatting, clippy and tests. The server has its own
+# workflow (server-ci.yml).
+name: app-ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: "1"
+
+jobs:
+  rust:
+    name: Rust (fmt, clippy, tests)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: app
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The same toolchain the app is built with. A newer stable can add clippy lints,
+      # so bumping it is a deliberate change here, not a surprise on the next push.
+      - name: Install Rust 1.99.1
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt
+          rustup default 1.99.1
+          rustc --version
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: app -> target
+
+      - name: Formatting
+        run: cargo fmt --all --check
+
+      # The memory bridge tests and the app look for this binary in target\debug.
+      - name: Build the memory bridge
+        run: cargo build --locked -p central-mcp
+
+      - name: Clippy
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      # No test touches a GPU or a real server: engines and memory run against mock-llm.
+      # The runner has no OpenCode and no ACP adapters (.tools), so the tests that need
+      # them skip with a warning; the live test stays #[ignore].
+      - name: Tests
+        run: cargo test --locked --workspace

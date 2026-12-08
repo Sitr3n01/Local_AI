@@ -1,0 +1,1729 @@
+{
+  "inicio": "2026-11-26T01:18:22.009002-03:00",
+  "fim_testes": "2026-11-26T02:31:54-03:00",
+  "duracao_s": 4411,
+  "verificado_em": "2026-11-26T02:33:34.607735-03:00",
+  "esperados": [
+    "Q-qwen38-iq4-64k-q4-cpu16",
+    "Q-qwen38-iq4-64k-q4-cpu16-46k",
+    "Q-qwen38-iq4-64k-q4-cpu22",
+    "Q-qwen38-iq4-64k-q4-cpu22-46k",
+    "Q-qwen38-iq4-64k-q4-cpu26",
+    "Q-qwen38-iq4-64k-q4-cpu4",
+    "Q-qwen38-iq4-64k-q8-cpu16",
+    "Q-qwen38-iq4-64k-q8-cpu22",
+    "Q-qwen38-iq4-64k-q8-cpu26",
+    "Q-qwen38-iq4-64k-q8-cpu26-46k",
+    "Q-qwen38-iq4-64k-q8-cpu4",
+    "Q-qwen38-q3-64k-q4-cpu10",
+    "Q-qwen38-q3-64k-q4-cpu10-46k",
+    "Q-qwen38-q3-64k-q4-cpu12",
+    "Q-qwen38-q3-64k-q4-cpu12-46k",
+    "Q-qwen38-q3-64k-q4-cpu12-46k-rep2",
+    "Q-qwen38-q3-64k-q4-cpu12-46k-rep3",
+    "Q-qwen38-q3-64k-q4-cpu14",
+    "Q-qwen38-q3-64k-q4-cpu16",
+    "Q-qwen38-q3-64k-q4-cpu20",
+    "Q-qwen38-q3-64k-q4-cpu4",
+    "Q-qwen38-q3-64k-q8-cpu10",
+    "Q-qwen38-q3-64k-q8-cpu12",
+    "Q-qwen38-q3-64k-q8-cpu14",
+    "Q-qwen38-q3-64k-q8-cpu16",
+    "Q-qwen38-q3-64k-q8-cpu20",
+    "Q-qwen38-q3-64k-q8-cpu20-46k",
+    "Q-qwen38-q3-64k-q8-cpu4"
+  ],
+  "encontrados": [
+    "Q-qwen38-iq4-64k-q4-cpu16",
+    "Q-qwen38-iq4-64k-q4-cpu16-46k",
+    "Q-qwen38-iq4-64k-q4-cpu22",
+    "Q-qwen38-iq4-64k-q4-cpu22-46k",
+    "Q-qwen38-iq4-64k-q4-cpu26",
+    "Q-qwen38-iq4-64k-q4-cpu4",
+    "Q-qwen38-iq4-64k-q8-cpu16",
+    "Q-qwen38-iq4-64k-q8-cpu22",
+    "Q-qwen38-iq4-64k-q8-cpu26",
+    "Q-qwen38-iq4-64k-q8-cpu26-46k",
+    "Q-qwen38-iq4-64k-q8-cpu4",
+    "Q-qwen38-q3-64k-q4-cpu10",
+    "Q-qwen38-q3-64k-q4-cpu10-46k",
+    "Q-qwen38-q3-64k-q4-cpu12",
+    "Q-qwen38-q3-64k-q4-cpu12-46k",
+    "Q-qwen38-q3-64k-q4-cpu12-46k-rep2",
+    "Q-qwen38-q3-64k-q4-cpu12-46k-rep3",
+    "Q-qwen38-q3-64k-q4-cpu14",
+    "Q-qwen38-q3-64k-q4-cpu16",
+    "Q-qwen38-q3-64k-q4-cpu20",
+    "Q-qwen38-q3-64k-q4-cpu4",
+    "Q-qwen38-q3-64k-q8-cpu10",
+    "Q-qwen38-q3-64k-q8-cpu12",
+    "Q-qwen38-q3-64k-q8-cpu14",
+    "Q-qwen38-q3-64k-q8-cpu16",
+    "Q-qwen38-q3-64k-q8-cpu20",
+    "Q-qwen38-q3-64k-q8-cpu20-46k",
+    "Q-qwen38-q3-64k-q8-cpu4"
+  ],
+  "ausentes": [],
+  "inesperados": [],
+  "total_linhas": 28,
+  "rasos": 20,
+  "profundos": 8,
+  "sem_erros_ou_contaminacao": true,
+  "todas_retencoes_12_de_12": true,
+  "originais_alterados": [],
+  "helpers_alterados": [],
+  "modelos_metadados_alterados": [],
+  "llamas_ativos": 0,
+  "porta_19398_aberta": false,
+  "pids_restantes": [],
+  "git_status_antes_do_relatorio": " M config/models.schema.json\n?? benchmarks/campaign-inkling2-mini-20261123/\n?? docs/reports/INKLING2-MINI-E1-E4-20261126.md\n",
+  "git_status_igual_ao_inicio": true,
+  "modelos": {
+    "qwen38-q3": {
+      "path": "C:\\IA\\models\\Qwen3.8-27B-GGUF\\Qwen3.8-27B-UD-Q3_K_XL.gguf",
+      "bytes": 13146393504,
+      "sha256": "8c2a45ff85e7674ca185ec8eb6cdeab0e617ed9d8018caed0b64380eb2a67a5e",
+      "mtime": "2026-08-21T16:02:30.215226-03:00"
+    },
+    "qwen38-iq4": {
+      "path": "C:\\IA\\models\\Qwen3.8-27B-GGUF\\Qwen3.8-27B-UD-IQ4_XS.gguf",
+      "bytes": 14252845984,
+      "sha256": "40fac4050e940397dbf13087afd50f4734a11805bf9d65ef8ddd7483470e6199",
+      "mtime": "2026-08-21T10:31:13.294786-03:00"
+    }
+  },
+  "candidata_n3": {
+    "casos": [
+      "Q-qwen38-q3-64k-q4-cpu12-46k",
+      "Q-qwen38-q3-64k-q4-cpu12-46k-rep2",
+      "Q-qwen38-q3-64k-q4-cpu12-46k-rep3"
+    ],
+    "modelo": "qwen38-q3",
+    "runtime": "b12676",
+    "opcoes": [
+      "--ctx-size",
+      "65536",
+      "--ubatch-size",
+      "288",
+      "--cache-type-k",
+      "q4_0",
+      "--cache-type-v",
+      "q4_0",
+      "-ot",
+      "blk\\.(52|53|54|55|56|57|58|59|60|61|62|63)\\.ffn_.*=CPU"
+    ],
+    "opcoes_identicas": true,
+    "n": 3,
+    "retencao": [
+      12,
+      12,
+      12
+    ],
+    "geracao_tps": [
+      13.7,
+      13.8,
+      13.8
+    ],
+    "geracao_mediana_tps": 13.8,
+    "leitura_tps": [
+      663.2,
+      662.5,
+      663.2
+    ],
+    "prompt_s": [
+      69,
+      69,
+      69
+    ],
+    "vram_processo_pico_gib": 11.7802734375,
+    "compartilhada_adicional_pico_mib": 143,
+    "ram_livre_min_gib": 9.22,
+    "crescimento_max_gib": 0.0,
+    "ram_residente_pico_gib": 11.93,
+    "ram_privada_pico_gib": 11.82,
+    "commit_delta_pico_gib": 13.89,
+    "nomes_segundo_turno": [
+      "SaveMigratorV1.cs",
+      "SaveMigratorV1.cs",
+      "SaveMigratorV1.cs"
+    ]
+  },
+  "casos": [
+    {
+      "name": "Q-qwen38-q3-64k-q4-cpu4",
+      "modelo": "qwen38-q3",
+      "modo": "raso",
+      "kv": "q4_0",
+      "cpu_ffn_blocos": 4,
+      "raso": {
+        "reps": [
+          [
+            755.7,
+            21.4,
+            4172
+          ],
+          [
+            807.9,
+            20.3,
+            4172
+          ],
+          [
+            841.6,
+            20.8,
+            4172
+          ]
+        ],
+        "leitura_tps": 807.9,
+        "geracao_tps": 20.8
+      },
+      "cheio": null,
+      "pico": {
+        "vram_dedicated_mib": 14268.9,
+        "vram_shared_mib": 1473.5,
+        "process_vram_mib": 12004,
+        "process_ws_gib": 11.491,
+        "process_private_gib": 12.452,
+        "commit_gib": 33.13,
+        "physical_used_gib": 25.026,
+        "ram_livre_min_gib": 6.09,
+        "commit_delta_gib": 14.76,
+        "margem_compartilhada_mib": 1295
+      },
+      "crescimento": {
+        "amostras": 0
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 18.76,
+      "envelope_picos_vram_residente_cache4_gib": 27.21
+    },
+    {
+      "name": "Q-qwen38-q3-64k-q4-cpu10",
+      "modelo": "qwen38-q3",
+      "modo": "raso",
+      "kv": "q4_0",
+      "cpu_ffn_blocos": 10,
+      "raso": {
+        "reps": [
+          [
+            294.6,
+            14.0,
+            4172
+          ],
+          [
+            300.0,
+            14.2,
+            4172
+          ],
+          [
+            300.4,
+            14.1,
+            4172
+          ]
+        ],
+        "leitura_tps": 300.0,
+        "geracao_tps": 14.1
+      },
+      "cheio": null,
+      "pico": {
+        "vram_dedicated_mib": 14291.9,
+        "vram_shared_mib": 650.8,
+        "process_vram_mib": 11977.4,
+        "process_ws_gib": 11.485,
+        "process_private_gib": 11.635,
+        "commit_gib": 32.125,
+        "physical_used_gib": 22.663,
+        "ram_livre_min_gib": 8.45,
+        "commit_delta_gib": 13.59,
+        "margem_compartilhada_mib": 491
+      },
+      "crescimento": {
+        "amostras": 0
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 17.59,
+      "envelope_picos_vram_residente_cache4_gib": 27.18
+    },
+    {
+      "name": "Q-qwen38-q3-64k-q4-cpu16",
+      "modelo": "qwen38-q3",
+      "modo": "raso",
+      "kv": "q4_0",
+      "cpu_ffn_blocos": 16,
+      "raso": {
+        "reps": [
+          [
+            585.2,
+            11.8,
+            4172
+          ],
+          [
+            610.1,
+            12.1,
+            4172
+          ],
+          [
+            608.5,
+            12.1,
+            4172
+          ]
+        ],
+        "leitura_tps": 608.5,
+        "geracao_tps": 12.1
+      },
+      "cheio": null,
+      "pico": {
+        "vram_dedicated_mib": 13901.4,
+        "vram_shared_mib": 302.5,
+        "process_vram_mib": 11608.2,
+        "process_ws_gib": 11.49,
+        "process_private_gib": 10.916,
+        "commit_gib": 31.398,
+        "physical_used_gib": 22.315,
+        "ram_livre_min_gib": 8.8,
+        "commit_delta_gib": 12.92,
+        "margem_compartilhada_mib": 143
+      },
+      "crescimento": {
+        "amostras": 0
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 16.92,
+      "envelope_picos_vram_residente_cache4_gib": 26.83
+    },
+    {
+      "name": "Q-qwen38-q3-64k-q4-cpu20",
+      "modelo": "qwen38-q3",
+      "modo": "raso",
+      "kv": "q4_0",
+      "cpu_ffn_blocos": 20,
+      "raso": {
+        "reps": [
+          [
+            543.7,
+            10.1,
+            4172
+          ],
+          [
+            551.0,
+            10.2,
+            4172
+          ],
+          [
+            558.3,
+            10.1,
+            4172
+          ]
+        ],
+        "leitura_tps": 551.0,
+        "geracao_tps": 10.1
+      },
+      "cheio": null,
+      "pico": {
+        "vram_dedicated_mib": 13441.4,
+        "vram_shared_mib": 302.5,
+        "process_vram_mib": 11168.9,
+        "process_ws_gib": 11.489,
+        "process_private_gib": 10.486,
+        "commit_gib": 30.918,
+        "physical_used_gib": 22.293,
+        "ram_livre_min_gib": 8.82,
+        "commit_delta_gib": 12.47,
+        "margem_compartilhada_mib": 143
+      },
+      "crescimento": {
+        "amostras": 0
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 16.47,
+      "envelope_picos_vram_residente_cache4_gib": 26.4
+    },
+    {
+      "name": "Q-qwen38-iq4-64k-q4-cpu4",
+      "modelo": "qwen38-iq4",
+      "modo": "raso",
+      "kv": "q4_0",
+      "cpu_ffn_blocos": 4,
+      "raso": {
+        "reps": [
+          [
+            341.3,
+            13.3,
+            4172
+          ],
+          [
+            347.0,
+            13.4,
+            4172
+          ],
+          [
+            341.8,
+            13.5,
+            4172
+          ]
+        ],
+        "leitura_tps": 341.8,
+        "geracao_tps": 13.4
+      },
+      "cheio": null,
+      "pico": {
+        "vram_dedicated_mib": 14451.7,
+        "vram_shared_mib": 2336.4,
+        "process_vram_mib": 12139.5,
+        "process_ws_gib": 12.887,
+        "process_private_gib": 13.438,
+        "commit_gib": 33.609,
+        "physical_used_gib": 24.962,
+        "ram_livre_min_gib": 6.15,
+        "commit_delta_gib": 15.17,
+        "margem_compartilhada_mib": 2178
+      },
+      "crescimento": {
+        "amostras": 0
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 19.17,
+      "envelope_picos_vram_residente_cache4_gib": 28.74
+    },
+    {
+      "name": "Q-qwen38-iq4-64k-q4-cpu16",
+      "modelo": "qwen38-iq4",
+      "modo": "raso",
+      "kv": "q4_0",
+      "cpu_ffn_blocos": 16,
+      "raso": {
+        "reps": [
+          [
+            271.6,
+            11.7,
+            4172
+          ],
+          [
+            294.0,
+            11.8,
+            4172
+          ],
+          [
+            297.1,
+            11.8,
+            4172
+          ]
+        ],
+        "leitura_tps": 294.0,
+        "geracao_tps": 11.8
+      },
+      "cheio": null,
+      "pico": {
+        "vram_dedicated_mib": 14350.4,
+        "vram_shared_mib": 650.8,
+        "process_vram_mib": 12073.7,
+        "process_ws_gib": 12.506,
+        "process_private_gib": 11.722,
+        "commit_gib": 31.57,
+        "physical_used_gib": 23.093,
+        "ram_livre_min_gib": 8.02,
+        "commit_delta_gib": 13.44,
+        "margem_compartilhada_mib": 491
+      },
+      "crescimento": {
+        "amostras": 0
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 17.44,
+      "envelope_picos_vram_residente_cache4_gib": 28.3
+    },
+    {
+      "name": "Q-qwen38-iq4-64k-q4-cpu22",
+      "modelo": "qwen38-iq4",
+      "modo": "raso",
+      "kv": "q4_0",
+      "cpu_ffn_blocos": 22,
+      "raso": {
+        "reps": [
+          [
+            537.5,
+            10.6,
+            4172
+          ],
+          [
+            561.9,
+            10.6,
+            4172
+          ],
+          [
+            515.5,
+            10.6,
+            4172
+          ]
+        ],
+        "leitura_tps": 537.5,
+        "geracao_tps": 10.6
+      },
+      "cheio": null,
+      "pico": {
+        "vram_dedicated_mib": 13565.4,
+        "vram_shared_mib": 281.8,
+        "process_vram_mib": 11657.3,
+        "process_ws_gib": 12.515,
+        "process_private_gib": 10.962,
+        "commit_gib": 30.51,
+        "physical_used_gib": 22.727,
+        "ram_livre_min_gib": 8.39,
+        "commit_delta_gib": 12.94,
+        "margem_compartilhada_mib": 143
+      },
+      "crescimento": {
+        "amostras": 0
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 16.94,
+      "envelope_picos_vram_residente_cache4_gib": 27.9
+    },
+    {
+      "name": "Q-qwen38-iq4-64k-q4-cpu26",
+      "modelo": "qwen38-iq4",
+      "modo": "raso",
+      "kv": "q4_0",
+      "cpu_ffn_blocos": 26,
+      "raso": {
+        "reps": [
+          [
+            479.8,
+            9.6,
+            4172
+          ],
+          [
+            516.7,
+            9.6,
+            4172
+          ],
+          [
+            465.9,
+            9.5,
+            4172
+          ]
+        ],
+        "leitura_tps": 479.8,
+        "geracao_tps": 9.6
+      },
+      "cheio": null,
+      "pico": {
+        "vram_dedicated_mib": 13022.5,
+        "vram_shared_mib": 281.8,
+        "process_vram_mib": 11114.4,
+        "process_ws_gib": 12.512,
+        "process_private_gib": 10.428,
+        "commit_gib": 30.123,
+        "physical_used_gib": 22.891,
+        "ram_livre_min_gib": 8.22,
+        "commit_delta_gib": 12.57,
+        "margem_compartilhada_mib": 143
+      },
+      "crescimento": {
+        "amostras": 0
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 16.57,
+      "envelope_picos_vram_residente_cache4_gib": 27.37
+    },
+    {
+      "name": "Q-qwen38-q3-64k-q4-cpu10-46k",
+      "modelo": "qwen38-q3",
+      "modo": "cheio:46000",
+      "kv": "q4_0",
+      "cpu_ffn_blocos": 10,
+      "raso": {
+        "reps": [
+          [
+            319.0,
+            14.6,
+            4172
+          ],
+          [
+            321.1,
+            14.6,
+            4172
+          ],
+          [
+            321.3,
+            14.7,
+            4172
+          ]
+        ],
+        "leitura_tps": 321.1,
+        "geracao_tps": 14.6
+      },
+      "cheio": {
+        "exatas": 12,
+        "de": 12,
+        "erradas": [],
+        "prompt_n": 45937,
+        "leitura_tps": 254.4,
+        "primeiro_token_s": 181,
+        "geracao_tps": 13.4,
+        "saida": 815,
+        "fim": "stop",
+        "parede_s": 241,
+        "segundo_turno": {
+          "resposta": "SaveMigratorV1.cs",
+          "processados": 25,
+          "do_cache": 46751,
+          "geracao_tps": 13.3
+        }
+      },
+      "pico": {
+        "vram_dedicated_mib": 13885.5,
+        "vram_shared_mib": 630.1,
+        "process_vram_mib": 11977.4,
+        "process_ws_gib": 11.929,
+        "process_private_gib": 12.075,
+        "commit_gib": 31.551,
+        "physical_used_gib": 22.399,
+        "ram_livre_min_gib": 8.71,
+        "commit_delta_gib": 13.91,
+        "margem_compartilhada_mib": 491
+      },
+      "crescimento": {
+        "amostras": 41,
+        "crescimento_gib": 0.0,
+        "degraus": 1,
+        "razao_mediana": null,
+        "ultimo_degrau_mib": 348,
+        "serie_do_pool": false
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 17.91,
+      "envelope_picos_vram_residente_cache4_gib": 27.63
+    },
+    {
+      "name": "Q-qwen38-iq4-64k-q4-cpu16-46k",
+      "modelo": "qwen38-iq4",
+      "modo": "cheio:46000",
+      "kv": "q4_0",
+      "cpu_ffn_blocos": 16,
+      "raso": {
+        "reps": [
+          [
+            288.6,
+            11.7,
+            4172
+          ],
+          [
+            291.1,
+            11.7,
+            4172
+          ],
+          [
+            291.4,
+            11.8,
+            4172
+          ]
+        ],
+        "leitura_tps": 291.1,
+        "geracao_tps": 11.7
+      },
+      "cheio": {
+        "exatas": 12,
+        "de": 12,
+        "erradas": [],
+        "prompt_n": 45937,
+        "leitura_tps": 237.7,
+        "primeiro_token_s": 193,
+        "geracao_tps": 10.9,
+        "saida": 837,
+        "fim": "stop",
+        "parede_s": 270,
+        "segundo_turno": {
+          "resposta": "SaveMigratorV1.cs",
+          "processados": 25,
+          "do_cache": 46773,
+          "geracao_tps": 10.9
+        }
+      },
+      "pico": {
+        "vram_dedicated_mib": 13982.3,
+        "vram_shared_mib": 630.1,
+        "process_vram_mib": 12073.7,
+        "process_ws_gib": 12.954,
+        "process_private_gib": 12.166,
+        "commit_gib": 31.612,
+        "physical_used_gib": 23.27,
+        "ram_livre_min_gib": 7.84,
+        "commit_delta_gib": 14.1,
+        "margem_compartilhada_mib": 491
+      },
+      "crescimento": {
+        "amostras": 45,
+        "crescimento_gib": 0.0,
+        "degraus": 1,
+        "razao_mediana": null,
+        "ultimo_degrau_mib": 348,
+        "serie_do_pool": false
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 18.1,
+      "envelope_picos_vram_residente_cache4_gib": 28.74
+    },
+    {
+      "name": "Q-qwen38-q3-64k-q8-cpu4",
+      "modelo": "qwen38-q3",
+      "modo": "raso",
+      "kv": "q8_0",
+      "cpu_ffn_blocos": 4,
+      "raso": {
+        "reps": [
+          [
+            879.0,
+            19.7,
+            4172
+          ],
+          [
+            910.1,
+            19.8,
+            4172
+          ],
+          [
+            907.3,
+            19.8,
+            4172
+          ]
+        ],
+        "leitura_tps": 907.3,
+        "geracao_tps": 19.8
+      },
+      "cheio": null,
+      "pico": {
+        "vram_dedicated_mib": 13919.1,
+        "vram_shared_mib": 2457.8,
+        "process_vram_mib": 12010.5,
+        "process_ws_gib": 11.557,
+        "process_private_gib": 12.457,
+        "commit_gib": 32.955,
+        "physical_used_gib": 23.661,
+        "ram_livre_min_gib": 7.45,
+        "commit_delta_gib": 15.45,
+        "margem_compartilhada_mib": 2319
+      },
+      "crescimento": {
+        "amostras": 0
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 19.45,
+      "envelope_picos_vram_residente_cache4_gib": 27.29
+    },
+    {
+      "name": "Q-qwen38-q3-64k-q8-cpu10",
+      "modelo": "qwen38-q3",
+      "modo": "raso",
+      "kv": "q8_0",
+      "cpu_ffn_blocos": 10,
+      "raso": {
+        "reps": [
+          [
+            602.7,
+            14.0,
+            4172
+          ],
+          [
+            687.2,
+            14.4,
+            4172
+          ],
+          [
+            693.9,
+            14.1,
+            4172
+          ]
+        ],
+        "leitura_tps": 687.2,
+        "geracao_tps": 14.1
+      },
+      "cheio": null,
+      "pico": {
+        "vram_dedicated_mib": 13088.8,
+        "vram_shared_mib": 2457.8,
+        "process_vram_mib": 11180.3,
+        "process_ws_gib": 11.49,
+        "process_private_gib": 11.644,
+        "commit_gib": 32.161,
+        "physical_used_gib": 23.675,
+        "ram_livre_min_gib": 7.44,
+        "commit_delta_gib": 14.65,
+        "margem_compartilhada_mib": 2319
+      },
+      "crescimento": {
+        "amostras": 0
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 18.65,
+      "envelope_picos_vram_residente_cache4_gib": 26.41
+    },
+    {
+      "name": "Q-qwen38-q3-64k-q8-cpu16",
+      "modelo": "qwen38-q3",
+      "modo": "raso",
+      "kv": "q8_0",
+      "cpu_ffn_blocos": 16,
+      "raso": {
+        "reps": [
+          [
+            290.6,
+            11.6,
+            4172
+          ],
+          [
+            291.9,
+            11.6,
+            4172
+          ],
+          [
+            291.7,
+            11.6,
+            4172
+          ]
+        ],
+        "leitura_tps": 291.7,
+        "geracao_tps": 11.6
+      },
+      "cheio": null,
+      "pico": {
+        "vram_dedicated_mib": 14175.2,
+        "vram_shared_mib": 653.9,
+        "process_vram_mib": 12266.7,
+        "process_ws_gib": 11.482,
+        "process_private_gib": 10.912,
+        "commit_gib": 31.433,
+        "physical_used_gib": 21.831,
+        "ram_livre_min_gib": 9.28,
+        "commit_delta_gib": 13.86,
+        "margem_compartilhada_mib": 515
+      },
+      "crescimento": {
+        "amostras": 0
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 17.86,
+      "envelope_picos_vram_residente_cache4_gib": 27.46
+    },
+    {
+      "name": "Q-qwen38-q3-64k-q8-cpu20",
+      "modelo": "qwen38-q3",
+      "modo": "raso",
+      "kv": "q8_0",
+      "cpu_ffn_blocos": 20,
+      "raso": {
+        "reps": [
+          [
+            545.3,
+            10.6,
+            4172
+          ],
+          [
+            580.1,
+            10.6,
+            4172
+          ],
+          [
+            544.4,
+            10.6,
+            4172
+          ]
+        ],
+        "leitura_tps": 545.3,
+        "geracao_tps": 10.6
+      },
+      "cheio": null,
+      "pico": {
+        "vram_dedicated_mib": 14108,
+        "vram_shared_mib": 281.8,
+        "process_vram_mib": 12199.5,
+        "process_ws_gib": 11.488,
+        "process_private_gib": 10.49,
+        "commit_gib": 30.983,
+        "physical_used_gib": 21.454,
+        "ram_livre_min_gib": 9.66,
+        "commit_delta_gib": 13.48,
+        "margem_compartilhada_mib": 143
+      },
+      "crescimento": {
+        "amostras": 0
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 17.48,
+      "envelope_picos_vram_residente_cache4_gib": 27.4
+    },
+    {
+      "name": "Q-qwen38-iq4-64k-q8-cpu4",
+      "modelo": "qwen38-iq4",
+      "modo": "raso",
+      "kv": "q8_0",
+      "cpu_ffn_blocos": 4,
+      "raso": {
+        "reps": [
+          [
+            367.3,
+            13.2,
+            4172
+          ],
+          [
+            372.4,
+            13.3,
+            4172
+          ],
+          [
+            371.3,
+            13.3,
+            4172
+          ]
+        ],
+        "leitura_tps": 371.3,
+        "geracao_tps": 13.3
+      },
+      "cheio": null,
+      "pico": {
+        "vram_dedicated_mib": 14182.5,
+        "vram_shared_mib": 3211.7,
+        "process_vram_mib": 12274,
+        "process_ws_gib": 12.762,
+        "process_private_gib": 13.443,
+        "commit_gib": 33.981,
+        "physical_used_gib": 25.402,
+        "ram_livre_min_gib": 5.71,
+        "commit_delta_gib": 16.48,
+        "margem_compartilhada_mib": 3074
+      },
+      "crescimento": {
+        "amostras": 0
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 20.48,
+      "envelope_picos_vram_residente_cache4_gib": 28.75
+    },
+    {
+      "name": "Q-qwen38-iq4-64k-q8-cpu16",
+      "modelo": "qwen38-iq4",
+      "modo": "raso",
+      "kv": "q8_0",
+      "cpu_ffn_blocos": 16,
+      "raso": {
+        "reps": [
+          [
+            535.2,
+            10.7,
+            4172
+          ],
+          [
+            556.6,
+            11.0,
+            4172
+          ],
+          [
+            563.9,
+            11.0,
+            4172
+          ]
+        ],
+        "leitura_tps": 556.6,
+        "geracao_tps": 11.0
+      },
+      "cheio": null,
+      "pico": {
+        "vram_dedicated_mib": 13185.1,
+        "vram_shared_mib": 2457.8,
+        "process_vram_mib": 11276.6,
+        "process_ws_gib": 12.516,
+        "process_private_gib": 11.737,
+        "commit_gib": 32.249,
+        "physical_used_gib": 24.563,
+        "ram_livre_min_gib": 6.55,
+        "commit_delta_gib": 14.73,
+        "margem_compartilhada_mib": 2319
+      },
+      "crescimento": {
+        "amostras": 0
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 18.73,
+      "envelope_picos_vram_residente_cache4_gib": 27.53
+    },
+    {
+      "name": "Q-qwen38-iq4-64k-q8-cpu22",
+      "modelo": "qwen38-iq4",
+      "modo": "raso",
+      "kv": "q8_0",
+      "cpu_ffn_blocos": 22,
+      "raso": {
+        "reps": [
+          [
+            268.9,
+            9.9,
+            4172
+          ],
+          [
+            270.6,
+            9.9,
+            4172
+          ],
+          [
+            269.1,
+            9.9,
+            4172
+          ]
+        ],
+        "leitura_tps": 269.1,
+        "geracao_tps": 9.9
+      },
+      "cheio": null,
+      "pico": {
+        "vram_dedicated_mib": 14224.3,
+        "vram_shared_mib": 652.9,
+        "process_vram_mib": 12315.8,
+        "process_ws_gib": 12.773,
+        "process_private_gib": 10.958,
+        "commit_gib": 31.492,
+        "physical_used_gib": 22.814,
+        "ram_livre_min_gib": 8.3,
+        "commit_delta_gib": 13.96,
+        "margem_compartilhada_mib": 515
+      },
+      "crescimento": {
+        "amostras": 0
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 17.96,
+      "envelope_picos_vram_residente_cache4_gib": 28.8
+    },
+    {
+      "name": "Q-qwen38-iq4-64k-q8-cpu26",
+      "modelo": "qwen38-iq4",
+      "modo": "raso",
+      "kv": "q8_0",
+      "cpu_ffn_blocos": 26,
+      "raso": {
+        "reps": [
+          [
+            487.2,
+            9.6,
+            4172
+          ],
+          [
+            480.9,
+            9.6,
+            4172
+          ],
+          [
+            498.0,
+            9.6,
+            4172
+          ]
+        ],
+        "leitura_tps": 487.2,
+        "geracao_tps": 9.6
+      },
+      "cheio": null,
+      "pico": {
+        "vram_dedicated_mib": 14053.5,
+        "vram_shared_mib": 280.8,
+        "process_vram_mib": 12145,
+        "process_ws_gib": 12.515,
+        "process_private_gib": 10.435,
+        "commit_gib": 30.958,
+        "physical_used_gib": 22.462,
+        "ram_livre_min_gib": 8.65,
+        "commit_delta_gib": 13.43,
+        "margem_compartilhada_mib": 143
+      },
+      "crescimento": {
+        "amostras": 0
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 17.43,
+      "envelope_picos_vram_residente_cache4_gib": 28.38
+    },
+    {
+      "name": "Q-qwen38-q3-64k-q4-cpu12",
+      "modelo": "qwen38-q3",
+      "modo": "raso",
+      "kv": "q4_0",
+      "cpu_ffn_blocos": 12,
+      "raso": {
+        "reps": [
+          [
+            690.8,
+            15.0,
+            4172
+          ],
+          [
+            715.1,
+            15.0,
+            4172
+          ],
+          [
+            697.8,
+            15.0,
+            4172
+          ]
+        ],
+        "leitura_tps": 697.8,
+        "geracao_tps": 15.0
+      },
+      "cheio": null,
+      "pico": {
+        "vram_dedicated_mib": 13971.5,
+        "vram_shared_mib": 280.8,
+        "process_vram_mib": 12063,
+        "process_ws_gib": 11.49,
+        "process_private_gib": 11.383,
+        "commit_gib": 30.903,
+        "physical_used_gib": 21.417,
+        "ram_livre_min_gib": 9.7,
+        "commit_delta_gib": 13.37,
+        "margem_compartilhada_mib": 143
+      },
+      "crescimento": {
+        "amostras": 0
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 17.37,
+      "envelope_picos_vram_residente_cache4_gib": 27.27
+    },
+    {
+      "name": "Q-qwen38-q3-64k-q4-cpu14",
+      "modelo": "qwen38-q3",
+      "modo": "raso",
+      "kv": "q4_0",
+      "cpu_ffn_blocos": 14,
+      "raso": {
+        "reps": [
+          [
+            639.2,
+            13.9,
+            4172
+          ],
+          [
+            663.7,
+            13.9,
+            4172
+          ],
+          [
+            655.1,
+            13.9,
+            4172
+          ]
+        ],
+        "leitura_tps": 655.1,
+        "geracao_tps": 13.9
+      },
+      "cheio": null,
+      "pico": {
+        "vram_dedicated_mib": 13732.4,
+        "vram_shared_mib": 280.8,
+        "process_vram_mib": 11823.9,
+        "process_ws_gib": 11.489,
+        "process_private_gib": 11.126,
+        "commit_gib": 30.677,
+        "physical_used_gib": 21.418,
+        "ram_livre_min_gib": 9.7,
+        "commit_delta_gib": 13.07,
+        "margem_compartilhada_mib": 143
+      },
+      "crescimento": {
+        "amostras": 0
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 17.07,
+      "envelope_picos_vram_residente_cache4_gib": 27.04
+    },
+    {
+      "name": "Q-qwen38-q3-64k-q8-cpu12",
+      "modelo": "qwen38-q3",
+      "modo": "raso",
+      "kv": "q8_0",
+      "cpu_ffn_blocos": 12,
+      "raso": {
+        "reps": [
+          [
+            639.3,
+            13.0,
+            4172
+          ],
+          [
+            653.9,
+            13.0,
+            4172
+          ],
+          [
+            630.6,
+            13.0,
+            4172
+          ]
+        ],
+        "leitura_tps": 639.3,
+        "geracao_tps": 13.0
+      },
+      "cheio": null,
+      "pico": {
+        "vram_dedicated_mib": 12826,
+        "vram_shared_mib": 2456.8,
+        "process_vram_mib": 10917.5,
+        "process_ws_gib": 11.799,
+        "process_private_gib": 11.388,
+        "commit_gib": 31.928,
+        "physical_used_gib": 23.55,
+        "ram_livre_min_gib": 7.56,
+        "commit_delta_gib": 14.36,
+        "margem_compartilhada_mib": 2319
+      },
+      "crescimento": {
+        "amostras": 0
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 18.36,
+      "envelope_picos_vram_residente_cache4_gib": 26.46
+    },
+    {
+      "name": "Q-qwen38-q3-64k-q8-cpu14",
+      "modelo": "qwen38-q3",
+      "modo": "raso",
+      "kv": "q8_0",
+      "cpu_ffn_blocos": 14,
+      "raso": {
+        "reps": [
+          [
+            570.0,
+            12.2,
+            4172
+          ],
+          [
+            620.8,
+            12.2,
+            4172
+          ],
+          [
+            579.5,
+            12.2,
+            4172
+          ]
+        ],
+        "leitura_tps": 579.5,
+        "geracao_tps": 12.2
+      },
+      "cheio": null,
+      "pico": {
+        "vram_dedicated_mib": 12587,
+        "vram_shared_mib": 2456.8,
+        "process_vram_mib": 10678.4,
+        "process_ws_gib": 13.12,
+        "process_private_gib": 11.13,
+        "commit_gib": 31.679,
+        "physical_used_gib": 23.534,
+        "ram_livre_min_gib": 7.58,
+        "commit_delta_gib": 14.12,
+        "margem_compartilhada_mib": 2319
+      },
+      "crescimento": {
+        "amostras": 0
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 18.12,
+      "envelope_picos_vram_residente_cache4_gib": 27.55
+    },
+    {
+      "name": "Q-qwen38-q3-64k-q4-cpu12-46k",
+      "modelo": "qwen38-q3",
+      "modo": "cheio:46000",
+      "kv": "q4_0",
+      "cpu_ffn_blocos": 12,
+      "raso": {
+        "reps": [
+          [
+            671.8,
+            15.0,
+            4172
+          ],
+          [
+            697.8,
+            15.0,
+            4172
+          ],
+          [
+            701.8,
+            15.0,
+            4172
+          ]
+        ],
+        "leitura_tps": 697.8,
+        "geracao_tps": 15.0
+      },
+      "cheio": {
+        "exatas": 12,
+        "de": 12,
+        "erradas": [],
+        "prompt_n": 45937,
+        "leitura_tps": 663.2,
+        "primeiro_token_s": 69,
+        "geracao_tps": 13.7,
+        "saida": 815,
+        "fim": "stop",
+        "parede_s": 129,
+        "segundo_turno": {
+          "resposta": "SaveMigratorV1.cs",
+          "processados": 25,
+          "do_cache": 46751,
+          "geracao_tps": 13.7
+        }
+      },
+      "pico": {
+        "vram_dedicated_mib": 13971.5,
+        "vram_shared_mib": 280.8,
+        "process_vram_mib": 12063,
+        "process_ws_gib": 11.929,
+        "process_private_gib": 11.818,
+        "commit_gib": 31.313,
+        "physical_used_gib": 21.84,
+        "ram_livre_min_gib": 9.27,
+        "commit_delta_gib": 13.77,
+        "margem_compartilhada_mib": 143
+      },
+      "crescimento": {
+        "amostras": 23,
+        "crescimento_gib": 0.0,
+        "degraus": 0,
+        "razao_mediana": null,
+        "ultimo_degrau_mib": null,
+        "serie_do_pool": false
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": true,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 17.77,
+      "envelope_picos_vram_residente_cache4_gib": 27.71
+    },
+    {
+      "name": "Q-qwen38-q3-64k-q8-cpu20-46k",
+      "modelo": "qwen38-q3",
+      "modo": "cheio:46000",
+      "kv": "q8_0",
+      "cpu_ffn_blocos": 20,
+      "raso": {
+        "reps": [
+          [
+            549.3,
+            10.6,
+            4172
+          ],
+          [
+            570.7,
+            10.7,
+            4172
+          ],
+          [
+            561.8,
+            10.6,
+            4172
+          ]
+        ],
+        "leitura_tps": 561.8,
+        "geracao_tps": 10.6
+      },
+      "cheio": {
+        "exatas": 12,
+        "de": 12,
+        "erradas": [],
+        "prompt_n": 45937,
+        "leitura_tps": 556.1,
+        "primeiro_token_s": 83,
+        "geracao_tps": 9.8,
+        "saida": 656,
+        "fim": "stop",
+        "parede_s": 150,
+        "segundo_turno": {
+          "resposta": "SaveMigratorV1.cs",
+          "processados": 25,
+          "do_cache": 46592,
+          "geracao_tps": 9.5
+        }
+      },
+      "pico": {
+        "vram_dedicated_mib": 14108,
+        "vram_shared_mib": 280.8,
+        "process_vram_mib": 12199.5,
+        "process_ws_gib": 11.928,
+        "process_private_gib": 10.926,
+        "commit_gib": 31.581,
+        "physical_used_gib": 22.084,
+        "ram_livre_min_gib": 9.03,
+        "commit_delta_gib": 14.04,
+        "margem_compartilhada_mib": 143
+      },
+      "crescimento": {
+        "amostras": 26,
+        "crescimento_gib": 0.0,
+        "degraus": 0,
+        "razao_mediana": null,
+        "ultimo_degrau_mib": null,
+        "serie_do_pool": false
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 18.04,
+      "envelope_picos_vram_residente_cache4_gib": 27.84
+    },
+    {
+      "name": "Q-qwen38-iq4-64k-q4-cpu22-46k",
+      "modelo": "qwen38-iq4",
+      "modo": "cheio:46000",
+      "kv": "q4_0",
+      "cpu_ffn_blocos": 22,
+      "raso": {
+        "reps": [
+          [
+            513.7,
+            10.6,
+            4172
+          ],
+          [
+            531.2,
+            10.6,
+            4172
+          ],
+          [
+            551.8,
+            10.6,
+            4172
+          ]
+        ],
+        "leitura_tps": 531.2,
+        "geracao_tps": 10.6
+      },
+      "cheio": {
+        "exatas": 12,
+        "de": 12,
+        "erradas": [],
+        "prompt_n": 45937,
+        "leitura_tps": 523.1,
+        "primeiro_token_s": 88,
+        "geracao_tps": 10.0,
+        "saida": 837,
+        "fim": "stop",
+        "parede_s": 172,
+        "segundo_turno": {
+          "resposta": "SaveMigratorV1.cs",
+          "processados": 25,
+          "do_cache": 46773,
+          "geracao_tps": 9.9
+        }
+      },
+      "pico": {
+        "vram_dedicated_mib": 13565.9,
+        "vram_shared_mib": 280.8,
+        "process_vram_mib": 11657.3,
+        "process_ws_gib": 12.953,
+        "process_private_gib": 11.396,
+        "commit_gib": 30.9,
+        "physical_used_gib": 22.811,
+        "ram_livre_min_gib": 8.3,
+        "commit_delta_gib": 13.31,
+        "margem_compartilhada_mib": 143
+      },
+      "crescimento": {
+        "amostras": 29,
+        "crescimento_gib": 0.0,
+        "degraus": 0,
+        "razao_mediana": null,
+        "ultimo_degrau_mib": null,
+        "serie_do_pool": false
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 17.31,
+      "envelope_picos_vram_residente_cache4_gib": 28.34
+    },
+    {
+      "name": "Q-qwen38-iq4-64k-q8-cpu26-46k",
+      "modelo": "qwen38-iq4",
+      "modo": "cheio:46000",
+      "kv": "q8_0",
+      "cpu_ffn_blocos": 26,
+      "raso": {
+        "reps": [
+          [
+            495.0,
+            9.6,
+            4172
+          ],
+          [
+            488.2,
+            9.6,
+            4172
+          ],
+          [
+            469.6,
+            9.6,
+            4172
+          ]
+        ],
+        "leitura_tps": 488.2,
+        "geracao_tps": 9.6
+      },
+      "cheio": {
+        "exatas": 12,
+        "de": 12,
+        "erradas": [],
+        "prompt_n": 45937,
+        "leitura_tps": 481.6,
+        "primeiro_token_s": 95,
+        "geracao_tps": 9.1,
+        "saida": 1635,
+        "fim": "stop",
+        "parede_s": 276,
+        "segundo_turno": {
+          "resposta": "SaveMigratorV1.cs",
+          "processados": 25,
+          "do_cache": 47571,
+          "geracao_tps": 9.0
+        }
+      },
+      "pico": {
+        "vram_dedicated_mib": 14053.5,
+        "vram_shared_mib": 280.8,
+        "process_vram_mib": 12145,
+        "process_ws_gib": 12.954,
+        "process_private_gib": 10.871,
+        "commit_gib": 31.358,
+        "physical_used_gib": 22.799,
+        "ram_livre_min_gib": 8.31,
+        "commit_delta_gib": 13.86,
+        "margem_compartilhada_mib": 143
+      },
+      "crescimento": {
+        "amostras": 47,
+        "crescimento_gib": 0.0,
+        "degraus": 0,
+        "razao_mediana": null,
+        "ultimo_degrau_mib": null,
+        "serie_do_pool": false
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": false,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 17.86,
+      "envelope_picos_vram_residente_cache4_gib": 28.81
+    },
+    {
+      "name": "Q-qwen38-q3-64k-q4-cpu12-46k-rep2",
+      "modelo": "qwen38-q3",
+      "modo": "cheio:46000",
+      "kv": "q4_0",
+      "cpu_ffn_blocos": 12,
+      "raso": {
+        "reps": [
+          [
+            689.5,
+            15.0,
+            4172
+          ],
+          [
+            688.7,
+            15.0,
+            4172
+          ],
+          [
+            704.1,
+            15.1,
+            4172
+          ]
+        ],
+        "leitura_tps": 689.5,
+        "geracao_tps": 15.0
+      },
+      "cheio": {
+        "exatas": 12,
+        "de": 12,
+        "erradas": [],
+        "prompt_n": 45937,
+        "leitura_tps": 662.5,
+        "primeiro_token_s": 69,
+        "geracao_tps": 13.8,
+        "saida": 815,
+        "fim": "stop",
+        "parede_s": 128,
+        "segundo_turno": {
+          "resposta": "SaveMigratorV1.cs",
+          "processados": 25,
+          "do_cache": 46751,
+          "geracao_tps": 13.7
+        }
+      },
+      "pico": {
+        "vram_dedicated_mib": 13971.5,
+        "vram_shared_mib": 280.8,
+        "process_vram_mib": 12063,
+        "process_ws_gib": 11.929,
+        "process_private_gib": 11.819,
+        "commit_gib": 31.29,
+        "physical_used_gib": 21.749,
+        "ram_livre_min_gib": 9.37,
+        "commit_delta_gib": 13.79,
+        "margem_compartilhada_mib": 143
+      },
+      "crescimento": {
+        "amostras": 23,
+        "crescimento_gib": 0.0,
+        "degraus": 0,
+        "razao_mediana": null,
+        "ultimo_degrau_mib": null,
+        "serie_do_pool": false
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": true,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 17.79,
+      "envelope_picos_vram_residente_cache4_gib": 27.71
+    },
+    {
+      "name": "Q-qwen38-q3-64k-q4-cpu12-46k-rep3",
+      "modelo": "qwen38-q3",
+      "modo": "cheio:46000",
+      "kv": "q4_0",
+      "cpu_ffn_blocos": 12,
+      "raso": {
+        "reps": [
+          [
+            684.9,
+            15.0,
+            4172
+          ],
+          [
+            709.5,
+            15.0,
+            4172
+          ],
+          [
+            703.1,
+            15.1,
+            4172
+          ]
+        ],
+        "leitura_tps": 703.1,
+        "geracao_tps": 15.0
+      },
+      "cheio": {
+        "exatas": 12,
+        "de": 12,
+        "erradas": [],
+        "prompt_n": 45937,
+        "leitura_tps": 663.2,
+        "primeiro_token_s": 69,
+        "geracao_tps": 13.8,
+        "saida": 815,
+        "fim": "stop",
+        "parede_s": 128,
+        "segundo_turno": {
+          "resposta": "SaveMigratorV1.cs",
+          "processados": 25,
+          "do_cache": 46751,
+          "geracao_tps": 13.6
+        }
+      },
+      "pico": {
+        "vram_dedicated_mib": 13971.5,
+        "vram_shared_mib": 280.8,
+        "process_vram_mib": 12063,
+        "process_ws_gib": 11.93,
+        "process_private_gib": 11.82,
+        "commit_gib": 31.383,
+        "physical_used_gib": 21.89,
+        "ram_livre_min_gib": 9.22,
+        "commit_delta_gib": 13.89,
+        "margem_compartilhada_mib": 143
+      },
+      "crescimento": {
+        "amostras": 22,
+        "crescimento_gib": 0.0,
+        "degraus": 0,
+        "razao_mediana": null,
+        "ultimo_degrau_mib": null,
+        "serie_do_pool": false
+      },
+      "erro": null,
+      "contaminada": false,
+      "atende_indicadores_profundos_medidos": true,
+      "orcamento_total_24_com_cache4": "nao certificado; cache desativado",
+      "projecao_commit_mais_cache4_gib": 17.89,
+      "envelope_picos_vram_residente_cache4_gib": 27.71
+    }
+  ]
+}

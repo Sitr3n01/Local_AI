@@ -1,0 +1,38 @@
+<!-- @dsCard group="Confiança" height=430 -->
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>MemoryRequest</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+</head>
+<body>
+<div class="pg-stage pg-stage--col">
+  <section class="pg-ask" aria-label="Pedido de acesso à memória">
+    <div class="pg-ask__title"><svg class="pg-icon" viewBox="0 0 16 16" aria-hidden="true"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4"/><path d="M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/></svg>O agente quer ler a sua memória</div>
+    <div class="pg-ask__who">OpenCode · Qwen 3.8 · destino: modelo local (127.0.0.1)</div>
+    <div class="pg-ask__scopes">
+      <button class="pg-chip" aria-pressed="true">Perfil</button>
+      <button class="pg-chip" aria-pressed="true">Projetos</button>
+      <button class="pg-chip" aria-pressed="false">Memórias</button>
+    </div>
+    <div class="pg-ask__actions">
+      <button class="pg-btn pg-btn--filled">Permitir nesta sessão</button>
+      <button class="pg-btn">Só desta vez</button>
+      <button class="pg-btn">Negar</button>
+    </div>
+  </section>
+  <section class="pg-ask" aria-label="Pedido de acesso à memória (nuvem)">
+    <div class="pg-ask__title"><svg class="pg-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>O agente quer ler os seus projetos</div>
+    <div class="pg-ask__who">Codex · gpt-5 · destino: nuvem (OpenAI)</div>
+    <div class="pg-ask__note"><svg class="pg-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 11H2z"/><path d="M8 6.5v3M8 11.5v.01"/></svg><span>O conteúdo lido sai do computador e vai para o provedor.</span></div>
+    <div class="pg-ask__actions">
+      <button class="pg-btn pg-btn--filled">Permitir só desta vez</button>
+      <button class="pg-btn">Negar</button>
+    </div>
+  </section>
+</div>
+</body>
+</html>

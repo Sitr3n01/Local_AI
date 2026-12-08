@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-model-prefs-save"
+description = "Enables the model_prefs_save command without any pre-configured scope."
+commands.allow = ["model_prefs_save"]
+
+[[permission]]
+identifier = "deny-model-prefs-save"
+description = "Denies the model_prefs_save command without any pre-configured scope."
+commands.deny = ["model_prefs_save"]

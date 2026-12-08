@@ -1,0 +1,49 @@
+[package]
+name = "desktop"
+description = "App desktop do Local AI (Tauri)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+app-core = { path = "../../crates/app-core" }
+async-trait = "0.1"
+# O servidor local do Llama Chat, a interface do chat (src/real/chat_ui.rs).
+axum = { workspace = true }
+# Os anexos do chat chegam e saem como data URL (src/attachments.rs).
+base64 = "0.22"
+edge-client = { path = "../../crates/edge-client" }
+engines = { path = "../../crates/engines" }
+futures = { workspace = true }
+memory = { path = "../../crates/memory" }
+# Os quadros PNG do icon.ico, para a bandeja usar o do tamanho dela (src/icons.rs).
+png = "0.17"
+serde = { workspace = true }
+serde_json = { workspace = true }
+# tray-icon: o ícone na bandeja do Windows, com a central do servidor (src/tray.rs)
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-dialog = "2"
+# Uma instância só: o app fica na bandeja ao fechar a janela, e abrir de novo traz a janela de
+# volta em vez de criar outra instância (com o mesmo banco e o mesmo pipe da memória).
+tauri-plugin-single-instance = "2"
+tokio = { version = "1", features = ["time", "sync", "macros", "rt", "net"] }
+
+# A barra de título nas cores do app (DWM e uxtheme) e o pipe de administração do servidor
+# (abrir o pipe, conferir o processo dono, e o pipe falso dos testes), e os ícones da janela e da
+# bandeja no tamanho da escala da tela (src/icons.rs).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_UI_Controls", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dev-dependencies]
+mock-llm = { path = "../../crates/mock-llm" }
+# Os testes do Llama Chat falam HTTP com o servidor local (as mesmas opções do edge-client).
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json"] }
+tempfile = { workspace = true }
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "test-util"] }

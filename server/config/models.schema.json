@@ -1,0 +1,1333 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.invalid/cia-local-ai/models.schema.json",
+  "title": "CIA Local AI model manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "provider",
+    "dependencies",
+    "runtimes",
+    "models"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "public_model",
+        "max_loaded_models"
+      ],
+      "properties": {
+        "public_model": {
+          "$ref": "#/$defs/id"
+        },
+        "max_loaded_models": {
+          "const": 1
+        }
+      }
+    },
+    "dependencies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "llama_swap"
+      ],
+      "properties": {
+        "llama_swap": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "release_url",
+            "archive_name",
+            "archive_sha256",
+            "executable_sha256",
+            "install_path"
+          ],
+          "properties": {
+            "version": {
+              "const": "v240"
+            },
+            "release_url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "archive_name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "archive_sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "executable_sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "install_path": {
+              "$ref": "#/$defs/windows_path"
+            }
+          }
+        }
+      }
+    },
+    "runtimes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/runtime"
+      }
+    },
+    "models": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/model"
+      }
+    },
+    "sampling_profiles": {
+      "type": "object",
+      "$comment": "Named sampling and reasoning-effort presets, taken from the publisher cards, that models reference by name (model.sampling_profile). Nothing here reaches llama-server: the edge resolves a request against the profile (docs/adr/0024). Ranges mirror the profile contract; a value outside them is rejected here instead of being discarded at request time.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{1,31}$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/sampling_profile"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[A-Fa-f0-9]{64}$"
+    },
+    "git_revision": {
+      "type": "string",
+      "$comment": "A full 40-hex commit. Branch and tag names (master, main, latest, HEAD) cannot match, so a runtime can never be pinned to a moving reference.",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "github_repository": {
+      "type": "string",
+      "pattern": "^https://github\\.com/[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "runtime_provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "$comment": "Identity of a runtime that is not an upstream release build. The runtime is identified by repository + commit + artifact SHA-256 + backend + GPU target, never by the directory it was unpacked into.",
+      "required": [
+        "source_repository",
+        "source_revision",
+        "checkpoint_fix",
+        "build"
+      ],
+      "properties": {
+        "source_repository": {
+          "$ref": "#/$defs/github_repository"
+        },
+        "source_revision": {
+          "$ref": "#/$defs/git_revision"
+        },
+        "upstream_base": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Ancestry in ggml-org/llama.cpp, when the fork records a merge base. Optional because a fork may not publish one.",
+          "required": [
+            "repository",
+            "revision"
+          ],
+          "properties": {
+            "repository": {
+              "$ref": "#/$defs/github_repository"
+            },
+            "revision": {
+              "$ref": "#/$defs/git_revision"
+            },
+            "version_label": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "checkpoint_fix": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Evidence that the pinned commit implements the hybrid/recurrent context-checkpoint correction, recorded by cia-fork-gate rather than asserted by hand.",
+          "required": [
+            "reference",
+            "evidence",
+            "verified_utc",
+            "gate_report_sha256"
+          ],
+          "properties": {
+            "reference": {
+              "type": "string",
+              "pattern": "^https://github\\.com/[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*/(pull|issues)/[0-9]+$"
+            },
+            "evidence": {
+              "enum": [
+                "identical-patch",
+                "semantic-equivalent"
+              ]
+            },
+            "verified_utc": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+            },
+            "gate_report_sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        },
+        "build": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "backend",
+            "gpu_targets",
+            "configuration",
+            "targets"
+          ],
+          "properties": {
+            "backend": {
+              "const": "ROCm"
+            },
+            "gpu_targets": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^gfx[0-9a-f]+$"
+              }
+            },
+            "configuration": {
+              "const": "Release"
+            },
+            "targets": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "$comment": "Only the server binary is built. A wider target list would grow the artifact without serving this deployment.",
+              "items": {
+                "const": "llama-server"
+              }
+            },
+            "toolchain": {
+              "type": "string",
+              "minLength": 1
+            },
+            "rocm_version": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "windows_path": {
+      "type": "string",
+      "$comment": "The trailing class refuses control characters anywhere in the path. A generator that mishandles backslash escaping can embed CR or BS and still produce a string that looks like a drive-rooted path; the manifest then validates and llama-server fails at load with an error that names a path the operator cannot see is wrong.",
+      "pattern": "^[A-Za-z]:\\\\[^\\x00-\\x1f]*$"
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "bytes",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/windows_path"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "state",
+        "engine",
+        "version_label",
+        "build_commit",
+        "artifact",
+        "device",
+        "environment"
+      ],
+      "$comment": "engine stays llama.cpp for a fork that preserves the llama-server interface; variant is what distinguishes an upstream release build from a source-built fork.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "variant": {
+                "const": "fork"
+              }
+            },
+            "required": [
+              "variant"
+            ]
+          },
+          "then": {
+            "required": [
+              "provenance"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "provenance"
+            ]
+          },
+          "then": {
+            "required": [
+              "variant"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "state": {
+          "enum": [
+            "candidate",
+            "qualified",
+            "enabled",
+            "retired"
+          ]
+        },
+        "engine": {
+          "const": "llama.cpp"
+        },
+        "variant": {
+          "enum": [
+            "upstream",
+            "fork"
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/runtime_provenance"
+        },
+        "version_label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "build_commit": {
+          "type": "string",
+          "minLength": 7
+        },
+        "artifact": {
+          "$ref": "#/$defs/artifact"
+        },
+        "device": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "backend",
+            "selector",
+            "gpu"
+          ],
+          "properties": {
+            "backend": {
+              "const": "ROCm"
+            },
+            "selector": {
+              "type": "string",
+              "minLength": 1
+            },
+            "gpu": {
+              "type": "string",
+              "minLength": 1
+            },
+            "vram_mib": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "usable_vram_mib": {
+              "type": "integer",
+              "minimum": 1,
+              "$comment": "Measured ceiling of dedicated memory the whole adapter (desktop plus model) reaches before the Windows driver starts paging into shared memory; below vram_mib. When declared, cia-edge admits a load only if the model's peak_vram_gib fits under this ceiling minus the adapter's live dedicated usage. Absent, admission keeps the static vram_mib budget only."
+            }
+          }
+        },
+        "environment": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "revision",
+        "filename",
+        "license"
+      ],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "minLength": 3
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[A-Fa-f0-9]{40}$"
+        },
+        "filename": {
+          "type": "string",
+          "pattern": "\\.[Gg][Gg][Uu][Ff]$"
+        },
+        "license": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "spec_decoding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "draft_n_max"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "draft-mtp"
+          ]
+        },
+        "draft_n_max": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        }
+      }
+    },
+    "tensor_override": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pattern",
+        "buffer"
+      ],
+      "properties": {
+        "pattern": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^\\S+$"
+        },
+        "buffer": {
+          "enum": [
+            "CPU"
+          ]
+        }
+      }
+    },
+    "moe_offload": {
+      "type": "object",
+      "additionalProperties": false,
+      "$comment": "Typed normal path for llama.cpp MoE expert placement. cpu_layers emits --n-cpu-moe N; cpu_all=true emits --cpu-moe. Tensor-specific -ot overrides remain available separately for advanced placement.",
+      "oneOf": [
+        {
+          "required": [
+            "cpu_layers"
+          ]
+        },
+        {
+          "required": [
+            "cpu_all"
+          ]
+        }
+      ],
+      "properties": {
+        "cpu_layers": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cpu_all": {
+          "const": true
+        }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "responses",
+        "chat_completions",
+        "streaming",
+        "function_calling",
+        "structured_output"
+      ],
+      "properties": {
+        "responses": {
+          "type": "boolean",
+          "$comment": "Its own contract, independent of function_calling: true means complete native Responses and SSE output, cancellation and recovery have passed for this artifact, per docs/MODEL_PROMOTION.md. It does not imply tools; a Responses request that carries tools also needs function_calling. While it is false, internal/edge/capabilities.go refuses requests to /v1/responses with 400 unsupported_feature before an inference slot is reserved. The Codex launcher and catalog additionally require streaming and function_calling."
+        },
+        "chat_completions": {
+          "type": "boolean"
+        },
+        "streaming": {
+          "type": "boolean"
+        },
+        "function_calling": {
+          "type": "boolean",
+          "$comment": "A deployment guarantee for THIS artifact, not a description of what the chat template can do. True means forced tool calls with exact arguments and namespace round-trips have been demonstrated end to end through internal/edge/namespace.go for this exact quantization, per docs/MODEL_PROMOTION.md. A score on a benchmark that talks straight to llama-server is not that evidence and does not license flipping this: the 2026-08-23 campaign measured gemma4-12b-qat-ud-q4xl at 6/7 on the tool suite against the server's own endpoint while this flag stayed false, and the flag was right. The edge gates on it: while it is false, internal/edge/capabilities.go refuses tools, required tool choices and tool history on the OpenAI routes with 400 unsupported_feature before an inference slot is reserved, and the /v1/messages adapter refuses a required tool choice or tool history and omits optional tools. New-V2ClientCatalogs.ps1 also maps it to the Codex catalog's supports_parallel_tool_calls, and the monitor renders it as a capability tag, so an over-claimed true admits tool requests that a harness will then depend on.",
+          "default": false
+        },
+        "structured_output": {
+          "type": "boolean"
+        },
+        "reasoning": {
+          "type": "boolean",
+          "$comment": "The model emits reasoning (reasoning_content) before its answer. Unlike function_calling this is an observation of the served artifact, not a promise about the quality of the reasoning, but the edge gates on it all the same: while it is false, internal/edge/capabilities.go refuses an explicit reasoning request (reasoning_effort or a reasoning object other than none) on the OpenAI routes with 400 unsupported_feature. It is declared from qualification runs against the served artifact, in which reasoning_content was present in nearly every case (2026-08-23 campaign for the Qwen3.8 profiles, 2026-08-25 for Gemma and Qwen3.6). Optional so that manifests that predate it stay valid; absent means false.",
+          "default": false
+        },
+        "vision": {
+          "type": "boolean",
+          "$comment": "The served model reads images: the profile loads a vision projector (mmproj) and the image check of Test-V2ProfileContracts.ps1 passed for this artifact and projector, per docs/MODEL_PROMOTION.md. True requires mmproj (Assert-V2ManifestSemantics). The edge gates on it: while it is false, internal/edge/capabilities.go refuses image content parts (image_url, input_image) on the OpenAI routes with 400 unsupported_feature before an inference slot is reserved, so a projector-less llama-server never sees an image. /v1/models publishes it, and IA_SH_2 only offers its attachment button for a model that declares it (ADR 0029). Optional; absent means false.",
+          "default": false
+        }
+      }
+    },
+    "mmproj": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact",
+        "source"
+      ],
+      "$comment": "The vision projector a multimodal GGUF needs to read images, emitted as --mmproj (ADR 0029). Identified like the model itself, by exact path, byte size, SHA-256 and source revision; Assert-V2Artifact checks it wherever the model artifact is checked. offload false keeps the projector in host memory (--no-mmproj-offload): image encoding is slower and the VRAM envelope the resources declare is unchanged. Absent or true places it on the GPU, and the measured resources must then include it. Declaring a projector changes the runtime command, so the profile is requalified with it (CONTRIBUTING.md).",
+      "properties": {
+        "artifact": {
+          "$ref": "#/$defs/artifact"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "offload": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "peak_vram_gib",
+        "peak_commit_gib",
+        "peak_ram_gib"
+      ],
+      "properties": {
+        "peak_vram_gib": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "peak_commit_gib": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "peak_ram_gib": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "display_name",
+        "state",
+        "deployments",
+        "runtime",
+        "artifact",
+        "source",
+        "context_tokens",
+        "max_output_tokens",
+        "cache_type_k",
+        "cache_type_v",
+        "parallel",
+        "batch_size",
+        "ubatch_size",
+        "gpu_layers",
+        "jinja",
+        "reasoning",
+        "capabilities",
+        "resources"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "candidate",
+            "qualified",
+            "enabled",
+            "retired"
+          ]
+        },
+        "deployments": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "canary",
+              "final"
+            ]
+          }
+        },
+        "runtime": {
+          "$ref": "#/$defs/id"
+        },
+        "artifact": {
+          "$ref": "#/$defs/artifact"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "context_tokens": {
+          "type": "integer",
+          "minimum": 1024
+        },
+        "max_output_tokens": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "n_predict": {
+          "type": "integer",
+          "minimum": -1,
+          "$comment": "Server-side hard ceiling on generated tokens, emitted as --n-predict. -1 is llama-server's unrestricted default. Distinct from max_output_tokens, which is the contract advertised to the harness: this one the harness cannot exceed. Omitted, no flag is emitted and the command line is unchanged."
+        },
+        "reasoning_budget": {
+          "type": "integer",
+          "minimum": -1,
+          "$comment": "Tokens a thinking model may spend before the answer must begin, emitted as --reasoning-budget. -1 unrestricted, 0 ends thinking immediately. Measured motivation: at an 8192-token ceiling with reasoning unrestricted, Qwen3.8-27B spent the whole budget inside reasoning_content and returned an empty answer on 3 of 10 coding tasks at Q2_K_XL and 1 of 10 at Q3_K_XL."
+        },
+        "reasoning_budget_message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "$comment": "Injected before the end-of-thinking tag when reasoning_budget is exhausted, emitted as --reasoning-budget-message. Only meaningful alongside a positive reasoning_budget."
+        },
+        "compact_threshold_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "$comment": "Harness contract, not a server flag. The input size at which the harness must compact, derived as context_tokens - max_output_tokens - a safety margin so that generation always has room. Consumed by New-V2ClientCatalogs.ps1 to emit a per-model compaction threshold instead of one global percentage."
+        },
+        "cache_type_k": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cache_type_v": {
+          "type": "string",
+          "minLength": 1
+        },
+        "parallel": {
+          "const": 1
+        },
+        "batch_size": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "ubatch_size": {
+          "type": "integer",
+          "minimum": 1,
+          "$comment": "65..256 is a measured throughput collapse (up to 40x) on hybrid Gated DeltaNet models; the band is refused declaratively so no manifest can select it.",
+          "not": {
+            "type": "integer",
+            "minimum": 65,
+            "maximum": 256
+          }
+        },
+        "gpu_layers": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "jinja": {
+          "const": true
+        },
+        "reasoning": {
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ]
+        },
+        "context_shift": {
+          "type": "boolean"
+        },
+        "chat_template_file": {
+          "type": "string",
+          "$comment": "Path to a Jinja chat template that overrides the one inside the GGUF, emitted as --chat-template-file. It exists for an artifact whose embedded template is wrong for the OpenAI-shaped contract this server serves rather than wrong in general. The corrected template and the verbatim upstream copy it was derived from live in config/chat-templates/, so the patch is a reviewable diff. Requires jinja: true."
+        },
+        "kv_unified": {
+          "type": "boolean"
+        },
+        "threads": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        },
+        "threads_batch": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        },
+        "cache_ram_mib": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ctx_checkpoints": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "checkpoint_min_step": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cache_idle_slots": {
+          "type": "boolean"
+        },
+        "spec_decoding": {
+          "$ref": "#/$defs/spec_decoding"
+        },
+        "moe_offload": {
+          "$ref": "#/$defs/moe_offload"
+        },
+        "tensor_overrides": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/tensor_override"
+          }
+        },
+        "native_context_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "$comment": "The context window the GGUF was trained for, when it is wider than the roster-wide 262144 (Qwen 4: 1048576 natively). A tier above it needs YaRN (Assert-V2ManifestSemantics). Absent, the roster-wide figure applies."
+        },
+        "load_mode": {
+          "enum": [
+            "auto",
+            "none",
+            "mmap",
+            "dio"
+          ],
+          "$comment": "Emits --load-mode (llama.cpp b12969 and later). Absent keeps the runtime's own default. mlock variants are not offered: pinning a model's pages is forbidden for every profile."
+        },
+        "lazy_mode": {
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "$comment": "Emits --lazy-mode (llama.cpp b12969 and later): on reads the rows of large lookup tensors, such as Qwen 4's per-layer n-gram embedding, from disk on demand instead of keeping them resident. on requires memory-mapped loading (Assert-V2ManifestSemantics)."
+        },
+        "mmproj": {
+          "$ref": "#/$defs/mmproj"
+        },
+        "capabilities": {
+          "$ref": "#/$defs/capabilities"
+        },
+        "resources": {
+          "$ref": "#/$defs/resources"
+        },
+        "weight_class": {
+          "enum": [
+            "light",
+            "heavy"
+          ],
+          "$comment": "Informative. heavy marks dense 27B-class models whose decode is slow enough that each reasoning token is expensive; the effort rules themselves are the per-mode lists."
+        },
+        "sampling_profile": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,31}$",
+          "$comment": "Name of an entry of the top-level sampling_profiles map."
+        },
+        "reasoning_control": {
+          "$ref": "#/$defs/reasoning_control"
+        },
+        "effort_policy": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "$comment": "Per-mode override of the sampling profile's effort lists and thinking default, for a model whose rule differs from its family's.",
+          "properties": {
+            "chat": {
+              "$ref": "#/$defs/mode_override"
+            },
+            "agent": {
+              "$ref": "#/$defs/mode_override"
+            }
+          }
+        },
+        "placements": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/placement"
+          },
+          "$comment": "Context tiers, ascending. When present the model-level context_tokens must equal the largest non-experimental tier and the model-level fields keep describing that tier, so every consumer that predates tiers is unchanged."
+        }
+      }
+    },
+    "tier_name": {
+      "type": "string",
+      "$comment": "A context tier is named by its token count in 1024-token units followed by k: 32768 tokens is 32k, 1048576 is 1024k. Equality with context_tokens / 1024 is a semantic rule (Assert-V2ManifestSemantics); the pattern only fixes the shape. It is part of the llama-swap router key <model id>--<tier>, so it stays lowercase ASCII.",
+      "pattern": "^[0-9]+k$"
+    },
+    "effort_level": {
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "$comment": "Ordered from least to most. A model declares which of them it supports in reasoning_control.effort.levels."
+    },
+    "sampling_set": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "$comment": "One named group of sampling parameters. An absent field means the runtime default.",
+      "properties": {
+        "temperature": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "top_p": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "top_k": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200
+        },
+        "min_p": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "presence_penalty": {
+          "type": "number",
+          "minimum": -2,
+          "maximum": 2
+        },
+        "repeat_penalty": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 2
+        }
+      }
+    },
+    "sampling_set_name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{1,31}$"
+    },
+    "effort_lists": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default",
+        "selectable"
+      ],
+      "$comment": "default is the level a mode starts at; selectable are the levels a user may pick freely; experimental levels are only offered behind the app's experimental switch. The server never refuses a level: the app applies this policy.",
+      "properties": {
+        "default": {
+          "$ref": "#/$defs/effort_level"
+        },
+        "selectable": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/effort_level"
+          }
+        },
+        "experimental": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/effort_level"
+          }
+        }
+      }
+    },
+    "mode_override": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default",
+        "selectable"
+      ],
+      "$comment": "A per-model, per-mode override of the sampling profile. The effort lists have the same shape as in the profile; thinking replaces the profile's default for that mode (Coding-Monkey defaults it off because its LoRA was trained without reasoning traces).",
+      "properties": {
+        "default": {
+          "$ref": "#/$defs/effort_level"
+        },
+        "selectable": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/effort_level"
+          }
+        },
+        "experimental": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/effort_level"
+          }
+        },
+        "thinking": {
+          "enum": [
+            "on",
+            "off"
+          ]
+        }
+      }
+    },
+    "sampling_mode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "set",
+        "thinking",
+        "effort"
+      ],
+      "properties": {
+        "set": {
+          "$ref": "#/$defs/sampling_set_name"
+        },
+        "set_when_thinking_off": {
+          "$ref": "#/$defs/sampling_set_name"
+        },
+        "thinking": {
+          "enum": [
+            "on",
+            "off"
+          ]
+        },
+        "effort": {
+          "$ref": "#/$defs/effort_lists"
+        },
+        "max_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "$comment": "Default completion ceiling for the mode. A request can only lower it, and it never exceeds the tier's max_output_tokens; the semantic policy checks it against the model's max_output_tokens."
+        }
+      }
+    },
+    "sampling_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "sets",
+        "modes"
+      ],
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "$comment": "Where the numbers come from: the publisher card, by model name."
+        },
+        "sets": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{1,31}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/sampling_set"
+          }
+        },
+        "modes": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "chat": {
+              "$ref": "#/$defs/sampling_mode"
+            },
+            "agent": {
+              "$ref": "#/$defs/sampling_mode"
+            }
+          }
+        }
+      }
+    },
+    "effort_level_value": {
+      "type": [
+        "string",
+        "integer"
+      ],
+      "$comment": "A template value (string) for chat_template_kwargs, or a token budget (integer >= 1) for reasoning_budget. Which of the two is legal follows effort.via and is checked by Assert-V2ManifestSemantics."
+    },
+    "reasoning_control": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "thinking",
+        "effort"
+      ],
+      "$comment": "How thinking and effort reach the model. chat_template_kwargs means a key of the request's chat_template_kwargs, read from the GGUF chat template and never guessed; reasoning_budget means the effort level is translated to a token budget; none means the model cannot be steered that way.",
+      "properties": {
+        "thinking": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "via"
+          ],
+          "properties": {
+            "via": {
+              "enum": [
+                "chat_template_kwargs",
+                "none"
+              ]
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[a-z_][a-z0-9_]{0,63}$"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "via": {
+                    "const": "chat_template_kwargs"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "key"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "via": {
+                    "const": "none"
+                  }
+                }
+              },
+              "then": {
+                "not": {
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "effort": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "via"
+          ],
+          "properties": {
+            "via": {
+              "enum": [
+                "chat_template_kwargs",
+                "top_level",
+                "reasoning_budget",
+                "none"
+              ],
+              "$comment": "top_level writes the effort as a top-level request field named by key (Qwen 4: reasoning_effort). llama.cpp answers 500 when that field travels only inside chat_template_kwargs."
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[a-z_][a-z0-9_]{0,63}$"
+            },
+            "levels": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": false,
+              "properties": {
+                "low": {
+                  "$ref": "#/$defs/effort_level_value"
+                },
+                "medium": {
+                  "$ref": "#/$defs/effort_level_value"
+                },
+                "high": {
+                  "$ref": "#/$defs/effort_level_value"
+                },
+                "xhigh": {
+                  "$ref": "#/$defs/effort_level_value"
+                },
+                "max": {
+                  "$ref": "#/$defs/effort_level_value"
+                }
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "via": {
+                    "const": "chat_template_kwargs"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "key",
+                  "levels"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "via": {
+                    "const": "top_level"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "key",
+                  "levels"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "via": {
+                    "const": "reasoning_budget"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "levels"
+                ],
+                "not": {
+                  "required": [
+                    "key"
+                  ]
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "via": {
+                    "const": "none"
+                  }
+                }
+              },
+              "then": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "key"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "levels"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "placement_resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "peak_vram_gib",
+        "peak_commit_gib",
+        "peak_ram_gib",
+        "provenance"
+      ],
+      "$comment": "Resource envelope of one context tier. provenance says whether the figures were measured on this workstation or estimated from a sibling plus arithmetic (docs/MODEL_PROMOTION.md); an estimated figure never counts as promotion evidence.",
+      "properties": {
+        "peak_vram_gib": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "peak_commit_gib": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "peak_ram_gib": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "provenance": {
+          "enum": [
+            "estimated",
+            "measured"
+          ]
+        }
+      }
+    },
+    "placement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "context_tokens",
+        "resources"
+      ],
+      "$comment": "One context tier of a model. Every optional field overrides the model-level value for this tier only; an absent field inherits it. The generator emits one llama-swap block per tier, keyed <model id>--<name>, all serving the same public model id (docs/adr/0024).",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/tier_name"
+        },
+        "context_tokens": {
+          "type": "integer",
+          "minimum": 1024
+        },
+        "experimental": {
+          "type": "boolean",
+          "default": false,
+          "$comment": "An experimental tier is served only when asked for by name: automatic selection never picks it, and it never defines the model-level context_tokens."
+        },
+        "cache_type_k": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cache_type_v": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ubatch_size": {
+          "type": "integer",
+          "minimum": 1,
+          "not": {
+            "type": "integer",
+            "minimum": 65,
+            "maximum": 256
+          },
+          "$comment": "Same 65..256 dead band as the model-level field."
+        },
+        "tensor_overrides": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/tensor_override"
+          }
+        },
+        "moe_offload": {
+          "$ref": "#/$defs/moe_offload"
+        },
+        "threads": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        },
+        "n_predict": {
+          "type": "integer",
+          "minimum": -1
+        },
+        "reasoning_budget": {
+          "type": "integer",
+          "minimum": -1
+        },
+        "compact_threshold_tokens": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cache_ram_mib": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ctx_checkpoints": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rope_scaling": {
+          "enum": [
+            "yarn"
+          ],
+          "$comment": "Emits --rope-scaling yarn. Needed to serve a window above the GGUF's trained context; rope_scale and yarn_orig_ctx must accompany it."
+        },
+        "rope_scale": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "$comment": "Emits --rope-scale N."
+        },
+        "yarn_orig_ctx": {
+          "type": "integer",
+          "minimum": 1,
+          "$comment": "Emits --yarn-orig-ctx N: the context the model was trained at."
+        },
+        "resources": {
+          "$ref": "#/$defs/placement_resources"
+        }
+      }
+    }
+  }
+}

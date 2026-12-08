@@ -1,8 +1,8 @@
 name: codeql
 
 # Static analysis of the code this repository ships or runs: the Go services,
-# the monitor page's JavaScript, the Python evaluation harness, and these
-# workflows. Findings go to the repository's code scanning alerts; merges are
+# the desktop app's Rust, the JavaScript of the monitor page and of the app's
+# UI, the Python evaluation harness, and these workflows. Findings go to the repository's code scanning alerts; merges are
 # gated by the CI checks, not by this workflow.
 
 on:
@@ -34,7 +34,11 @@ jobs:
           # exist only behind windows build tags.
           - language: go
             runner: windows-latest
-            build-mode: autobuild
+            build-mode: manual
+          # The desktop app (app/). Analyzed from source, without a build.
+          - language: rust
+            runner: ubuntu-latest
+            build-mode: none
           - language: javascript-typescript
             runner: ubuntu-latest
             build-mode: none
@@ -52,7 +56,8 @@ jobs:
         if: matrix.language == 'go'
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version-file: go.mod
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
           cache: true
 
       - name: Initialize CodeQL
@@ -60,6 +65,12 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
+
+      # The Go module lives in server/, so the build is explicit.
+      - name: Build the Go module
+        if: matrix.language == 'go'
+        working-directory: server
+        run: go build ./...
 
       - name: Analyze
         uses: github/codeql-action/analyze@2892aa5e19bbd11bc0cff5427e3b750a04d9e3c2 # v4.38.2
