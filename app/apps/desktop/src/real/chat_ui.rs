@@ -198,7 +198,7 @@ fn api_error(status: StatusCode, message: &str) -> Response {
 }
 
 async fn disabled() -> Response {
-    api_error(StatusCode::FORBIDDEN, "Recurso desligado no IA_SH_2.")
+    api_error(StatusCode::FORBIDDEN, "Recurso desligado no Local AI.")
 }
 
 /// Só `127.0.0.1:<porta>`; fora do `GET`, só a própria página.
@@ -1340,7 +1340,7 @@ async fn props(State(ui): State<ChatUi>) -> Response {
         ("endpoint_metrics", json!(false)),
         ("ui", json!(true)),
         ("ui_settings", json!({})),
-        ("build_info", json!(format!("{VERSION} (IA_SH_2)"))),
+        ("build_info", json!(format!("{VERSION} (Local AI)"))),
         ("is_sleeping", json!(false)),
         ("cors_proxy_enabled", json!(false)),
         // as ferramentas que rodam no navegador e os MCP que ele alcança (a pesquisa na web)

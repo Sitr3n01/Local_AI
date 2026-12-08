@@ -1,6 +1,6 @@
 [package]
 name = "engines"
-description = "Motores de agente (ACP) do IA_SH_2"
+description = "Motores de agente (ACP) do Local AI"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

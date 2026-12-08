@@ -97,8 +97,8 @@
     Api.startupSet(on)
       .then(state => {
         showStartup(state);
-        toast(on ? "O IA_SH_2 abre com o Windows, na bandeja. A bandeja antiga do servidor não abre mais sozinha."
-          : "O IA_SH_2 não abre mais com o Windows. A bandeja antiga do servidor voltou como estava.");
+        toast(on ? "O Local AI abre com o Windows, na bandeja. A bandeja antiga do servidor não abre mais sozinha."
+          : "O Local AI não abre mais com o Windows. A bandeja antiga do servidor voltou como estava.");
       })
       .catch(problem => { startup.checked = !on; failure(problem); })
       .finally(() => { startup.disabled = false; });

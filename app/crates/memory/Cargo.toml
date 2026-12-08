@@ -1,6 +1,6 @@
 [package]
 name = "memory"
-description = "Memória pessoal do IA_SH_2: SQLite, FTS5, concessões e auditoria"
+description = "Memória pessoal do Local AI: SQLite, FTS5, concessões e auditoria"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

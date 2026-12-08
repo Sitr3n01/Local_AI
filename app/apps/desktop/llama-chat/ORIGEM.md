@@ -1,4 +1,4 @@
-# Llama Chat no IA_SH_2
+# Llama Chat no Local AI
 
 A interface de chat do app é o **Llama Chat**, a interface web do `llama-server` (projeto
 [llama.cpp](https://github.com/ggml-org/llama.cpp), licença MIT, veja `LICENSE`). O dono decidiu

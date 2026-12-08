@@ -15,7 +15,10 @@ const PINNED: &str = include_str!("../../../ferramentas/package.json");
 /// O Node mais antigo que os adaptadores aceitam.
 pub const NODE_MIN_MAJOR: u32 = 22;
 /// O nome do app na chave `Run` do usuário.
-const RUN_VALUE: &str = "IA_SH_2";
+const RUN_VALUE: &str = "Local AI";
+/// O nome que a versão 1.0 gravava. Ligar ou desligar a opção apaga o valor antigo, para o app
+/// antigo não abrir com o Windows junto com este.
+const LEGACY_RUN_VALUE: &str = "IA_SH_2";
 /// O argumento com que o Windows abre o app: direto na bandeja, sem a janela.
 pub const TRAY_ARG: &str = "--bandeja";
 
@@ -158,11 +161,17 @@ impl System for WindowsSystem {
         if on {
             let command = format!("\"{}\" {TRAY_ARG}", current_exe().display());
             registry::set_run_value(RUN_VALUE, &command)?;
+            if registry::run_value(LEGACY_RUN_VALUE).is_some() {
+                registry::delete_run_value(LEGACY_RUN_VALUE)?;
+            }
             if let Some(name) = &tray {
                 registry::disable(name)?;
             }
         } else {
             registry::delete_run_value(RUN_VALUE)?;
+            if registry::run_value(LEGACY_RUN_VALUE).is_some() {
+                registry::delete_run_value(LEGACY_RUN_VALUE)?;
+            }
             if let Some(name) = &tray {
                 registry::undo_disable(name)?;
             }

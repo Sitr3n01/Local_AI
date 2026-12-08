@@ -179,7 +179,7 @@ impl DemoMemory {
                 ),
                 project(
                     1,
-                    "IA_SH_2",
+                    "Local_AI",
                     "App desktop para conversar com modelos locais e agentes.",
                 ),
             ],
@@ -629,7 +629,7 @@ impl Backend for DemoBackend {
                 command: "cargo test --workspace".into(),
                 description: "Executa os testes do projeto. O resultado aparece nesta conversa."
                     .into(),
-                who: "Agente · no projeto IA_SH_2".into(),
+                who: "Agente · no projeto Local_AI".into(),
             }))?;
         } else if req.text.to_lowercase().contains("memória") {
             sink(ChatEvent::MemoryGrantRequest(MemoryGrantRequest {

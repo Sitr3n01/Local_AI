@@ -594,7 +594,9 @@ async fn a_stalled_agent_turn_is_cancelled_with_a_clear_error_and_frees_the_leas
         return;
     }
     let work = work_dir();
-    let stall = Duration::from_secs(3);
+    // O prazo vale também para o primeiro turno, que inclui a partida a frio do OpenCode: com a
+    // suíte inteira rodando em paralelo ela passava de 3 s e o turno normal "travava".
+    let stall = Duration::from_secs(10);
     let h = super::tests::harness_with(Scenario::Text, Some(work.path()), |d| {
         d.agent_stall_timeout = stall;
     })

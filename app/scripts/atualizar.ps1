@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Compila o app, instala em %LOCALAPPDATA%\Programs\IA_SH_2 e guarda a versao anterior para voltar.
+  Compila o app, instala em %LOCALAPPDATA%\Programs\Local AI e guarda a versao anterior para voltar.
 
 .DESCRIPTION
   Por padrao so mostra a previa do que faria. Nada muda sem -Apply.
@@ -8,19 +8,19 @@
   -Apply
     1. Confere que o app instalado nao esta aberto (ele fica na bandeja). Se estiver, PARA e pede
        para sair pelo menu do icone (clique direito > Sair). O script nunca mata o processo.
-    2. Compila pelo empacotar.ps1 (release, sem copiar o .tools) para dist\IA_SH_2.
+    2. Compila pelo empacotar.ps1 (release, sem copiar o .tools) para dist\Local_AI.
     3. Move a instalacao atual para <Destino>.anterior (so uma; a mais antiga e descartada).
     4. Copia o pacote novo para <Destino> e grava versao.txt.
   -Voltar
     Troca a instalacao atual pela anterior (e a atual vira a anterior: voltar de novo desfaz).
   -Ferramentas
     Espelha o .tools do repositorio (adaptadores Claude e Codex, ~1 GB) para
-    %APPDATA%\IA_SH_2\tools, onde o app instalado os procura. Nao baixa nada. Para instalar os
+    %APPDATA%\app.local-ai.desktop\tools, onde o app instalado os procura. Nao baixa nada. Para instalar os
     adaptadores do zero, use scripts\instalar-ferramentas.ps1 -Destino <pasta> (baixa do npm).
   -Atalho
-    Cria o atalho "IA_SH_2" no menu Iniciar do usuario.
+    Cria o atalho "Local AI" no menu Iniciar do usuario.
 
-  Nao mexe na chave Run do registro (isso e a opcao "Abrir o IA_SH_2 com o Windows" do app) e nao
+  Nao mexe na chave Run do registro (isso e a opcao "Abrir o Local AI com o Windows" do app) e nao
   executa o app.
 
 .PARAMETER Apply
@@ -28,12 +28,12 @@
 .PARAMETER Voltar
   Volta para a versao anterior guardada.
 .PARAMETER Destino
-  Pasta de instalacao. Padrao: %LOCALAPPDATA%\Programs\IA_SH_2. Precisa ficar em
+  Pasta de instalacao. Padrao: %LOCALAPPDATA%\Programs\Local AI. Precisa ficar em
   %LOCALAPPDATA%\Programs ou em dist\ do repositorio.
 .PARAMETER Ferramentas
   Espelha o .tools do repositorio para -DestinoFerramentas.
 .PARAMETER DestinoFerramentas
-  Padrao: %APPDATA%\IA_SH_2\tools.
+  Padrao: %APPDATA%\app.local-ai.desktop\tools.
 .PARAMETER Atalho
   Cria o atalho no menu Iniciar.
 .PARAMETER PastaAtalhos
@@ -76,7 +76,7 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $distRoot = Join-Path $root 'dist'
 $programs = Join-Path $env:LOCALAPPDATA 'Programs'
 
-if ([string]::IsNullOrWhiteSpace($Destino)) { $Destino = Join-Path $programs 'IA_SH_2' }
+if ([string]::IsNullOrWhiteSpace($Destino)) { $Destino = Join-Path $programs 'Local AI' }
 $Destino = [System.IO.Path]::GetFullPath($Destino).TrimEnd('\')
 $okPrograms = $Destino.StartsWith($programs + '\', [System.StringComparison]::OrdinalIgnoreCase)
 $okDist = $Destino.StartsWith($distRoot + '\', [System.StringComparison]::OrdinalIgnoreCase)
@@ -85,10 +85,10 @@ if (-not ($okPrograms -or $okDist)) {
 }
 $anterior = $Destino + '.anterior'
 $troca = $Destino + '.troca'
-$staging = Join-Path $distRoot 'IA_SH_2'
+$staging = Join-Path $distRoot 'Local_AI'
 
 if ([string]::IsNullOrWhiteSpace($DestinoFerramentas)) {
-    $DestinoFerramentas = Join-Path $env:APPDATA 'IA_SH_2\tools'
+    $DestinoFerramentas = Join-Path $env:APPDATA 'app.local-ai.desktop\tools'
 }
 $DestinoFerramentas = [System.IO.Path]::GetFullPath($DestinoFerramentas).TrimEnd('\')
 if ([string]::IsNullOrWhiteSpace($PastaAtalhos)) {
@@ -122,14 +122,18 @@ $versaoAtual = Get-Versao $Destino
 $versaoAnterior = Get-Versao $anterior
 
 Info ''
-Info ("IA_SH_2: {0}" -f $(if ($Voltar) { 'voltar' } else { 'atualizar' }))
+Info ("Local AI: {0}" -f $(if ($Voltar) { 'voltar' } else { 'atualizar' }))
 if (-not $Apply) { Write-Host 'Modo previa: nada sera alterado. Use -Apply para executar.' -ForegroundColor Cyan }
 Info ("  destino:  $Destino")
+$legado = Join-Path $programs 'IA_SH_2'
+if (Test-Path -LiteralPath $legado) {
+    Info ("  aviso:    a instalacao do nome antigo (IA_SH_2) continua em $legado. Os dados mudam de pasta na primeira abertura do Local AI; apague a pasta antiga e o atalho IA_SH_2 depois de conferir.")
+}
 Info ("  instalada: {0}" -f $(if ($versaoAtual) { $versaoAtual } else { 'nenhuma' }))
 Info ("  anterior:  {0}" -f $(if ($versaoAnterior) { $versaoAnterior } else { 'nenhuma' }))
 
 if ($aberto) {
-    $msg = "O IA_SH_2 instalado em $Destino esta aberto (fica na bandeja). Saia pelo menu do icone (clique direito > Sair) e rode de novo. O script nao encerra o processo."
+    $msg = "O Local AI instalado em $Destino esta aberto (fica na bandeja). Saia pelo menu do icone (clique direito > Sair) e rode de novo. O script nao encerra o processo."
     if ($Apply) { Fail $msg } else { Write-Host "AVISO: $msg" -ForegroundColor Yellow }
 }
 
@@ -182,7 +186,7 @@ if ($Ferramentas) {
         Write-Host ("AVISO: nao ha adaptadores em $DestinoFerramentas. O Claude e o Codex nao abrem no modo agente; use -Ferramentas ou o diagnostico do app.") -ForegroundColor Yellow
     }
 }
-if ($Atalho) { Plano "cria o atalho IA_SH_2.lnk em $PastaAtalhos" }
+if ($Atalho) { Plano "cria o atalho Local AI.lnk em $PastaAtalhos" }
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     Write-Host 'AVISO: o Node.js 22 ou mais novo nao esta no PATH; os adaptadores precisam dele.' -ForegroundColor Yellow
 }
@@ -201,7 +205,7 @@ $movido = $false
 try {
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Destino) | Out-Null
     if (Test-Path -LiteralPath $Destino) {
-        if (-not $versaoAtual) { Fail "$Destino existe mas nao parece uma instalacao do IA_SH_2 (sem desktop.exe). Nao vou mexer nela." }
+        if (-not $versaoAtual) { Fail "$Destino existe mas nao parece uma instalacao do Local AI (sem desktop.exe). Nao vou mexer nela." }
         if (Test-Path -LiteralPath $anterior) { Remove-Item -LiteralPath $anterior -Recurse -Force }
         Move-Item -LiteralPath $Destino -Destination $anterior
         $movido = $true
@@ -236,12 +240,12 @@ if ($Ferramentas) {
 
 if ($Atalho) {
     New-Item -ItemType Directory -Force -Path $PastaAtalhos | Out-Null
-    $lnk = Join-Path $PastaAtalhos 'IA_SH_2.lnk'
+    $lnk = Join-Path $PastaAtalhos 'Local AI.lnk'
     $sh = New-Object -ComObject WScript.Shell
     $s = $sh.CreateShortcut($lnk)
     $s.TargetPath = Join-Path $Destino 'desktop.exe'
     $s.WorkingDirectory = $Destino
-    $s.Description = 'IA_SH_2'
+    $s.Description = 'Local AI'
     $s.Save()
     Write-Host "Atalho: $lnk" -ForegroundColor Green
 }

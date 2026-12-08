@@ -73,7 +73,7 @@ pub fn paint(window: &tauri::WebviewWindow, dark: bool) -> Result<(), String> {
 }
 
 /// Tira o nome do app da barra (decisão do dono, 29/11): ela mostra só o ícone e os botões. O
-/// título da janela continua o mesmo, e a barra de tarefas e o Alt+Tab ainda mostram "IA_SH_2".
+/// título da janela continua o mesmo, e a barra de tarefas e o Alt+Tab ainda mostram "Local AI".
 #[cfg(windows)]
 fn hide_caption_text(hwnd: windows_sys::Win32::Foundation::HWND) {
     use windows_sys::Win32::UI::Controls::{

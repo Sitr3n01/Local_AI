@@ -1,6 +1,6 @@
 [package]
 name = "desktop"
-description = "App desktop do IA_SH_2 (Tauri)"
+description = "App desktop do Local AI (Tauri)"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

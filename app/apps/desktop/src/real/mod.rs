@@ -1,6 +1,6 @@
 //! Backend de verdade: liga `app-core`, `edge-client`, `memory` e `engines` à interface.
 //!
-//! - **Configurações**: `SettingsStore` em `%APPDATA%\IA_SH_2`; os avisos de leitura saem uma vez.
+//! - **Configurações**: `SettingsStore` em `%APPDATA%\app.local-ai.desktop`; os avisos de leitura saem uma vez.
 //! - **Árbitro**: um `ModeArbiter` para o app todo. Todo turno (chat ou agente) entra na fila,
 //!   espera o lease e o devolve ao terminar, cancelar ou falhar.
 //! - **Chat**: `edge-client` em streaming, com o histórico lido do `conversas.db`.
@@ -82,7 +82,7 @@ use crate::system::{StartupState, System, WindowsSystem};
 
 /// Se o lease demorar mais que isto, a fila é anunciada mesmo sem fila na frente
 /// (outro app está usando o servidor).
-/// Catálogo de papéis que acompanha o app; `%APPDATA%\IA_SH_2\modelos.toml` o substitui.
+/// Catálogo de papéis que acompanha o app; `modelos.toml` na pasta de dados o substitui.
 const SHIPPED_ROLES: &str = include_str!("../../modelos.toml");
 const ANNOUNCE_AFTER: Duration = Duration::from_millis(400);
 const PROBE_TTL: Duration = Duration::from_millis(1500);
@@ -122,7 +122,7 @@ impl From<&str> for RunError {
 
 /// Tudo de que o backend depende de fora; os testes trocam as peças por falsas.
 pub struct Deps {
-    /// Pasta das configurações e dos dados do app (`%APPDATA%\IA_SH_2`).
+    /// Pasta das configurações e dos dados do app (`%APPDATA%\app.local-ai.desktop`).
     pub data_dir: PathBuf,
     /// Arquivo do banco de memória.
     pub memory_db: PathBuf,
@@ -174,7 +174,7 @@ impl Deps {
             .collect();
         Ok(Self {
             memory_db: data_dir.join("memoria.db"),
-            pipe: pipe_path(&format!("ia-sh-2-memoria-{user}")),
+            pipe: pipe_path(&format!("local-ai-memoria-{user}")),
             inference_key: Arc::new(WindowsCredential::inference()),
             claude_key: Arc::new(WindowsCredential::claude_gateway()),
             gate: None,

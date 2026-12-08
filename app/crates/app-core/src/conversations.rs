@@ -366,9 +366,9 @@ fn load_attachments(conn: &Connection, id: &str, messages: &mut [StoredMessage])
 }
 
 impl ConversationStore {
-    /// Caminho padrão: `%APPDATA%\IA_SH_2\conversas.db`, ao lado do `settings.toml`.
+    /// Caminho padrão: `conversas.db` na pasta de dados do app, ao lado do `settings.toml`.
     pub fn default_path() -> Option<PathBuf> {
-        std::env::var_os("APPDATA").map(|p| PathBuf::from(p).join("IA_SH_2").join("conversas.db"))
+        crate::app_dirs::data_dir().map(|dir| dir.join("conversas.db"))
     }
 
     /// Abre o banco no caminho padrão.
@@ -959,7 +959,7 @@ mod tests {
             return;
         }
         let p = ConversationStore::default_path().unwrap();
-        assert!(p.ends_with(Path::new("IA_SH_2").join("conversas.db")));
+        assert!(p.ends_with(Path::new(crate::app_dirs::APP_ID).join("conversas.db")));
     }
 
     #[test]

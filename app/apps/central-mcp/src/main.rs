@@ -1,4 +1,4 @@
-//! Ponte MCP (stdio) da memória pessoal do IA_SH_2. Veja o `README.md` desta pasta.
+//! Ponte MCP (stdio) da memória pessoal do Local AI. Veja o `README.md` desta pasta.
 //!
 //! O stdout carrega só quadros MCP; avisos e erros vão para o stderr.
 

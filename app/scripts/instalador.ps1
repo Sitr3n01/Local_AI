@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Gera o instalador NSIS por usuario (sem administrador) do IA_SH_2 com o tauri-cli.
+  Gera o instalador NSIS por usuario (sem administrador) do Local AI com o tauri-cli.
 
 .DESCRIPTION
   Confere os pre-requisitos e, se tudo existir, roda:

@@ -165,9 +165,9 @@ impl SettingsStore {
         Self { dir: dir.into() }
     }
 
-    /// Diretório padrão: `%APPDATA%\IA_SH_2`.
+    /// Diretório padrão: `%APPDATA%pp.local-ai.desktop` ([`crate::app_dirs::data_dir`]).
     pub fn default_dir() -> Option<PathBuf> {
-        std::env::var_os("APPDATA").map(|p| PathBuf::from(p).join("IA_SH_2"))
+        crate::app_dirs::data_dir()
     }
 
     /// Armazena no diretório padrão.
@@ -664,7 +664,7 @@ reduced_motion = true
     #[test]
     fn diretorio_padrao_usa_appdata() {
         if let Some(dir) = SettingsStore::default_dir() {
-            assert!(dir.ends_with("IA_SH_2"));
+            assert!(dir.ends_with(crate::app_dirs::APP_ID));
         }
     }
 }

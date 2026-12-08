@@ -4,7 +4,7 @@
 # "chat", "agent" ou "both". A PRIMEIRA regra que casa vale, então as restritivas vêm antes.
 # Um id sem regra é só de chat: o modo agente nunca oferece um modelo sem classificação.
 #
-# Para mudar, copie este arquivo para %APPDATA%\IA_SH_2\modelos.toml e edite lá: se a cópia
+# Para mudar, copie este arquivo para %APPDATA%\app.local-ai.desktop\modelos.toml e edite lá: se a cópia
 # existir, ela substitui este arquivo por inteiro.
 # Classificação do dono em 2026-11-28; em 2026-12-03 saíram os Qwen 3.x, o Inkling e o Gemma 26B,
 # e entrou o Qwen 4 35B-A3B. Em 2026-12-08 o dono fixou o elenco definitivo: Gemma 4 12B QAT (o

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "IA_SH_2",
+  "productName": "Local AI",
   "version": "1.0.1",
-  "identifier": "app.ia-sh-2.desktop",
+  "identifier": "app.local-ai.desktop",
   "build": {
     "frontendDist": "./ui"
   },
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "IA_SH_2",
+        "title": "Local AI",
         "url": "painel.html",
         "width": 1280,
         "height": 820,

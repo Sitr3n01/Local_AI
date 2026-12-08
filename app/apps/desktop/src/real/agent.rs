@@ -616,7 +616,7 @@ pub(super) fn session_title(text: &str) -> String {
         .find(|line| !line.is_empty())
         .unwrap_or_default();
     if first.is_empty() {
-        return "Conversa do IA_SH_2".into();
+        return "Conversa do Local AI".into();
     }
     if first.chars().count() <= SESSION_TITLE_CHARS {
         return first;
@@ -1272,7 +1272,7 @@ mod tests {
             session_title("\n  crie   o arquivo\nsegunda linha"),
             "crie o arquivo"
         );
-        assert_eq!(session_title("   \n\t"), "Conversa do IA_SH_2");
+        assert_eq!(session_title("   \n\t"), "Conversa do Local AI");
         let long = "á".repeat(80);
         let title = session_title(&long);
         assert_eq!(title.chars().count(), SESSION_TITLE_CHARS);

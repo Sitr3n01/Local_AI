@@ -202,7 +202,7 @@ plugin_sharing = false
 apps = false
 
 [model_providers.{provider}]
-name = "IA_SH_2"
+name = "Local AI"
 base_url = "{base}"
 env_key = "{key_env}"
 wire_api = "responses"

@@ -1,4 +1,4 @@
-//! Preferências por modelo e por modo, em `%APPDATA%\IA_SH_2\model-prefs.toml`.
+//! Preferências por modelo e por modo, em `model-prefs.toml` na pasta de dados do app.
 //!
 //! O arquivo guarda só as sobrescritas do usuário; os padrões vêm sempre do servidor. A leitura é
 //! tolerante: um campo inválido (tipo errado, fora da faixa, nível ou degrau desconhecido) cai
@@ -115,7 +115,7 @@ impl ModelPrefsStore {
         Self { dir: dir.into() }
     }
 
-    /// Armazena no diretório padrão (`%APPDATA%\IA_SH_2`), o mesmo das configurações.
+    /// Armazena no diretório padrão, o mesmo das configurações.
     pub fn at_default_dir() -> Result<Self> {
         let dir = crate::settings::SettingsStore::default_dir()
             .ok_or_else(|| anyhow!("APPDATA não está definido."))?;
@@ -708,8 +708,9 @@ mod tests {
     fn default_dir_is_the_settings_dir() {
         if let Ok(store) = ModelPrefsStore::at_default_dir() {
             assert!(
-                store.path().ends_with("IA_SH_2/model-prefs.toml")
-                    || store.path().ends_with("IA_SH_2\\model-prefs.toml")
+                store
+                    .path()
+                    .ends_with(Path::new(crate::app_dirs::APP_ID).join("model-prefs.toml"))
             );
         }
     }

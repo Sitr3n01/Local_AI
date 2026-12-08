@@ -1,6 +1,6 @@
 [package]
 name = "app-core"
-description = "Núcleo do IA_SH_2: árbitro de modos e configurações"
+description = "Núcleo do Local AI: árbitro de modos, configurações e pastas de dados"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

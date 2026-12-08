@@ -1,4 +1,4 @@
-//! O IA_SH_2 na bandeja do Windows (área de notificação, ao lado do relógio).
+//! O Local AI na bandeja do Windows (área de notificação, ao lado do relógio).
 //!
 //! Um ícone abre a central do servidor (`ui/bandeja.html`) numa janela flutuante perto dele,
 //! como a bandeja do próprio servidor (`cia-tray`), no design do app:
@@ -39,13 +39,13 @@ pub struct TrayState {
 pub fn install(app: &tauri::App) -> tauri::Result<()> {
     app.manage(TrayState::default());
     build_window(app.handle())?;
-    let open = MenuItem::with_id(app, "abrir", "Abrir o IA_SH_2", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "abrir", "Abrir o Local AI", true, None::<&str>)?;
     let server = MenuItem::with_id(app, "servidor", "Painel do servidor", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "sair", "Sair", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &server, &separator, &quit])?;
-    let mut builder = TrayIconBuilder::with_id("ia-sh-2")
-        .tooltip("IA_SH_2 · servidor local")
+    let mut builder = TrayIconBuilder::with_id("local-ai")
+        .tooltip("Local AI · servidor local")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -77,7 +77,7 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
 
 fn build_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("bandeja.html".into()))
-        .title("IA_SH_2 · servidor")
+        .title("Local AI · servidor")
         .inner_size(WIDTH, HEIGHT)
         .resizable(false)
         .decorations(false)

@@ -14,11 +14,11 @@ Baixa do registro do npm: rode quando o dono pedir. Precisa do Node.js 22 ou mai
 Instala em .tools, na raiz do repositório (onde o app procura em desenvolvimento).
 
 .EXAMPLE
-.\scripts\instalar-ferramentas.ps1 -Destino dist\IA_SH_2\.tools
+.\scripts\instalar-ferramentas.ps1 -Destino dist\Local_AI\.tools
 Instala ao lado do app empacotado.
 
 .EXAMPLE
-.\scripts\instalar-ferramentas.ps1 -Destino "$env:APPDATA\IA_SH_2\tools"
+.\scripts\instalar-ferramentas.ps1 -Destino "$env:APPDATA\app.local-ai.desktop\tools"
 Instala onde o app instalado (em %LOCALAPPDATA%\Programs) procura os adaptadores. Sem baixar de
 novo, o `atualizar.ps1 -Ferramentas` espelha o .tools do repositório para lá.
 #>

@@ -1,5 +1,5 @@
 /*
- * IA_SH_2 dentro do Llama Chat: a moldura é do app (decisão do dono, 05/12).
+ * O Local AI dentro do Llama Chat: a moldura é do app (decisão do dono, 05/12).
  * As regras ficam fora de camada (@layer): vencem as do Tailwind do Llama Chat sem `!important`.
  * As variáveis --ahri-* vêm de ahri-tema.css, gerado do ui/ahri.css pelo build.rs.
  */

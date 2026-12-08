@@ -1,6 +1,6 @@
 "use strict";
 /*
- * IA_SH_2 dentro do Llama Chat. Roda antes da interface dele (script comum no <head>):
+ * O Local AI dentro do Llama Chat. Roda antes da interface dele (script comum no <head>):
  * - o tema segue o do app (?tema=claro|escuro e as mensagens da janela do app);
  * - na primeira visita, a pesquisa na web pelo Exa fica ligada (MCP direto do navegador);
  * - as conversas do Llama Chat (IndexedDB) são copiadas para o conversas.db do app;

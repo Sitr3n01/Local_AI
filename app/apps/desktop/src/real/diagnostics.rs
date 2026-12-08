@@ -36,7 +36,7 @@ fn item(id: &str, label: &str, ok: bool, detail: String, agent_only: bool) -> Di
 
 /// O comando que instala os adaptadores presos: o script do repositório, quando a pasta
 /// `.tools` mora nele.
-/// Fora do repositório (o app instalado procura em `%APPDATA%\IA_SH_2\tools`), o comando roda na
+/// Fora do repositório (o app instalado procura em `tools`, na pasta de dados), o comando roda na
 /// pasta do repositório e instala onde o app procura.
 fn tools_command(tools_dir: &Path) -> String {
     match tools_dir
@@ -192,7 +192,7 @@ pub(super) fn items(input: &Inputs<'_>) -> Vec<DiagnosticItem> {
             format!("Nas versões presas ({}).", versions.join(" e "))
         } else {
             format!(
-                "Faltam ou estão em outra versão na pasta .tools: {}. O comando, rodado na pasta do repositório do IA_SH_2, instala as versões presas, baixando do npm.",
+                "Faltam ou estão em outra versão na pasta .tools: {}. O comando, rodado na pasta app do repositório do Local AI, instala as versões presas, baixando do npm.",
                 off.join("; ")
             )
         },

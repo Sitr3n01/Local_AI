@@ -15,7 +15,7 @@ members = [
 edition = "2024"
 version = "1.0.1"
 license = "Apache-2.0"
-repository = "https://github.com/Sitr3n01/IA_SH_2"
+repository = "https://github.com/Sitr3n01/Local_AI"
 publish = false
 rust-version = "1.88"
 

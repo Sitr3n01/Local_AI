@@ -1,4 +1,4 @@
-//! IA_SH_2: casca desktop (Tauri 2) da interface Pergaminho.
+//! Local AI: casca desktop (Tauri 2) da interface Pergaminho.
 //!
 //! A interface estática fica em `ui/`; os comandos em `commands.rs` falam com um
 //! [`backend::Backend`]. Por padrão o backend é o [`real::RealBackend`]; com `IA_SH_DEMO=1` o app
@@ -21,12 +21,49 @@ use std::sync::Arc;
 
 use commands::SharedBackend;
 
+/// O modo de demonstração (`IA_SH_DEMO=1`): dados de mentira, sem rede e sem gravar nada.
+fn demo_mode() -> bool {
+    std::env::var_os("IA_SH_DEMO").is_some_and(|v| v == "1")
+}
+
+/// Muda as pastas do nome antigo (IA_SH_2) para as do Local AI antes de abrir qualquer banco ou
+/// janela (`app_core::app_dirs`). No modo de demonstração só a do WebView2 muda, porque ele não
+/// usa a pasta de dados. Se uma pasta estiver presa (o app antigo aberto), o app avisa e fecha:
+/// abrir com uma pasta vazia esconderia as conversas e a memória.
+fn migrate_dirs(demo: bool) {
+    if let Err(message) = app_core::app_dirs::migrate_user_dirs(!demo) {
+        fatal(&message);
+        std::process::exit(1);
+    }
+}
+
+#[cfg(windows)]
+fn fatal(message: &str) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
+    let text: Vec<u16> = message.encode_utf16().chain(Some(0)).collect();
+    let title: Vec<u16> = "Local AI".encode_utf16().chain(Some(0)).collect();
+    // SAFETY: os dois textos terminam em zero e vivem até a caixa fechar; sem janela dona.
+    unsafe {
+        MessageBoxW(
+            std::ptr::null_mut(),
+            text.as_ptr(),
+            title.as_ptr(),
+            MB_OK | MB_ICONERROR,
+        );
+    }
+}
+
+#[cfg(not(windows))]
+fn fatal(message: &str) {
+    eprintln!("{message}");
+}
+
 /// Escolhe o backend: real, ou demonstração com `IA_SH_DEMO=1`.
 fn build_backend() -> SharedBackend {
-    if std::env::var_os("IA_SH_DEMO").is_some_and(|v| v == "1") {
+    if demo_mode() {
         return Arc::new(demo::DemoBackend::new());
     }
-    let deps = real::Deps::production().expect("não foi possível preparar o IA_SH_2");
+    let deps = real::Deps::production().expect("não foi possível preparar o Local AI");
     let backend = real::RealBackend::new(deps);
     let memory = backend.clone();
     tauri::async_runtime::spawn(async move {
@@ -45,6 +82,7 @@ fn build_backend() -> SharedBackend {
 }
 
 fn main() {
+    migrate_dirs(demo_mode());
     let backend = build_backend();
     let on_exit = Arc::clone(&backend);
     let on_launch = Arc::clone(&backend);
@@ -144,10 +182,25 @@ fn main() {
             commands::tray_hide,
         ])
         .build(tauri::generate_context!())
-        .expect("falha ao iniciar o IA_SH_2")
+        .expect("falha ao iniciar o Local AI")
         .run(move |_app, event| {
             if let tauri::RunEvent::Exit = event {
                 tauri::async_runtime::block_on(on_exit.shutdown());
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    /// O identificador do Tauri dá nome à pasta do WebView2; a pasta de dados usa o mesmo
+    /// (`app_core::app_dirs`). Os dois precisam andar juntos, senão a migração muda uma pasta e o
+    /// WebView2 abre outra.
+    #[test]
+    fn the_tauri_identifier_is_the_data_folder_name() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(conf["identifier"], app_core::app_dirs::APP_ID);
+        assert_eq!(conf["productName"], "Local AI");
+        assert_eq!(conf["app"]["windows"][0]["title"], "Local AI");
+    }
 }

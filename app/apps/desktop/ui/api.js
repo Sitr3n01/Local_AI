@@ -131,7 +131,7 @@
   const demoAgentAnswer = "Vou conferir a organização do projeto e validar os testes. Antes de executar um comando, peço a sua permissão.";
   const demoCancelled = new Set();
   let demoPermissionWait = null; // a rodada do agente espera a resposta do pedido de permissão
-  const demoProjectFolders = new Map([[1, "C:\\Users\\você\\Documents\\IA_SH_2"]]); // pasta de cada projeto, só em RAM
+  const demoProjectFolders = new Map([[1, "C:\\Users\\você\\Documents\\Local_AI"]]); // pasta de cada projeto, só em RAM
   /* O diagnóstico e a abertura com o Windows, de mentira: faltam os adaptadores, e a pasta padrão
      vem das configurações (o "Escolher…" do diagnóstico a resolve). */
   const demoStartup = { withWindows: false, oldTray: true };
@@ -147,7 +147,7 @@
       item("opencode", "OpenCode", true, "Encontrado em C:\\Users\\você\\AppData\\Roaming\\npm\\opencode.exe.", true),
       item("adapters", "Adaptadores do Claude e do Codex", false,
         "Faltam ou estão em outra versão na pasta .tools: claude-agent-acp 0.113.0; codex-acp 2.12.1. O comando instala as versões presas, baixando do npm.",
-        true, { kind: "command", command: "& \"C:\\Users\\você\\IA_SH_2\\scripts\\instalar-ferramentas.ps1\"" }),
+        true, { kind: "command", command: "& \"C:\\Users\\você\\Local_AI\\app\\scripts\\instalar-ferramentas.ps1\"" }),
       item("bridge", "Ponte de memória", true, "central-mcp.exe ao lado do app.", true),
       workdir
         ? item("workdir", "Pasta de trabalho do agente", true, workdir + ".", true)
@@ -472,7 +472,7 @@
     if (agent && req.permissionMode !== "full") {
       onEvent({ type: "permissionRequest", id: "demo-permission", title: "Posso executar este comando?",
         command: "cargo test --workspace", description: "Executa os testes do projeto.",
-        who: "OpenCode · no projeto IA_SH_2" });
+        who: "OpenCode · no projeto Local_AI" });
       await new Promise(resolve => { demoPermissionWait = resolve; });
     } else if (/mem[óo]ria/i.test(req.text)) {
       onEvent({ type: "memoryGrantRequest", id: "demo-memory", scopes: ["profile", "projects"],
@@ -493,7 +493,7 @@
     ],
     projects: [
       { id: 2, name: "Horta em casa", summary: "Canteiros na varanda, com ervas e temperos.", updatedAt: demoStamp },
-      { id: 1, name: "IA_SH_2", summary: "App desktop para conversar com modelos locais e agentes.", updatedAt: demoStamp }
+      { id: 1, name: "Local_AI", summary: "App desktop para conversar com modelos locais e agentes.", updatedAt: demoStamp }
     ],
     memories: [
       { id: 3, projectId: 1, title: "Decisão sobre a interface", body: "A interface segue o visual Ahri: vidro e tons neutros.", tags: "interface decisão", createdAt: demoStamp, updatedAt: demoStamp },

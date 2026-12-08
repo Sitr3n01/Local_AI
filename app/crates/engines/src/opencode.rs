@@ -102,7 +102,7 @@ pub fn config_for_mode(model: &ProviderModel, mode: PermissionMode) -> Value {
         "provider": {
             PROVIDER_ID: {
                 "npm": "@ai-sdk/openai-compatible",
-                "name": "IA_SH_2",
+                "name": "Local AI",
                 "options": {
                     "baseURL": model.base_url,
                     "apiKey": model.api_key,

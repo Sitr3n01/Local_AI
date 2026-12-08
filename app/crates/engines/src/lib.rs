@@ -1,4 +1,4 @@
-//! Motores de agente do IA_SH_2.
+//! Motores de agente do Local AI.
 //!
 //! Hoje: o executor ACP genérico ([`acp`]) e o lançador do OpenCode ([`opencode`]).
 //! Claude (`claude-agent-acp`), Codex (`codex-acp`) e Hermes entram pelo mesmo executor.

@@ -1,22 +1,22 @@
 <#
 .SYNOPSIS
-  Monta dist\IA_SH_2\ com o app, a ponte da memoria e os adaptadores Node.
+  Monta dist\Local_AI\ com o app, a ponte da memoria e os adaptadores Node.
 
 .DESCRIPTION
   1. Compila em release `desktop` e `central-mcp` (respeita CARGO_TARGET_DIR, se definido).
-  2. Copia desktop.exe, central-mcp.exe e modelos.toml para dist\IA_SH_2\.
-  3. Copia .tools\ para dist\IA_SH_2\.tools\ (o app procura ali; ~1 GB, o claude.exe tem ~400 MB).
+  2. Copia desktop.exe, central-mcp.exe e modelos.toml para dist\Local_AI\.
+  3. Copia .tools\ para dist\Local_AI\.tools\ (o app procura ali; ~1 GB, o claude.exe tem ~400 MB).
 
   Nao baixa nada e so escreve dentro de dist\. Sai com codigo diferente de zero se algo faltar.
 
 .PARAMETER SkipTools
-  Pula a copia de .tools (o app ainda acha os adaptadores por IA_SH_TOOLS ou %APPDATA%\IA_SH_2\tools).
+  Pula a copia de .tools (o app ainda acha os adaptadores por IA_SH_TOOLS ou %APPDATA%\app.local-ai.desktop\tools).
 
 .PARAMETER SkipBuild
   Nao compila; usa os binarios release que ja existem.
 
 .PARAMETER Out
-  Pasta de saida. Padrao: dist\IA_SH_2 na raiz do repositorio.
+  Pasta de saida. Padrao: dist\Local_AI na raiz do repositorio.
 
 .EXAMPLE
   .\scripts\empacotar.ps1
@@ -41,7 +41,7 @@ function Fail([string]$msg, [int]$code = 1) {
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Set-Location $root
 
-if ([string]::IsNullOrWhiteSpace($Out)) { $Out = Join-Path $root 'dist\IA_SH_2' }
+if ([string]::IsNullOrWhiteSpace($Out)) { $Out = Join-Path $root 'dist\Local_AI' }
 $distRoot = Join-Path $root 'dist'
 $Out = [System.IO.Path]::GetFullPath($Out)
 if (-not $Out.StartsWith($distRoot + '\', [System.StringComparison]::OrdinalIgnoreCase)) {

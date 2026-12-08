@@ -1,5 +1,6 @@
-//! Núcleo do IA_SH_2: árbitro de modos e configurações.
+//! Núcleo do Local AI: árbitro de modos, configurações e as pastas de dados.
 
+pub mod app_dirs;
 pub mod arbiter;
 pub mod conversations;
 pub mod model_prefs;
