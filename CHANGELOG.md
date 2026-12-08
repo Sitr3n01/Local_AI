@@ -7,6 +7,29 @@ pre-releases (`2.0.0-canary.N`).
 
 ## [Unreleased]
 
+### Changed
+
+- The owner's definitive roster of 2026-12-08 (`docs/MODEL_PROMOTION.md`):
+  Gemma 4 12B QAT, Qwen 4 35B-A3B and gpt-oss 20B, with the profiles the
+  2026-12-03 and 2026-12-08 GPU campaigns measured.
+  - Qwen 4: both files move to a new runtime, `amd-rocm-b13042-mix` (the
+    Unsloth `b13042-mix-4eb7550` ROCm gfx120X release), and `amd-rocm-b12973`
+    is retired, because the official b12973 zip has no `hipblas.dll` and lists
+    no GPU. At 32k and 128k, KV is q8_0 and 24 (IQ1_M) or 30 (IQ3_XXS) of the
+    40 expert layers stay on the CPU; from 256k all of them do. The IQ3_XXS
+    loses its 1M tier, which paged into shared memory on load; the IQ1_M keeps
+    it as experimental. Every tier carries measured envelopes, or envelopes
+    bounded by a larger measured tier, in place of the estimates (the 1M was
+    12.75 GiB against an estimated 11.9; the 512k commit 9.5 GiB against 6.0).
+    `reasoning` is declared.
+  - gpt-oss: the 32k tier carries its measured envelope and becomes the
+    ceiling; the 128k tier, which paged on 2026-12-03, is experimental until
+    measured. `reasoning` is declared, and the `high` effort moves to
+    experimental: it spent the whole budget reasoning without an answer.
+  - Gemma 4 12B QAT is unchanged: its measured tiers already hold.
+  - The client catalogs follow (reasoning for OpenCode, gpt-oss's 32k window),
+    and the gpt-oss `cia` golden is renamed `gptoss-reasoning-32k`.
+
 ### Added
 
 - Vision, as a mechanism (ADR 0029). A profile may declare its projector,

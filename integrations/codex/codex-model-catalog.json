@@ -57,7 +57,7 @@
                    },
                    {
                        "slug":  "gptoss-20b-mxfp4-128k",
-                       "display_name":  "CIA Local - gpt-oss 20B | MXFP4 | 128k context",
+                       "display_name":  "CIA Local - gpt-oss 20B | MXFP4 | 32k context",
                        "description":  "Explicit local-only model served from this machine. No cloud fallback.",
                        "default_reasoning_level":  "medium",
                        "supported_reasoning_levels":  [
@@ -97,10 +97,10 @@
                                              },
                        "supports_parallel_tool_calls":  false,
                        "supports_image_detail_original":  false,
-                       "context_window":  131072,
-                       "max_context_window":  131072,
+                       "context_window":  32768,
+                       "max_context_window":  32768,
                        "comp_hash":  "cia-local-v2-gptoss-20b-mxfp4-128k",
-                       "effective_context_window_percent":  87,
+                       "effective_context_window_percent":  71,
                        "experimental_supported_tools":  [
 
                                                         ],

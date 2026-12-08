@@ -141,6 +141,8 @@ func TestRepositoryManifestExposesCanaryModels(t *testing.T) {
 	// The owner's roster of 2026-12-04 retired the Qwen 3.6 and 3.8 profiles,
 	// HauhauCS, Swift, byteshape and the Gemma 26B (their files were deleted), and
 	// added the two Qwen 4 35B-A3B files as candidates on the b12973 runtime.
+	// The definitive roster of 2026-12-08 moved them to the b13042 mix, because
+	// the b12973 release ships without hipblas and never sees the GPU.
 	want := []string{
 		"gemma4-12b-qat-ud-q4xl-256k",
 		"gptoss-20b-mxfp4-128k",

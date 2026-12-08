@@ -14,7 +14,56 @@ Every candidate records:
 
 Missing resource values or untested capabilities remain `null`/`false`; they must not be inferred from a model card.
 
+## Definitive roster (2026-12-08)
+
+The project owner fixed the product roster to the Gemma 4 12B QAT, the Qwen 4
+35B-A3B and gpt-oss 20B. It supersedes the 2026-10-01 scope below, whose four
+profiles are retired. As then, "definitive" names the roster; `state` and the
+capabilities still record the evidence of each profile.
+
+| Profile | Role | State | Evidence |
+|---|---|---|---|
+| `gemma4-12b-qat-ud-q4xl-256k` | public model, default for chat and agent | `enabled` | live app run through the edge on 2026-12-08 (chat, and the agent in OpenCode, Claude Agent and Codex): 22 passed, 0 failed, 6 inconclusive on the model's own choices; quality 16/16 at 32k (2026-12-03) |
+| `qwen4-35b-a3b-iq3xxs-512k` | long context, quality | `candidate` | contracts 9/9, quality 14/16, retention 12/12 at 512k, measured envelopes (2026-12-08); the agent run through the edge waits for this runtime to be deployed |
+| `qwen4-35b-a3b-iq1m-512k` | long context, faster, the only 1M tier | `candidate` | contracts 9/9, quality 13/16, retention 12/12 at 256k, 512k and 1M (2026-12-08) |
+| `gptoss-20b-mxfp4-128k` | alternative for chat and agent | `candidate` | contracts 8/8, quality 12/16 and retention at 16k (2026-12-03); its 128k tier paged into shared memory and is experimental until measured |
+
+- **Runtime:** both Qwen 4 files move to `amd-rocm-b13042-mix`, the Unsloth
+  `b13042-mix-4eb7550` ROCm gfx120X release (build 13042, commit `68f578885`).
+  The official b12973 ROCm 10.0 zip ships without `hipblas.dll` and lists no GPU,
+  so `amd-rocm-b12973` is retired. Gemma and gpt-oss keep the runtimes they were
+  measured on.
+- **Envelopes:** the Qwen 4 tiers carry the worst process VRAM, working set and
+  commit increase measured on 2026-12-08 with a quiet desktop (about 1.5 GiB of
+  dedicated memory at idle). Each 32k tier, and the IQ3_XXS 256k tier, is
+  `estimated` from the larger measured tier with the same placement, which bounds
+  it from above. The measured 1M tier (12.75 GiB) is above the live budget that
+  `usable_vram_mib` grants today, so admission refuses it until that ceiling is
+  remeasured: in the expert-split campaign the adapter reached 13.7 GiB
+  dedicated without paging.
+- **Expert placement:** at 32k and 128k the IQ1_M keeps 24 of 40 expert layers
+  on the CPU (35 t/s, against 25 with all of them) and the IQ3_XXS keeps 30
+  (28 t/s against 24), with KV q8_0; from 256k every expert layer is on the CPU.
+  Differing KV types forfeit a future slot restore across those tier changes
+  (ADR 0024); today a tier change reloads either way.
+- **Capabilities declared from evidence on this date:** `reasoning` for both
+  Qwen 4 files (`reasoning_content` in 14 of 14 and 11 of 14 qualification
+  requests) and for gpt-oss (15 of 15 on 2026-12-03, and at the low and medium
+  efforts of the reasoning probe). gpt-oss's `high` effort is experimental: in
+  that probe it spent the whole 8192-token budget reasoning and gave no answer.
+- **Still false:** `structured_output` (the `json` suite asks for JSON in the
+  prompt and does not exercise `response_format`), `function_calling` (needs the
+  round trip through `internal/edge/namespace.go`), `vision` (needs the
+  projector contract) and `responses`.
+- The Gemma 12B Uncensored and Coding-Monkey stay canary candidates outside the
+  roster.
+
+The measurements are in the IA_SH_2 repository, `docs/RESULTADOS-FASE-3.md`
+and `docs/RESULTADOS-G1-20261203.md`.
+
 ## Definitive roster and acceptance decision (2026-10-01)
+
+Superseded by the roster of 2026-12-08 above; kept as the record of that review.
 
 The project owner fixed the scope to the four deployed canary profiles:
 `gemma4-12b-qat-ud-q4xl-256k`, `qwen38-27b-deep-32k`,
@@ -233,7 +282,7 @@ runtime — or it measures nothing.
 
 ## Current status
 
-- The four definitive profiles above are the active roster. Retired entries
+- The profiles of the 2026-12-08 roster above are the active roster. Retired entries
   retain provenance and are excluded from deployment and generated client lists.
   Each active profile remains subject to its declared capabilities and live
   capacity; a fixed roster does not authorize a silent model substitution.

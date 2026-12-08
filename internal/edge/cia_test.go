@@ -20,7 +20,7 @@ var goldenFamilies = []struct{ file, id string }{
 	{"qwen38-single-tier", "qwen38-27b-deep-32k"},
 	{"qwen36-light-budget", "qwen36-35b-a3b-huge-256k"},
 	{"gemma4-light-experimental-1m", "gemma4-12b-qat-ud-q4xl-256k"},
-	{"gptoss-unqualified", "gptoss-20b-mxfp4-128k"},
+	{"gptoss-reasoning-32k", "gptoss-20b-mxfp4-128k"},
 	{"gemma4-coding-monkey-thinking-off", "gemma4-12b-coding-monkey-q4km"},
 	{"gemma4-agentic-agent-only", "gemma4-26b-a4b-agentic-iq3m-128k"},
 }

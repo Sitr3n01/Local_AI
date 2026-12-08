@@ -3,7 +3,7 @@
   "weight_class": "light",
   "context": {
     "default": "auto",
-    "auto_ceiling": "128k",
+    "auto_ceiling": "32k",
     "tiers": [
       {
         "name": "32k",
@@ -18,27 +18,32 @@
         "tokens": 131072,
         "max_output_tokens": 8192,
         "compact_threshold_tokens": 114688,
-        "experimental": false,
-        "admissible": true
+        "experimental": true,
+        "admissible": false
       }
     ]
   },
   "reasoning": {
-    "qualified": false,
+    "qualified": true,
     "thinking_toggle": false,
-    "effort_levels": []
+    "effort_levels": [
+      "low",
+      "medium",
+      "high"
+    ]
   },
   "modes": {
     "chat": {
-      "thinking": "off",
+      "thinking": "on",
       "effort": {
         "default": "low",
         "selectable": [
           "low",
-          "medium",
-          "high"
+          "medium"
         ],
-        "experimental": []
+        "experimental": [
+          "high"
+        ]
       },
       "set": "default",
       "sampling": {
@@ -47,15 +52,16 @@
       }
     },
     "agent": {
-      "thinking": "off",
+      "thinking": "on",
       "effort": {
         "default": "medium",
         "selectable": [
           "low",
-          "medium",
-          "high"
+          "medium"
         ],
-        "experimental": []
+        "experimental": [
+          "high"
+        ]
       },
       "set": "default",
       "sampling": {

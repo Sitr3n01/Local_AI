@@ -25,12 +25,12 @@
                                                                                                            }
                                                                                              },
                                                              "gptoss-20b-mxfp4-128k":  {
-                                                                                           "name":  "gpt-oss 20B | MXFP4 | 128k context",
+                                                                                           "name":  "gpt-oss 20B | MXFP4 | 32k context",
                                                                                            "tool_call":  false,
-                                                                                           "reasoning":  false,
+                                                                                           "reasoning":  true,
                                                                                            "attachment":  false,
                                                                                            "limit":  {
-                                                                                                         "context":  131072,
+                                                                                                         "context":  32768,
                                                                                                          "output":  8192
                                                                                                      }
                                                                                        },
@@ -57,7 +57,7 @@
                                                              "qwen4-35b-a3b-iq3xxs-512k":  {
                                                                                                "name":  "Qwen 4 35B-A3B | UD-IQ3_XXS | 512k context",
                                                                                                "tool_call":  false,
-                                                                                               "reasoning":  false,
+                                                                                               "reasoning":  true,
                                                                                                "attachment":  false,
                                                                                                "limit":  {
                                                                                                              "context":  524288,
@@ -67,7 +67,7 @@
                                                              "qwen4-35b-a3b-iq1m-512k":  {
                                                                                              "name":  "Qwen 4 35B-A3B | UD-IQ1_M | 512k context",
                                                                                              "tool_call":  false,
-                                                                                             "reasoning":  false,
+                                                                                             "reasoning":  true,
                                                                                              "attachment":  false,
                                                                                              "limit":  {
                                                                                                            "context":  524288,

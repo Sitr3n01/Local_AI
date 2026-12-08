@@ -518,8 +518,8 @@ func TestShapeEffortAsReasoningBudget(t *testing.T) {
 // Qwen 4 reads its effort as a top-level reasoning_effort field: llama.cpp
 // answers 500 when it travels only inside chat_template_kwargs. Thinking still
 // travels through the template's enable_thinking key. The card is the
-// repository's, with reasoning forced on because the candidate has not passed
-// its reasoning contract yet.
+// repository's; reasoning is forced on so the cases do not depend on the
+// manifest's capability flag.
 func TestShapeEffortAsTopLevelField(t *testing.T) {
 	const qwen4 = "qwen4-35b-a3b-iq3xxs-512k"
 	on := boolPtr(true)
