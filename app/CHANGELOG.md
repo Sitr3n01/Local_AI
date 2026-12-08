@@ -2,6 +2,13 @@
 
 Formato livre, do mais novo para o mais antigo. Datas em dia/mês de 2026.
 
+## Não lançado
+
+O app e o servidor num repositório só (pedido do dono, 08/12).
+
+- **Local_AI:** o IA_SH_2 entrou no repositório do servidor, renomeado para `Sitr3n01/Local_AI`. O app fica em `app/`, com o histórico inteiro; o servidor, em `server/`. O CI do app roda em `app/`, e as versões do app passam a ter a tag `app-v*` (a 1.0.0 e a 1.0.1 ganharam `app-v1.0.0` e `app-v1.0.1`).
+- **A noite de testes** acha o servidor em `server/`, ao lado do app, e só olha a própria pasta para mudanças sem commit.
+
 ## 1.0.1 (07/12)
 
 O ícone nítido nos tamanhos pequenos (pedido do dono, 07/12).

@@ -9,6 +9,13 @@ pre-releases (`2.0.0-canary.N`).
 
 ### Changed
 
+- The server joined the desktop app in one repository, `Sitr3n01/Local_AI`
+  (formerly `local-ai-provider`). Everything moved under `server/`, unchanged and
+  with its history; the CI, release and CodeQL workflows run there, and server
+  releases are tagged `server-v*` (the app is tagged `app-v*`). The Go module is
+  now `github.com/Sitr3n01/Local_AI/server`. `Release.ps1` checks only the
+  server's own folder for uncommitted changes, so pending app work does not mark
+  a server release dirty.
 - The owner's definitive roster of 2026-12-08 (`docs/MODEL_PROMOTION.md`):
   Gemma 4 12B QAT, Qwen 4 35B-A3B and gpt-oss 20B, with the profiles the
   2026-12-03 and 2026-12-08 GPU campaigns measured.

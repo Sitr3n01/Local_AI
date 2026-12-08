@@ -5,20 +5,20 @@ body:
   - type: markdown
     attributes:
       value: |
-        Security vulnerabilities are **not** reported here — use [private reporting](https://github.com/Sitr3n01/local-ai-provider/security/advisories/new).
+        Security vulnerabilities are **not** reported here — use [private reporting](https://github.com/Sitr3n01/Local_AI/security/advisories/new).
         Use synthetic data only. Never paste prompts, responses, headers, tokens, credentials, or private paths.
   - type: dropdown
     id: component
     attributes:
       label: Component
       options:
+        - Desktop app (app/): chat, agent, memory, tray or installer
         - cia-edge (data or control plane)
         - cia-supervisor
-        - cia-tray (IA Local)
         - cia-monitor
         - cia-mcp, cia-mcp-inference or cia-mcp-admin
         - cia-credential
-        - Deployment scripts (scripts/v2)
+        - Deployment scripts (server/scripts/v2)
         - Model manifest or promotion gate
         - Documentation
         - Other

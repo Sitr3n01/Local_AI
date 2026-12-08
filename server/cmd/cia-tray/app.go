@@ -9,12 +9,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Sitr3n01/local-ai-provider/internal/claudedesktop"
-	"github.com/Sitr3n01/local-ai-provider/internal/credential"
-	"github.com/Sitr3n01/local-ai-provider/internal/mcpadmin"
-	"github.com/Sitr3n01/local-ai-provider/internal/mcpserver"
-	"github.com/Sitr3n01/local-ai-provider/internal/panel"
-	"github.com/Sitr3n01/local-ai-provider/internal/trayui"
+	"github.com/Sitr3n01/Local_AI/server/internal/claudedesktop"
+	"github.com/Sitr3n01/Local_AI/server/internal/credential"
+	"github.com/Sitr3n01/Local_AI/server/internal/mcpadmin"
+	"github.com/Sitr3n01/Local_AI/server/internal/mcpserver"
+	"github.com/Sitr3n01/Local_AI/server/internal/panel"
+	"github.com/Sitr3n01/Local_AI/server/internal/trayui"
 )
 
 // gatewayProbeInterval spaces out the Claude gateway check. The flyout

@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Sitr3n01/local-ai-provider/internal/adminpipe"
+	"github.com/Sitr3n01/Local_AI/server/internal/adminpipe"
 )
 
 // The monitor exposes three mutations: switch to a model, unload the loaded

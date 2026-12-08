@@ -4,7 +4,7 @@
 version: 2
 updates:
   - package-ecosystem: gomod
-    directory: /
+    directory: /server
     schedule:
       interval: weekly
       day: monday
@@ -29,11 +29,24 @@ updates:
 
   # Lint and DOM-test tooling for the monitor page; nothing here is shipped.
   - package-ecosystem: npm
-    directory: /frontend
+    directory: /server/frontend
     schedule:
       interval: monthly
     groups:
       monitor-tooling:
+        patterns: ["*"]
+    commit-message:
+      prefix: chore
+      include: scope
+
+  # The desktop app. Cargo.lock pins every crate; updates still pass app-ci.
+  - package-ecosystem: cargo
+    directory: /app
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      cargo:
         patterns: ["*"]
     commit-message:
       prefix: chore

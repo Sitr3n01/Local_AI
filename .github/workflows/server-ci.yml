@@ -1,4 +1,8 @@
-name: ci
+# The server (server/): Go, the PowerShell harness, the eval self-tests and
+# the monitor page. The app has its own workflow (app-ci.yml); both run on
+# every pull request, because a required check skipped by a path filter would
+# stay "expected" forever and block the merge.
+name: server-ci
 
 on:
   push:
@@ -12,6 +16,9 @@ jobs:
   validate:
     name: Windows validation
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: server
     timeout-minutes: 20
     steps:
       - name: Check out source
@@ -89,6 +96,9 @@ jobs:
   go:
     name: Go quality and tests
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: server
     timeout-minutes: 30
     steps:
       - name: Check out source
@@ -97,7 +107,8 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
         with:
-          go-version-file: go.mod
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
           cache: true
 
       - name: Verify formatting
@@ -143,12 +154,15 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: cia-local-ai-sbom
-          path: sbom.cdx.json
+          path: server/sbom.cdx.json
           if-no-files-found: error
 
   race:
     name: Race detector (portable core)
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
     timeout-minutes: 20
     steps:
       - name: Check out source
@@ -157,7 +171,8 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
         with:
-          go-version-file: go.mod
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
           cache: true
 
       - name: Race-enabled unit and contract tests
@@ -166,6 +181,9 @@ jobs:
   fork-gate:
     name: Fork provenance gate
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
     timeout-minutes: 20
     steps:
       - name: Check out source
@@ -174,7 +192,8 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
         with:
-          go-version-file: go.mod
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
           cache: true
 
       # The gate's primary evidence is a compiled probe over the fork's own
@@ -247,21 +266,21 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: server/frontend/package-lock.json
 
       - name: Install dependencies
         shell: bash
-        working-directory: frontend
+        working-directory: server/frontend
         run: npm ci
 
       - name: Lint the monitor page
         shell: bash
-        working-directory: frontend
+        working-directory: server/frontend
         run: npm run lint:monitor
 
       - name: Monitor UI regression tests
         shell: bash
-        working-directory: frontend
+        working-directory: server/frontend
         run: npm run test:monitor
 
       # frontend/ holds only the Node tooling that checks the monitor page;
@@ -270,7 +289,7 @@ jobs:
       # the run without holding every change until upstream ships a fix.
       - name: Vulnerability report (npm audit, monitor tooling)
         shell: bash
-        working-directory: frontend
+        working-directory: server/frontend
         run: |
           if ! npm audit --audit-level=high; then
             echo "::warning title=npm audit (monitor tooling)::high or critical advisories in the monitor's check tooling; see this step's log"

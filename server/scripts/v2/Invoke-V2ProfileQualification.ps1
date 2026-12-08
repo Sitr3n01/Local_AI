@@ -47,7 +47,7 @@ and asserted on by a fast test -- before the night it costs hours.
 .EXAMPLE
 ./Invoke-V2ProfileQualification.ps1 -ModelPath C:\IA\models\Qwen3.8-27B-GGUF\Qwen3.8-27B-UD-Q3_K_XL.gguf `
     -Label q3kxl-32k-kv-q4 -ContextTokens 32768 -CacheTypeK q4_0 -CacheTypeV q4_0 `
-    -OutputRoot C:\IA\IA_local_server\benchmarks\campaign-256k
+    -OutputRoot C:\IA\Local_AI\server\benchmarks\campaign-256k
 #>
 [CmdletBinding()]
 param(

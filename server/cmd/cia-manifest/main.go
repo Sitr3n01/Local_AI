@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/Sitr3n01/local-ai-provider/internal/manifestvalidator"
+	"github.com/Sitr3n01/Local_AI/server/internal/manifestvalidator"
 )
 
 func main() {

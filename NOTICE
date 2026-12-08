@@ -1,8 +1,13 @@
-CIA Local AI Provider
+Local AI
 Copyright 2026 Sitr3n
 
-This product includes or interoperates with separately distributed third-party
-software and model artifacts. They are not relicensed by this repository:
+This repository holds two parts: the inference server (server/, formerly
+Local AI Provider) and the desktop app (app/, formerly IA_SH_2). Both are
+licensed under Apache-2.0 (LICENSE). They include or interoperate with
+separately distributed third-party software and model artifacts, which keep
+their own licenses and are not relicensed by this repository.
+
+Server (server/):
 
 - llama-swap, Copyright its contributors, MIT License.
   https://github.com/mostlygeek/llama-swap
@@ -25,4 +30,22 @@ software and model artifacts. They are not relicensed by this repository:
 
 Runtime binaries and model weights are external artifacts, are not included in
 the source distribution, and remain subject to their own licenses and notices.
-Exact revisions and checksums are recorded in config/models.yaml.
+Exact revisions and checksums are recorded in server/config/models.yaml.
+
+App (app/):
+
+- Llama Chat, the web interface of llama-server from llama.cpp, Copyright its
+  contributors, MIT License. Copied unchanged to
+  app/apps/desktop/llama-chat/b12973; see app/apps/desktop/llama-chat/LICENSE
+  and app/apps/desktop/llama-chat/ORIGEM.md.
+  https://github.com/ggml-org/llama.cpp
+- Marked 18.3.0, Copyright MarkedJS, MIT License. In app/apps/desktop/ui/vendor;
+  see app/apps/desktop/ui/vendor/marked-LICENSE.txt.
+  https://github.com/markedjs/marked
+
+Rust dependencies come from crates.io under their own licenses (see
+app/Cargo.lock). The ACP adapters (claude-agent-acp, codex-acp), OpenCode and
+Node.js are installed separately and are not distributed here.
+
+The application icon (app/apps/desktop/icons/origem.png, icon.png and icon.ico)
+is not covered by the Apache-2.0 license of this repository.

@@ -1,0 +1,4 @@
+# Each part keeps its own ignore rules: server/.gitignore and app/.gitignore.
+# Claude Code: worktrees and local settings stay out; the preview launcher is shared.
+/.claude/*
+!/.claude/launch.json

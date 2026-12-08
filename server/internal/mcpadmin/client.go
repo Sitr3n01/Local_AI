@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/Sitr3n01/local-ai-provider/internal/adminpipe"
+	"github.com/Sitr3n01/Local_AI/server/internal/adminpipe"
 )
 
 const (

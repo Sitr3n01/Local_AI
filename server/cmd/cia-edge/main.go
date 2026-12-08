@@ -11,10 +11,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Sitr3n01/local-ai-provider/internal/adminpipe"
-	"github.com/Sitr3n01/local-ai-provider/internal/edge"
-	"github.com/Sitr3n01/local-ai-provider/internal/manifestvalidator"
-	"github.com/Sitr3n01/local-ai-provider/internal/rotatelog"
+	"github.com/Sitr3n01/Local_AI/server/internal/adminpipe"
+	"github.com/Sitr3n01/Local_AI/server/internal/edge"
+	"github.com/Sitr3n01/Local_AI/server/internal/manifestvalidator"
+	"github.com/Sitr3n01/Local_AI/server/internal/rotatelog"
 )
 
 var version = "dev"

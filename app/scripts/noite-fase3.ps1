@@ -66,8 +66,10 @@ $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $Kit = 'C:\IA\tmp\qwen4-contexto'
 $Instalado = 'C:\IA\local-ai-v2'
 $Manifest = Join-Path $Instalado 'config\models.yaml'
-$ScriptsServidor = 'C:\IA\IA_local_server\.claude\worktrees\roster-qwen4\scripts\v2'
-$WorktreeServidor = 'C:\IA\IA_local_server\.claude\worktrees\roster-qwen4'
+# No repositório Local_AI, o servidor fica ao lado do app (server/).
+$Servidor = (Resolve-Path (Join-Path $PSScriptRoot '..\..\server')).Path
+$ScriptsServidor = Join-Path $Servidor 'scripts\v2'
+$WorktreeServidor = $Servidor
 $RuntimeB12973 = 'C:\IA\runtimes\llama.cpp\b12973-rocm-10.0'
 $EdgeStatus = 'http://127.0.0.1:18091/api/v1/status'
 $Monitor = 'http://127.0.0.1:18095/api/snapshot'
@@ -90,9 +92,9 @@ $GptOss = 'gptoss-20b-mxfp4-128k'
 $RuntimeGptOss = 'C:\IA\runtimes\llama.cpp\b10549-rocm-7.14'
 $Gemma = 'gemma4-12b-qat-ud-q4xl-256k'
 
-# A noite 3: o branch do elenco definitivo (config/elenco-definitivo-20261208) no worktree do servidor.
+# A noite 3: o elenco definitivo (config/elenco-definitivo-20261208), que no Local_AI é o próprio server/.
 # O runtime do Qwen 4 no manifesto do elenco diz se o deploy dele já está instalado.
-$ServidorElenco = 'C:\IA\IA_local_server\.claude\worktrees\elenco-definitivo'
+$ServidorElenco = $Servidor
 $ScriptsElenco = Join-Path $ServidorElenco 'scripts\v2'
 $ManifestElenco = Join-Path $ServidorElenco 'config\models.yaml'
 $RuntimeElencoQwen4 = 'amd-rocm-b13042-mix'
@@ -604,7 +606,7 @@ function Step-Verificacao {
     }
     if ($Iniciar -and -not $Simular) {
         if (-not $SemExigirCommit) {
-            $sujo = (& git -C $Repo status --porcelain | Out-String).Trim()
+            $sujo = (& git -C $Repo status --porcelain -- . | Out-String).Trim()
             if ($sujo) { $problemas += 'o app tem mudanças sem commit: faça o commit antes da noite (ou use -SemExigirCommit)' }
         }
         if (@(Get-LlamaProcessos).Count -gt 0) { Write-Log 'aviso: já há um llama-server rodando (o modelo do edge?)' }
@@ -1790,7 +1792,7 @@ finally {
     if ($naoRodou.Count -gt 0) { $linhas += ''; $linhas += "Não rodaram: $(($naoRodou | ForEach-Object { $_.Id }) -join ', ')" }
     # O worktree do servidor tem de continuar limpo (o deploy confere isso).
     if (-not $Simular -and (Test-Path -LiteralPath $WorktreeServidor)) {
-        $sujo = (& git -C $WorktreeServidor status --porcelain | Out-String).Trim()
+        $sujo = (& git -C $WorktreeServidor status --porcelain -- . | Out-String).Trim()
         if ($sujo) { $linhas += ''; $linhas += "ATENÇÃO: o worktree do servidor ficou com mudanças:`n$sujo" }
     }
     $linhas += ''

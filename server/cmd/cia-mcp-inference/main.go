@@ -7,8 +7,8 @@ import (
 	"os"
 	"os/signal"
 
-	"github.com/Sitr3n01/local-ai-provider/internal/credential"
-	"github.com/Sitr3n01/local-ai-provider/internal/mcpinference"
+	"github.com/Sitr3n01/Local_AI/server/internal/credential"
+	"github.com/Sitr3n01/Local_AI/server/internal/mcpinference"
 )
 
 var version = "dev"

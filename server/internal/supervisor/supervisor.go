@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Sitr3n01/local-ai-provider/internal/credential"
+	"github.com/Sitr3n01/Local_AI/server/internal/credential"
 )
 
 type Component string

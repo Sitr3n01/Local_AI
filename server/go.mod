@@ -1,4 +1,4 @@
-module github.com/Sitr3n01/local-ai-provider
+module github.com/Sitr3n01/Local_AI/server
 
 go 1.26.11
 

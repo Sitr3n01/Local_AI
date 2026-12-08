@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Sitr3n01/local-ai-provider/internal/rotatelog"
-	"github.com/Sitr3n01/local-ai-provider/internal/supervisor"
+	"github.com/Sitr3n01/Local_AI/server/internal/rotatelog"
+	"github.com/Sitr3n01/Local_AI/server/internal/supervisor"
 )
 
 func main() {

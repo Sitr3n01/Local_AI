@@ -75,7 +75,9 @@ function Get-V2SourceProvenance {
         $revision = (& git -C $RepositoryRoot rev-parse HEAD 2>$null | Out-String).Trim()
         if ($LASTEXITCODE -eq 0 -and $revision -match '^[0-9a-f]{40}$') {
             $commit = $revision
-            $status = (& git -C $RepositoryRoot status --porcelain 2>$null | Out-String).Trim()
+            # '-- .' keeps the check to the server's own folder: in the Local_AI
+            # repository a pending change under app/ does not make a server release dirty.
+            $status = (& git -C $RepositoryRoot status --porcelain -- . 2>$null | Out-String).Trim()
             $dirty = ($LASTEXITCODE -ne 0) -or (-not [string]::IsNullOrWhiteSpace($status))
         }
     }

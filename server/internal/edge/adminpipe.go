@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/Sitr3n01/local-ai-provider/internal/adminpipe"
+	"github.com/Sitr3n01/Local_AI/server/internal/adminpipe"
 )
 
 // adminHandler adapts the transport-neutral administrative operations to the

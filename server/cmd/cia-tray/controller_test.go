@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Sitr3n01/local-ai-provider/internal/claudedesktop"
-	"github.com/Sitr3n01/local-ai-provider/internal/mcpserver"
-	"github.com/Sitr3n01/local-ai-provider/internal/panel"
+	"github.com/Sitr3n01/Local_AI/server/internal/claudedesktop"
+	"github.com/Sitr3n01/Local_AI/server/internal/mcpserver"
+	"github.com/Sitr3n01/Local_AI/server/internal/panel"
 )
 
 func testManifestModel(id, state, deployments string) string {

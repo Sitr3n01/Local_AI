@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Sitr3n01/local-ai-provider/internal/adminpipe"
+	"github.com/Sitr3n01/Local_AI/server/internal/adminpipe"
 )
 
 // The resolution rules below hold on every platform. Whether a *default* pipe

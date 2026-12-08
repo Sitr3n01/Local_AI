@@ -66,7 +66,7 @@ known CIA actions, saving a per-user backup before removal. Without `-Apply`,
 it previews the changes and writes nothing.
 
 ```powershell
-Set-Location C:\IA\IA_local_server
+Set-Location C:\IA\Local_AI\server
 .\scripts\v2\Configure-ClaudeDesktop.ps1 -Instance Local
 ```
 
