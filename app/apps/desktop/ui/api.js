@@ -688,9 +688,12 @@
      */
     chatUi: async () => {
       if (inTauri) return call("chat_ui");
-      const url = new URLSearchParams(location.search).get("chatui");
-      return /^http:\/\/127\.0\.0\.1:\d+$/.test(url || "")
-        ? { url, reason: null }
+      // Só um Llama Chat em loopback; a URL é montada a partir do número da porta, então nada do
+      // endereço da página chega ao iframe como texto.
+      const match = /^http:\/\/127\.0\.0\.1:(\d{1,5})$/.exec(new URLSearchParams(location.search).get("chatui") || "");
+      const port = match ? Number(match[1]) : 0;
+      return port > 0 && port < 65536
+        ? { url: "http://127.0.0.1:" + port, reason: null }
         : { url: null, reason: "O Llama Chat não roda na prévia." };
     },
     /** Resposta a um pedido de permissão do agente: decision = "once" | "session" | "deny". */
