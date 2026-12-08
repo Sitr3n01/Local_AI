@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-workdir-pick"
+description = "Enables the workdir_pick command without any pre-configured scope."
+commands.allow = ["workdir_pick"]
+
+[[permission]]
+identifier = "deny-workdir-pick"
+description = "Denies the workdir_pick command without any pre-configured scope."
+commands.deny = ["workdir_pick"]

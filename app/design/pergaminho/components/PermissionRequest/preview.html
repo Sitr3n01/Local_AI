@@ -1,0 +1,27 @@
+<!-- @dsCard group="Confiança" height=390 -->
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>PermissionRequest</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+</head>
+<body>
+<div class="pg-stage">
+  <section class="pg-ask" aria-label="Pedido de permissão">
+    <div class="pg-ask__title"><svg class="pg-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M5 6.5l2 1.5-2 1.5M8.5 10h2.5"/></svg>Posso executar este comando?</div>
+    <div class="pg-ask__who">OpenCode · Qwen 3.8 · no projeto IA_SH_2</div>
+    <pre class="pg-ask__what">cargo test --workspace</pre>
+    <p>Executa os testes do projeto. O resultado aparece nesta conversa.</p>
+    <div class="pg-ask__actions">
+      <button class="pg-btn pg-btn--filled">Permitir uma vez</button>
+      <button class="pg-btn">Negar</button>
+    </div>
+    <details class="pg-ask__options"><summary>Opções de autorização<svg class="pg-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m5 6 3 3 3-3"/></svg></summary><div><p>Somente este comando, neste projeto e com o motor selecionado, até fechar a aba.</p><button class="pg-btn">Permitir nesta aba</button></div></details>
+    <p class="pg-ask__who">Exemplo visual. Nenhum comando é executado.</p>
+  </section>
+</div>
+</body>
+</html>

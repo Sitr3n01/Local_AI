@@ -1,0 +1,9 @@
+{
+  "name": "ia-sh-2-ferramentas",
+  "private": true,
+  "description": "Adaptadores ACP dos motores Claude e Codex, com a versão presa. Instale com scripts/instalar-ferramentas.ps1.",
+  "dependencies": {
+    "@agentclientprotocol/claude-agent-acp": "0.113.0",
+    "@agentclientprotocol/codex-acp": "2.12.1"
+  }
+}

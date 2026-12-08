@@ -1,0 +1,21 @@
+[package]
+name = "spike-acp"
+description = "CLI de teste: dirige um motor ACP (OpenCode) contra o LLM falso ou o edge local"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+engines = { path = "../../crates/engines" }
+mock-llm = { path = "../../crates/mock-llm" }
+serde_json.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+async-trait = "0.1"
+memory = { path = "../../crates/memory" }

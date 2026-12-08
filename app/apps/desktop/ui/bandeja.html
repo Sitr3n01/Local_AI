@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="IA_SH_2 na bandeja do Windows: a central do servidor local.">
+<title>IA_SH_2 · servidor</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components/bundle.css">
+<link rel="stylesheet" href="ahri.css">
+<link rel="stylesheet" href="servidor.css">
+<link rel="stylesheet" href="bandeja.css">
+<script src="api.js" defer></script>
+<script src="bandeja.js" defer></script>
+</head>
+<body class="tray-body">
+<svg class="pg-sprite" aria-hidden="true" hidden>
+<symbol id="i-chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
+<symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0"/><path d="m12 18 4-6"/></symbol>
+<symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.4 7.2a8 8 0 1 0 11.2 0"/></symbol>
+</svg>
+<main class="tray" id="tray" aria-labelledby="tray-title">
+  <header class="tray-head">
+    <span class="tray-brand" aria-hidden="true"><svg class="pg-icon"><use href="#i-chip"/></svg></span>
+    <h1 id="tray-title">IA Local</h1>
+    <span class="server-tag server-env" id="tray-env" hidden></span>
+    <span class="server-pill" id="tray-status" data-tone="muted"><span class="server-pill__dot" aria-hidden="true"></span><span id="tray-status-text">Conectando</span></span>
+  </header>
+  <div class="tray-scroll">
+    <section class="tray-hero" aria-live="polite">
+      <p class="tray-phase" id="tray-phase">Conectando ao servidor</p>
+      <p class="tray-detail" id="tray-detail">Lendo o estado do servidor local.</p>
+      <div class="server-meter server-load" id="tray-load" hidden><span class="server-meter__fill" id="tray-load-fill"></span></div>
+      <ul class="server-chips" id="tray-chips" hidden></ul>
+      <p class="tray-notice" id="tray-notice" role="alert" hidden></p>
+      <button type="button" class="pg-btn pg-btn--filled tray-start" id="tray-start" hidden>Iniciar o servidor</button>
+    </section>
+    <section class="tray-section" id="tray-models-section" aria-labelledby="tray-models-title" hidden>
+      <div class="tray-section__head"><h2 id="tray-models-title">Modelos</h2><span class="tray-hint" id="tray-models-count"></span></div>
+      <ul class="tray-models" id="tray-models"></ul>
+      <div class="server-actions" id="tray-actions" hidden>
+        <button type="button" class="pg-btn pg-btn--filled" id="tray-primary"></button>
+        <button type="button" class="pg-btn" id="tray-secondary" hidden></button>
+      </div>
+      <p class="server-action-note" id="tray-action-note" hidden></p>
+    </section>
+    <section class="tray-section" id="tray-machine-section" aria-labelledby="tray-machine-title" hidden>
+      <div class="tray-section__head"><h2 id="tray-machine-title">Máquina</h2><span class="tray-hint" id="tray-lens"></span></div>
+      <div class="tray-bars" id="tray-bars"></div>
+      <dl class="tray-sensors" id="tray-sensors"></dl>
+    </section>
+    <section class="tray-section" id="tray-claude" aria-labelledby="tray-claude-title" hidden>
+      <div class="tray-section__head"><h2 id="tray-claude-title">Claude Desktop</h2></div>
+      <div class="server-actions server-actions--even">
+        <button type="button" class="pg-btn" id="tray-claude-official">Claude oficial</button>
+        <button type="button" class="pg-btn" id="tray-claude-local">Claude Local</button>
+      </div>
+      <p class="server-action-note" id="tray-claude-note"></p>
+    </section>
+  </div>
+  <footer class="tray-foot">
+    <div class="tray-foot__row">
+      <button type="button" class="pg-btn" id="tray-open-app"><svg class="pg-icon" aria-hidden="true"><use href="#i-open"/></svg>Abrir o app</button>
+      <button type="button" class="pg-btn" id="tray-open-panel"><svg class="pg-icon" aria-hidden="true"><use href="#i-gauge"/></svg>Painel</button>
+      <button type="button" class="pg-btn tray-stop" id="tray-stop" hidden><svg class="pg-icon" aria-hidden="true"><use href="#i-power"/></svg>Encerrar</button>
+    </div>
+    <div class="server-confirm" id="tray-stop-confirm" role="group" aria-labelledby="tray-stop-text" hidden>
+      <p id="tray-stop-text">Encerrar o servidor?</p>
+      <div class="server-actions"><button type="button" class="pg-btn" id="tray-stop-cancel">Cancelar</button><button type="button" class="pg-btn pg-btn--filled" id="tray-stop-ok">Encerrar</button></div>
+    </div>
+  </footer>
+  <p class="tray-toast" id="tray-toast" role="status" hidden></p>
+</main>
+</body>
+</html>

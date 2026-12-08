@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-memory-grant-answer"
+description = "Enables the memory_grant_answer command without any pre-configured scope."
+commands.allow = ["memory_grant_answer"]
+
+[[permission]]
+identifier = "deny-memory-grant-answer"
+description = "Denies the memory_grant_answer command without any pre-configured scope."
+commands.deny = ["memory_grant_answer"]

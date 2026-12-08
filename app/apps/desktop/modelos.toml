@@ -1,0 +1,48 @@
+# Papéis dos modelos: quais servem ao chat, quais ao agente.
+#
+# Cada regra tem um trecho do id do modelo no servidor (sem diferenciar maiúsculas) e o papel:
+# "chat", "agent" ou "both". A PRIMEIRA regra que casa vale, então as restritivas vêm antes.
+# Um id sem regra é só de chat: o modo agente nunca oferece um modelo sem classificação.
+#
+# Para mudar, copie este arquivo para %APPDATA%\IA_SH_2\modelos.toml e edite lá: se a cópia
+# existir, ela substitui este arquivo por inteiro.
+# Classificação do dono em 2026-11-28; em 2026-12-03 saíram os Qwen 3.x, o Inkling e o Gemma 26B,
+# e entrou o Qwen 4 35B-A3B. Em 2026-12-08 o dono fixou o elenco definitivo: Gemma 4 12B QAT (o
+# padrão), Qwen 4 35B-A3B (contexto longo) e gpt-oss 20B, os três no chat e no agente.
+
+[[rule]]
+pattern = "hauhaucs"
+role = "chat"
+note = "sem censura: só chat (proteção para variantes futuras)"
+
+[[rule]]
+pattern = "uncensored"
+role = "chat"
+note = "sem censura: só chat"
+
+[[rule]]
+pattern = "gptoss"
+role = "both"
+note = "id real: gptoss-20b-mxfp4-128k"
+
+[[rule]]
+pattern = "gpt-oss"
+role = "both"
+
+[[rule]]
+pattern = "qwen4"
+role = "both"
+note = "Qwen 4 35B-A3B: UD-IQ3_XXS (qualidade) e UD-IQ1_M (rápido, com o 1M experimental)"
+
+[[rule]]
+pattern = "coding-monkey"
+role = "agent"
+note = "id no servidor: gemma4-12b-coding-monkey-q4km"
+
+[[rule]]
+pattern = "grug"
+role = "chat"
+
+[[rule]]
+pattern = "gemma4-12b-qat"
+role = "both"

@@ -1,0 +1,32 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/engines",
+    "crates/mock-llm",
+    "crates/app-core",
+    "crates/memory",
+    "crates/edge-client",
+    "apps/spike-acp",
+    "apps/central-mcp",
+    "apps/desktop",
+]
+
+[workspace.package]
+edition = "2024"
+version = "1.0.1"
+license = "Apache-2.0"
+repository = "https://github.com/Sitr3n01/IA_SH_2"
+publish = false
+rust-version = "1.88"
+
+[workspace.dependencies]
+agent-client-protocol = { version = "5.6.1", features = ["process"] }
+anyhow = "1"
+axum = "0.8"
+clap = { version = "4", features = ["derive"] }
+futures = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["full"] }
+tokio-stream = "0.1"

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-project-workdir-set"
+description = "Enables the project_workdir_set command without any pre-configured scope."
+commands.allow = ["project_workdir_set"]
+
+[[permission]]
+identifier = "deny-project-workdir-set"
+description = "Denies the project_workdir_set command without any pre-configured scope."
+commands.deny = ["project_workdir_set"]

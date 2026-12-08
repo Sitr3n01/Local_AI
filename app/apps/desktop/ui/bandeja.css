@@ -1,0 +1,84 @@
+/* A bandeja do Windows: a central do servidor numa janela pequena (360 × 600) perto do relógio.
+   Mesmo vidro, tokens e peças da Ahri (server-tag, server-meter, pg-btn); monocromática. */
+html, body.tray-body { height: 100%; }
+body.tray-body { margin: 0; overflow: hidden; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); font-size: 13px; line-height: 20px; }
+.pg-sprite { display: none; }
+.tray { display: flex; flex-direction: column; height: 100%; }
+.tray .pg-icon { width: 16px; height: 16px; }
+
+/* ---- Cabeçalho: marca, ambiente e a pílula do estado ---- */
+.tray-head { display: flex; flex: none; align-items: center; gap: 8px; min-height: 52px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.tray-brand { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--ink); color: var(--on-ink); }
+.tray-brand .pg-icon { width: 17px; height: 17px; }
+.tray-head h1 { font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -.2px; white-space: nowrap; }
+.server-env { letter-spacing: .06em; font-size: 10px; }
+/* A pílula, como a da bandeja do servidor, sem cor: o ponto cheio é trabalho ou pronto, o
+   contorno é parado, e o fundo cheio é o que pede atenção (desligado, sem espaço). */
+.server-pill { display: inline-flex; flex: none; align-items: center; gap: 6px; margin-left: auto; padding: 0 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-muted); font-size: 11px; line-height: 20px; white-space: nowrap; }
+.server-pill__dot { width: 6px; height: 6px; border-radius: 50%; border: 1.5px solid currentColor; }
+.server-pill[data-tone='ready'], .server-pill[data-tone='active'] { border-color: var(--ink); color: var(--ink); }
+.server-pill[data-tone='ready'] .server-pill__dot, .server-pill[data-tone='active'] .server-pill__dot { background: currentColor; }
+.server-pill[data-tone='danger'] { border-color: var(--ink); background: var(--ink); color: var(--on-ink); }
+
+/* ---- Corpo rolável ---- */
+.tray-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 12px 4px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; scrollbar-gutter: stable; }
+.tray-hero { padding: 14px 14px 12px; border: 1px solid var(--glass-border); border-radius: 14px; background: var(--surface); box-shadow: var(--elev-1); }
+.tray-phase { font-size: 19px; line-height: 25px; font-weight: 600; letter-spacing: -.35px; }
+.tray-detail { margin-top: 4px; color: var(--ink-muted); overflow-wrap: anywhere; }
+.server-load { margin-top: 10px; }
+.server-load[data-indeterminate='true'] .server-meter__fill { width: 34%; }
+.server-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.tray-notice { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--ink); border-radius: 10px; color: var(--ink); font-size: 12px; line-height: 17px; box-shadow: var(--focus-glow); }
+.tray-start { width: 100%; margin-top: 12px; }
+.tray-section { display: flex; flex-direction: column; gap: 10px; padding: 14px 2px 12px; }
+.tray-section + .tray-section { border-top: 1px solid var(--line); }
+.tray-section__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.tray-section h2 { font-size: 13px; line-height: 18px; font-weight: 600; }
+.tray-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-muted); font-size: 12px; }
+
+/* ---- Modelos: o rádio da bandeja, com o veredicto do monitor ---- */
+.tray-models { display: flex; flex-direction: column; gap: 2px; margin: 0 -4px; padding: 0; list-style: none; }
+.tray-models .server-model { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; padding: 8px; }
+.server-model__body { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.server-model__radio { flex: none; width: 14px; height: 14px; margin-top: 3px; border: 1.5px solid var(--control-edge); border-radius: 50%; }
+.server-model[aria-pressed='true'] .server-model__radio { border-color: var(--ink); background: radial-gradient(circle, var(--ink) 0 3.5px, transparent 4px); }
+
+/* ---- Ações ---- */
+.server-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.server-actions .pg-btn { min-height: 34px; padding: 6px 14px; font-size: 13px; }
+.server-actions--even > .pg-btn { flex: 1 1 0; }
+/* na janela pequena, o botão de contorno em cinza parece desabilitado: os que valem ficam na tinta */
+.tray .pg-btn:not(.pg-btn--filled):not(:disabled) { color: var(--ink); }
+.server-action-note { color: var(--ink-muted); font-size: 12px; line-height: 17px; }
+.server-action-note[hidden] { display: none; }
+
+/* ---- Máquina: barras curtas e os sensores numa linha ---- */
+.tray-bars { display: flex; flex-direction: column; gap: 10px; }
+.tray-bars .server-bar__note { margin-top: 3px; }
+.tray-sensors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 2px 0 0; }
+.tray-sensors > div { min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; }
+.tray-sensors dt { color: var(--ink-muted); font-size: 11px; line-height: 15px; }
+.tray-sensors dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ---- Rodapé fixo: abrir o app, o painel completo e encerrar ---- */
+.tray-foot { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid var(--line); background: var(--canvas); }
+.tray-foot__row { display: flex; align-items: center; gap: 6px; }
+.tray-foot__row .pg-btn { min-height: 32px; padding: 4px 10px; font-size: 12.5px; color: var(--ink); }
+.tray-foot__row .pg-icon { width: 15px; height: 15px; }
+.tray-stop { margin-left: auto; }
+.server-confirm { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--ink); border-radius: 10px; font-size: 12px; line-height: 17px; box-shadow: var(--focus-glow); }
+.server-confirm[hidden] { display: none; }
+.tray-toast { position: fixed; left: 12px; right: 12px; bottom: 64px; padding: 8px 12px; border: 1px solid var(--glass-border); border-radius: 10px; background: var(--surface-strong); box-shadow: var(--elev-2); color: var(--ink); font-size: 12px; line-height: 17px; }
+
+/* Movimento: as barras deslizam até o valor novo, o título que muda aparece de leve, a barra sem
+   medida corre e o ponto da pílula pulsa com trabalho. A redução de movimento do sistema corta. */
+@media (prefers-reduced-motion: no-preference) {
+  .server-meter__fill, .server-meter__add { transition: width .5s var(--ease-out), left .5s var(--ease-out); }
+  .tray-phase.is-new { animation: tray-in var(--motion-base) var(--ease-out); }
+  .server-load[data-indeterminate='true'] .server-meter__fill { animation: tray-run 1.3s ease-in-out infinite; }
+  .server-pill[data-tone='active'] .server-pill__dot { animation: tray-pulse 1.2s ease-in-out infinite; }
+  .tray-toast:not([hidden]) { animation: tray-in var(--motion-base) var(--ease-out); }
+}
+@keyframes tray-in { from { opacity: 0; translate: 0 3px; } }
+@keyframes tray-run { from { translate: -110% 0; } to { translate: 300% 0; } }
+@keyframes tray-pulse { 50% { opacity: .35; } }
