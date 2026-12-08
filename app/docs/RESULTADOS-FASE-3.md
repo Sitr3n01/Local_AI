@@ -610,7 +610,7 @@ Por isso o KV só cresce nas 12 camadas completas. A 256k ele ocupa ~3,2 GiB em 
 
 ## A noite 3, preparada (08/12, decisão do dono: "deixar tudo preparado para rodar à noite")
 - **O deploy:** `C:\IA\Deploy-Canary-20261208.ps1` instala o release `v2-canary-20261208.1` (o branch do elenco, `a1c8fe4`).
-  - **Os binários:** compilados e testados com o Go 1.26.11 e prontos no staging. Os de 04/12 ficaram em `C:\IA	mp\staging-fc23428`.
+  - **Os binários:** compilados e testados com o Go 1.26.11 e prontos no staging. Os de 04/12 ficaram em `C:\IA\tmp\staging-fc23428`.
   - **A prévia:** passou (nada mudou).
   - **O que não entra:** o S16 da `main` do servidor.
   - **Quem roda:** o dono, num PowerShell elevado, com `-Apply`.

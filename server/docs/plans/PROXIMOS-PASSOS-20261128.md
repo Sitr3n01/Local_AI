@@ -250,7 +250,7 @@ Este arquivo é o ponto de entrada para quem for trabalhar no `local-ai-provider
     - **Recursos:** os medidos no lugar das estimativas.
     - **Raciocínio:** `reasoning` declarado nos três.
     - **gpt-oss:** o 128k ficou experimental.
-  - **Testes:** passaram o `Test-V2Manifest`, o `Test-V2ConfigGeneration`, o `Test-V2HarnessConfig` e o `go test ./...`. O Go 1.26.11 está no cache de módulos (`%USERPROFILE%\go\pkg\mod\golang.org	oolchain@v0.0.1-go1.26.11.windows-amd64`); o de `C:\IA	oolchains` é o 1.26.5.
+  - **Testes:** passaram o `Test-V2Manifest`, o `Test-V2ConfigGeneration`, o `Test-V2HarnessConfig` e o `go test ./...`. O Go 1.26.11 está no cache de módulos (`%USERPROFILE%\go\pkg\mod\golang.org\toolchain@v0.0.1-go1.26.11.windows-amd64`); o de `C:\IA\toolchains` é o 1.26.5.
 - **Deploy preparado (08/12):** `C:\IA\Deploy-Canary-20261208.ps1`, com o release `v2-canary-20261208.1` e o id `canary-elenco-definitivo-20261208`.
   - **Os binários:** compilados com o `Build-V2Binaries.ps1 -Apply` (Go 1.26.11 do cache de módulos, `go test` passando; log em `C:\IA\tmp\build-binaries-20261208.log`) e prontos no staging. Os de 04/12 ficaram em `C:\IA\tmp\staging-fc23428`.
   - **A prévia:** passou.

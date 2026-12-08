@@ -779,7 +779,7 @@ mod tests {
             .set_project_workdir(7, Some(r"C:\projetos\site"))
             .unwrap();
         store
-            .set_project_workdir(8, Some(r"C:\projetospi"))
+            .set_project_workdir(8, Some(r"C:\projetos\api"))
             .unwrap();
         store
             .set_project_workdir(7, Some(r"C:\projetos\site-novo"))

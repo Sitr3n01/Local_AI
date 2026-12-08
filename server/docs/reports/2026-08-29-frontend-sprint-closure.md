@@ -112,6 +112,6 @@ true on 2026-08-29 and this list should have named them:
   same captured response. It proves the transport does not narrow the payload;
   it cannot detect the real cia-edge drifting from the schema.
 - The pinned toolchain path in the command block above,
-  `C:\IA	oolchains\go1.26.5\goin\go.exe`, reports `go1.26.6`: `go.mod`
+  `C:\IA\toolchains\go1.26.5\go\bin\go.exe`, reports `go1.26.6`: `go.mod`
   declares `go 1.26.6` and `GOTOOLCHAIN=auto` silently substitutes it. The
   commands work; the version in the path is not the version that runs.

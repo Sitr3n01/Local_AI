@@ -165,7 +165,7 @@ impl SettingsStore {
         Self { dir: dir.into() }
     }
 
-    /// Diretório padrão: `%APPDATA%pp.local-ai.desktop` ([`crate::app_dirs::data_dir`]).
+    /// Diretório padrão: `%APPDATA%\app.local-ai.desktop` ([`crate::app_dirs::data_dir`]).
     pub fn default_dir() -> Option<PathBuf> {
         crate::app_dirs::data_dir()
     }
