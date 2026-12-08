@@ -38,3 +38,19 @@ regexes = [
   '''^K3M8-57BW-904$''',
   '''^P5R2-18CQ-663$''',
 ]
+
+# The provenance records of a measurement campaign list the SHA-256 of every
+# script that ran. The sumologic rule keys on the word "sumo", so the hash of a
+# file named resumo.py reads as a token. Scoped like the needles above: one
+# rule, a bare 64-hex value, and only the campaign provenance files.
+[[allowlists]]
+description = "SHA-256 digests of scripts in campaign provenance records."
+targetRules = ["sumologic-access-token"]
+condition = "AND"
+regexTarget = "secret"
+regexes = [
+  '''^[0-9a-f]{64}$''',
+]
+paths = [
+  '''benchmarks/[^/]+/data/proveniencia-[^/]+\.json''',
+]
