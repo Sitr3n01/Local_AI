@@ -2,9 +2,9 @@
 
 // The icon, the version resource ("IA Local", the name Task Manager lists on
 // its Startup apps tab) and the per-monitor DPI manifest are linked in from
-// rsrc_windows_amd64.syso. Regenerate it after changing the mark or winres:
+// rsrc_windows_amd64.syso, built from the committed frames in winres/.
+// Regenerate it after changing winres:
 //
-//go:generate go run ./icongen -out winres
 //go:generate go run github.com/tc-hib/go-winres@v0.3.3 make --in winres/winres.json --out rsrc --arch amd64
 
 package main
@@ -20,8 +20,6 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
-
-	"github.com/Sitr3n01/Local_AI/server/internal/trayui"
 )
 
 type windowsGUIStream struct{ writer io.Writer }
@@ -46,9 +44,6 @@ func main() {
 	defer stop()
 	stdout, stderr := defaultStreams()
 	if err := run(ctx, os.Args[1:], stdout, stderr); err != nil {
-		if errors.Is(err, trayui.ErrAlreadyRunning) {
-			return
-		}
 		if headlessInvocation(os.Args[1:]) {
 			_, _ = fmt.Fprintln(stderr, "cia-tray:", err)
 			os.Exit(1)

@@ -16,6 +16,12 @@ pre-releases (`2.0.0-canary.N`).
   now `github.com/Sitr3n01/Local_AI/server`. `Release.ps1` checks only the
   server's own folder for uncommitted changes, so pending app work does not mark
   a server release dirty.
+- The IA Local tray window is gone (ADR 0030): `internal/trayui` and its icon
+  generator are removed, and the desktop app's tray is the only one.
+  `cia-tray.exe` keeps its name and its headless flags (`-diagnose`,
+  `-claude-open`, `-claude-local`), which the app, the Claude Local shortcuts
+  and `Configure-ClaudeDesktop.ps1` call; started with no flags, as by the old
+  logon entry, it starts the router and edge tasks and exits.
 - The owner's definitive roster of 2026-12-08 (`docs/MODEL_PROMOTION.md`):
   Gemma 4 12B QAT, Qwen 4 35B-A3B and gpt-oss 20B, with the profiles the
   2026-12-03 and 2026-12-08 GPU campaigns measured.

@@ -9,8 +9,10 @@ param(
 )
 
 # Registers IA Local (cia-tray.exe) to start at logon for the current user and
-# adds it to the Start menu. The tray starts the router and edge tasks when it
-# opens, so this one entry decides whether the whole system starts: Task
+# adds it to the Start menu. Since ADR 0030 cia-tray has no window: started
+# without flags it starts the router and edge tasks and exits. The desktop app
+# takes this role over when its own logon option is on (ADR 0028), and
+# otherwise this one entry decides whether the whole system starts: Task
 # Manager lists it on its Startup apps tab by the executable's own name and
 # icon, and disabling it there disables IA Local at logon.
 #

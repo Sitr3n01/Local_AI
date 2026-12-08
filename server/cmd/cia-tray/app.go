@@ -14,12 +14,11 @@ import (
 	"github.com/Sitr3n01/Local_AI/server/internal/mcpadmin"
 	"github.com/Sitr3n01/Local_AI/server/internal/mcpserver"
 	"github.com/Sitr3n01/Local_AI/server/internal/panel"
-	"github.com/Sitr3n01/Local_AI/server/internal/trayui"
 )
 
-// gatewayProbeInterval spaces out the Claude gateway check. The flyout
-// refreshes every two seconds while open, and a discovery request that often
-// would crowd the edge's recent activity for nothing.
+// gatewayProbeInterval spaces out the Claude gateway check within one process,
+// so repeated snapshots do not crowd the edge's recent activity with discovery
+// requests.
 const gatewayProbeInterval = time.Minute
 
 type appController struct {
@@ -38,9 +37,9 @@ type appController struct {
 	now          func() time.Time
 
 	mu sync.RWMutex
-	// selected is the model the radio shows and Carregar/Trocar act on; saved
-	// is the operator's own choice, persisted by SelectModel. They differ
-	// while a model another client loaded is in memory.
+	// selected is the model -diagnose reports as selected; saved is the
+	// operator's own choice in the selection store. They differ while a model
+	// another client loaded is in memory.
 	selected      string
 	saved         string
 	selectionNote string
@@ -51,12 +50,10 @@ type appController struct {
 	gatewayAt   time.Time
 }
 
-// serverControl starts and stops the processes that make up one deployment
-// and opens its browser monitor.
+// serverControl starts the scheduled tasks that make up one deployment: the
+// router, then the edge.
 type serverControl interface {
 	Start(context.Context) error
-	Stop(context.Context) error
-	OpenPanel(context.Context) error
 }
 
 // claudeDesktopService keeps tray actions testable as one end-to-end unit:
@@ -105,7 +102,7 @@ func newAppController(config panel.Config, appVersion string) (*appController, e
 	if err != nil {
 		return nil, err
 	}
-	server, err := newServerControl(string(config.Environment), installRoot)
+	server, err := newServerControl(string(config.Environment))
 	if err != nil {
 		return nil, err
 	}
@@ -145,12 +142,12 @@ func loadSelection(store *panel.SelectionStore) (string, string, error) {
 	return fallback.Model, "O modelo salvo não está mais disponível; o modelo padrão foi selecionado.", nil
 }
 
-func (c *appController) Snapshot(ctx context.Context) (trayui.Snapshot, error) {
+func (c *appController) Snapshot(ctx context.Context) (Snapshot, error) {
 	c.mu.RLock()
 	selected, selectionNote := c.selected, c.selectionNote
 	c.mu.RUnlock()
 
-	snapshot := trayui.Snapshot{
+	snapshot := Snapshot{
 		Environment:   string(c.config.Environment),
 		SelectedModel: selected,
 		SelectionNote: selectionNote,
@@ -159,7 +156,7 @@ func (c *appController) Snapshot(ctx context.Context) (trayui.Snapshot, error) {
 	snapshot.ClaudeAvailable = c.claude != nil
 	snapshot.ClaudeDetail = c.claudeDetail
 	for _, model := range c.catalog.AvailableModels() {
-		snapshot.Models = append(snapshot.Models, trayui.Model{
+		snapshot.Models = append(snapshot.Models, Model{
 			ID:          model.ID,
 			DisplayName: model.DisplayName,
 			Available:   true,
@@ -312,54 +309,13 @@ func sanitizeClaudeDetail(err error) string {
 	return text
 }
 
-func (c *appController) SelectModel(_ context.Context, modelID string) error {
-	selection, err := c.selection.Save(modelID)
-	if err != nil {
-		return err
-	}
-	c.mu.Lock()
-	c.selected = selection.Model
-	c.saved = selection.Model
-	c.selectionNote = ""
-	c.mu.Unlock()
-	return nil
-}
-
-func (c *appController) LoadSelected(ctx context.Context) error {
-	_, err := c.adminClient.Load(ctx, c.selectedModel())
-	return err
-}
-
-func (c *appController) SwitchSelected(ctx context.Context) error {
-	_, err := c.adminClient.Switch(ctx, c.selectedModel())
-	return err
-}
-
-func (c *appController) UnloadActive(ctx context.Context) error {
-	status, err := c.statusClient.Status(ctx)
-	if err != nil {
-		return err
-	}
-	model := strings.TrimSpace(status.ActiveModel)
-	if model == "" {
-		return errors.New("nenhum modelo está carregado")
-	}
-	_, err = c.adminClient.Unload(ctx, model)
-	return err
-}
-
 func (c *appController) StartServer(ctx context.Context) error { return c.server.Start(ctx) }
 
-func (c *appController) StopServer(ctx context.Context) error { return c.server.Stop(ctx) }
-
-func (c *appController) OpenPanel(ctx context.Context) error { return c.server.OpenPanel(ctx) }
-
-// followActiveModel moves the radio to the model in memory whenever the loaded
-// model changes - loaded by this tray, Claude Local, /local or any other
-// client - and back to the saved choice when it unloads. Only a change moves
-// it, so a model the operator picks while another one is loaded stays picked
-// for "Trocar de modelo". The saved choice is never rewritten here: a model
-// another client loaded for a while does not become the default.
+// followActiveModel moves the selected model to the one in memory whenever the
+// loaded model changes - loaded by the desktop app, Claude Local, /local or any
+// other client - and back to the saved choice when it unloads. The saved
+// choice is never rewritten here: a model another client loaded for a while
+// does not become the default.
 func (c *appController) followActiveModel(active string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

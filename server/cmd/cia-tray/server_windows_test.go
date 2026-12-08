@@ -32,7 +32,7 @@ func TestWithTasksReadsTheInstalledCanaryTasks(t *testing.T) {
 	if os.Getenv("CIA_TRAY_LIVE_TASKS") == "" {
 		t.Skip("set CIA_TRAY_LIVE_TASKS=1 to read the installed canary tasks")
 	}
-	control, err := newServerControl("canary", `C:\IA\local-ai-v2`)
+	control, err := newServerControl("canary")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestWithTasksReadsTheInstalledCanaryTasks(t *testing.T) {
 
 // Start and Stop run against a disposable task that only sleeps in wscript,
 // which has no window; the test registers it and deletes it again.
-func TestStartAndStopADisposableTask(t *testing.T) {
+func TestStartADisposableTask(t *testing.T) {
 	if os.Getenv("CIA_TRAY_LIVE_TASKS") == "" {
 		t.Skip("set CIA_TRAY_LIVE_TASKS=1 to register, run and delete a disposable task")
 	}
@@ -97,27 +97,23 @@ func TestStartAndStopADisposableTask(t *testing.T) {
 		}
 		waitFor(taskStateRunning)
 	}
-	for range 2 { // the second call finds nothing to stop
-		if err := control.Stop(ctx); err != nil {
-			t.Fatal(err)
-		}
-		waitFor(3) // TASK_STATE_READY
+	// The helper only starts; ending the task is the desktop app's job now.
+	if output, err := exec.Command(schtasks, "/End", "/TN", name).CombinedOutput(); err != nil {
+		t.Fatalf("end task: %v %s", err, output)
 	}
+	waitFor(3) // TASK_STATE_READY
 }
 
 func TestNewServerControlRejectsAnUnknownEnvironment(t *testing.T) {
-	if _, err := newServerControl("staging", `C:\IA\local-ai-v2`); err == nil {
+	if _, err := newServerControl("staging"); err == nil {
 		t.Fatal("unknown environment accepted")
 	}
-	control, err := newServerControl("final", `C:\IA\local-ai-v2`)
+	control, err := newServerControl("final")
 	if err != nil {
 		t.Fatal(err)
 	}
 	server := control.(*windowsServerControl)
 	if server.tasks[0] != "CIA Local AI v2 Final Router" || server.tasks[1] != "CIA Local AI v2 Final Edge" {
 		t.Fatalf("tasks=%v", server.tasks)
-	}
-	if server.monitor != `C:\IA\local-ai-v2\bin\cia-monitor.exe` {
-		t.Fatalf("monitor=%s", server.monitor)
 	}
 }

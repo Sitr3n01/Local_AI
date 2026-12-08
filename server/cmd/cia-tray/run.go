@@ -1,3 +1,13 @@
+// Command cia-tray is the server's headless helper. It used to be the IA Local
+// tray; the desktop app's tray replaced the window, and what other programs
+// call stays here under the same name and flags:
+//
+//   - no action: start the router and edge tasks and exit (the logon entry);
+//   - -diagnose: print one sanitized status snapshot as JSON;
+//   - -claude-open / -claude-local: open a Claude Desktop instance.
+//
+// The desktop app, the Claude Local shortcuts and Configure-ClaudeDesktop.ps1
+// run it with these flags.
 package main
 
 import (
@@ -9,7 +19,6 @@ import (
 	"io"
 
 	"github.com/Sitr3n01/Local_AI/server/internal/panel"
-	"github.com/Sitr3n01/Local_AI/server/internal/trayui"
 )
 
 var version = "dev"
@@ -47,9 +56,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if *diagnose {
 		snapshot, snapshotErr := controller.Snapshot(ctx)
 		output := struct {
-			Version  string          `json:"version"`
-			Snapshot trayui.Snapshot `json:"snapshot"`
-			Error    string          `json:"error,omitempty"`
+			Version  string   `json:"version"`
+			Snapshot Snapshot `json:"snapshot"`
+			Error    string   `json:"error,omitempty"`
 		}{Version: version, Snapshot: snapshot}
 		if snapshotErr != nil {
 			output.Error = sanitizeDiagnosticError(snapshotErr)
@@ -89,11 +98,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		}
 		return nil
 	}
-	return trayui.Run(ctx, controller, trayui.Options{
-		Environment:     string(config.Environment),
-		InstanceID:      string(config.Environment),
-		RefreshInterval: config.RefreshInterval(),
-	})
+	// Without an action this is the logon entry the old tray left behind: start
+	// the router and the edge, as the tray did when it opened, and exit. The
+	// window is gone; the desktop app's tray is the only one now.
+	return controller.StartServer(ctx)
 }
 
 func sanitizeDiagnosticError(err error) string {

@@ -217,10 +217,6 @@ func TestTheRadioFollowsTheModelInMemory(t *testing.T) {
 	radio("public", "nothing loaded")
 	active.Store("second")
 	radio("second", "another client loaded second")
-	if err := controller.SelectModel(ctx, "public"); err != nil {
-		t.Fatal(err)
-	}
-	radio("public", "operator picked public to switch to, second still loaded")
 	active.Store("")
 	radio("public", "second unloaded")
 	active.Store("second")
