@@ -7,6 +7,23 @@ pre-releases (`2.0.0-canary.N`).
 
 ## [Unreleased]
 
+### Added
+
+- `GET /v1/models` reports `capabilities.reasoning_control`, true for a model whose
+  runtime carries llama-server's `/v1/chat/completions/control` route. The edge
+  decides it from the runtime's bytes (`llama-server.exe` and the sibling
+  `llama-server*.dll`), never by running them, and the manifest cannot declare
+  it. `/api/v1/status` shows it per runtime; the Claude Desktop catalog omits it.
+- `POST /v1/chat/completions/control` (inference credential): relays
+  `{"action":"reasoning_end","id":...,"model":...}` to the running model's
+  llama-server through llama-swap's `/upstream/<model>/`. It takes no slot and no
+  queue place, never loads a model (409 `model_not_running` when the model is not
+  ready, 404 for an unknown one) and defaults `model` to the request holding the
+  slot.
+- `GET /v1/models/{id}/props` (inference credential): the model's llama-server
+  `/props`, without `model_path`, under the same 409/404 rules. It is not an
+  inference request and a successful read is not written to the event log.
+
 ### Security
 
 - Go 1.26.11 (from 1.26.6) and `github.com/klauspost/compress` 1.20.2 (from

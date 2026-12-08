@@ -117,8 +117,11 @@ func safeRoute(path string) string {
 		}
 		return "unknown"
 	}
+	if isModelPropsPath(path) && !strings.Contains(strings.TrimSuffix(strings.TrimPrefix(path, modelPropsPrefix), modelPropsSuffix), "/") {
+		return modelPropsRoute
+	}
 	switch path {
-	case "/v1/models", "/v1/responses", "/v1/chat/completions", "/v1/messages", "/livez", "/readyz", "/metrics", "/api/v1/status", inferenceTelemetryPath:
+	case "/v1/models", "/v1/responses", "/v1/chat/completions", reasoningControlRoute, "/v1/messages", "/livez", "/readyz", "/metrics", "/api/v1/status", inferenceTelemetryPath:
 		return path
 	default:
 		return "unknown"

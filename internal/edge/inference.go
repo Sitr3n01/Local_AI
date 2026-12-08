@@ -725,3 +725,18 @@ func responseStatus(w http.ResponseWriter) int {
 		}
 	}
 }
+
+// liveModel é o modelo da resposta que está com a vaga agora. Devolve "" se não
+// há nenhuma ou se há mais de uma (com uma vaga só, isso não acontece): sem
+// certeza, quem pergunta recusa em vez de adivinhar.
+func (l *inferenceLog) liveModel() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.live) != 1 {
+		return ""
+	}
+	for _, track := range l.live {
+		return track.model
+	}
+	return ""
+}

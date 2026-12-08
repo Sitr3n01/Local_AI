@@ -26,6 +26,7 @@ type manifestRuntime struct {
 		Backend string `yaml:"backend"`
 	} `yaml:"device"`
 	Artifact struct {
+		Path   string `yaml:"path"`
 		SHA256 string `yaml:"sha256"`
 	} `yaml:"artifact"`
 	Provenance *struct {
@@ -172,7 +173,7 @@ func LoadModels(path, environment string) ([]Model, string, error) {
 			Object:          "model",
 			OwnedBy:         ownedBy,
 			DisplayName:     strings.TrimSpace(entry.DisplayName),
-			Capabilities:    entry.Capabilities,
+			Capabilities:    withReasoningControl(entry.Capabilities, runtimes[strings.TrimSpace(entry.Runtime)]),
 			State:           state,
 			Deployments:     append([]string(nil), entry.Deployments...),
 			PeakCommitGiB:   entry.Resources.PeakCommitGiB,
@@ -228,6 +229,7 @@ func summarizeRuntime(runtime manifestRuntime) RuntimeSummary {
 		Variant: strings.ToLower(strings.TrimSpace(runtime.Variant)),
 		Backend: strings.TrimSpace(runtime.Device.Backend),
 	}
+	summary.ReasoningControl = runtimeHasReasoningControl(runtime.Artifact.Path)
 	if summary.Variant == "" {
 		// Every runtime that predates fork support is an upstream release
 		// build, and reporting it as unknown would make the distinction the
@@ -275,4 +277,11 @@ func containsDeployment(deployments []string, wanted string) bool {
 
 func errorsForManifest(message string) error {
 	return fmt.Errorf("invalid models config: %s", message)
+}
+
+// withReasoningControl liga a capacidade quando o runtime do modelo tem a rota
+// de controle. O edge sempre roteia o controle; o que varia é o runtime.
+func withReasoningControl(caps Capabilities, runtime RuntimeSummary) Capabilities {
+	caps.ReasoningControl = runtime.ReasoningControl
+	return caps
 }

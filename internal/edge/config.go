@@ -98,6 +98,10 @@ type Capabilities struct {
 	FunctionCalling  bool `json:"function_calling,omitempty" yaml:"function_calling"`
 	StructuredOutput bool `json:"structured_output,omitempty" yaml:"structured_output"`
 	Reasoning        bool `json:"reasoning,omitempty" yaml:"reasoning"`
+	// ReasoningControl diz que o edge roteia POST /v1/chat/completions/control
+	// para este modelo e que o runtime dele tem a rota. Nunca vem do manifesto
+	// (yaml:"-"): o edge o deduz dos bytes do runtime ao carregar o manifesto.
+	ReasoningControl bool `json:"reasoning_control,omitempty" yaml:"-"`
 }
 
 // MoEOffloadSummary is the typed MoE expert placement a profile declares.
@@ -150,6 +154,9 @@ type RuntimeSummary struct {
 	ArtifactSHA256Prefix   string `json:"artifact_sha256_prefix,omitempty"`
 	CheckpointCapable      bool   `json:"checkpoint_capable"`
 	CheckpointFixReference string `json:"checkpoint_fix_reference,omitempty"`
+	// ReasoningControl: os bytes do runtime trazem a rota de controle do
+	// raciocínio (/v1/chat/completions/control).
+	ReasoningControl bool `json:"reasoning_control"`
 }
 
 // CheckpointSummary is the checkpoint configuration a model asks the runtime

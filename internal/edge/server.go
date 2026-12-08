@@ -232,7 +232,8 @@ func (s *Server) observe(next http.Handler) http.Handler {
 		// Reading the telemetry must not write to the event log: the monitor
 		// polls it every second, which would evict every real request from the
 		// hundred-entry ring within two minutes. Failures are still recorded.
-		if r.URL.Path == inferenceTelemetryPath && status < http.StatusBadRequest {
+		// The same holds for a client polling a model's /props.
+		if (r.URL.Path == inferenceTelemetryPath || isModelPropsPath(r.URL.Path)) && status < http.StatusBadRequest {
 			return
 		}
 		s.events.add(event{
@@ -249,6 +250,26 @@ func (s *Server) observe(next http.Handler) http.Handler {
 func (s *Server) serveData(w http.ResponseWriter, r *http.Request) {
 	if !validRequestHost(r.Host) {
 		s.writeError(w, http.StatusForbidden, "invalid_host", "request Host must be loopback", "")
+		return
+	}
+
+	if modelID, matched, parseErr := parseModelPropsPath(r.URL.EscapedPath()); matched {
+		if r.URL.RawQuery != "" {
+			s.writeError(w, http.StatusBadRequest, "invalid_request", "query parameters are not supported", "")
+			return
+		}
+		if !s.authorized(r, s.cfg.InferenceToken) {
+			s.writeInferenceAuthError(w)
+			return
+		}
+		if !requireMethod(w, r, http.MethodGet) {
+			return
+		}
+		if parseErr != nil {
+			s.writeError(w, http.StatusNotFound, "unknown_path", "route not found", "")
+			return
+		}
+		s.handleModelProps(w, r, modelID)
 		return
 	}
 
@@ -291,6 +312,19 @@ func (s *Server) serveData(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.handleInference(w, r)
+	case reasoningControlRoute:
+		if r.URL.RawQuery != "" {
+			s.writeError(w, http.StatusBadRequest, "invalid_request", "query parameters are not supported", "")
+			return
+		}
+		if !s.authorized(r, s.cfg.InferenceToken) {
+			s.writeInferenceAuthError(w)
+			return
+		}
+		if !requireMethod(w, r, http.MethodPost) {
+			return
+		}
+		s.handleReasoningControl(w, r)
 	case "/v1/messages":
 		if err := validateMessagesQuery(r.URL.Query()); err != nil {
 			s.writeAnthropicError(w, http.StatusBadRequest, "invalid_request_error", err.Error())
@@ -374,7 +408,7 @@ func claudeCatalogModels(models []Model) []claudeCatalogModel {
 			Object:                model.Object,
 			OwnedBy:               model.OwnedBy,
 			DisplayName:           model.DisplayName,
-			Capabilities:          model.Capabilities,
+			Capabilities:          claudeVisibleCapabilities(model.Capabilities),
 			AnthropicFamilyTier:   claudeDesktopCompatibilityTier,
 			MaximumInputTokenHint: model.ContextTokens,
 		})
@@ -1028,4 +1062,11 @@ func headersWritten(w http.ResponseWriter) bool {
 		return recorder.status != 0
 	}
 	return false
+}
+
+// claudeVisibleCapabilities tira o que só o Llama Chat usa: o catálogo do
+// Claude Desktop não ganha campos novos.
+func claudeVisibleCapabilities(caps Capabilities) Capabilities {
+	caps.ReasoningControl = false
+	return caps
 }
