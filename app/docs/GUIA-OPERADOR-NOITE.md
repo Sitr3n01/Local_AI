@@ -6,7 +6,7 @@ Para o modelo que vai operar a noite de testes no lugar do Claude que a preparou
 
 ```text
 Você vai operar a noite de testes com GPU do IA_SH_2, no PC do dono (Windows 11, PowerShell 5.1).
-Repositório: C:\Users\Sitr3n\Documents\Github\IA_SH_2. Leia, nesta ordem: AGENTS.md,
+Repositório: C:\IA\Local_AI (o app em app\, o servidor em server\). Leia, nesta ordem: AGENTS.md,
 docs/GUIA-OPERADOR-NOITE.md e docs/NOITE-FASE3.md. Siga o guia do operador à risca.
 Este é o meu "start" para a noite 1 de hoje, até <HH:mm>.
 Não faça commit, push, deploy nem mudança no servidor. No fim, me entregue o relatório da seção 7.
@@ -37,7 +37,7 @@ Tudo aqui só lê, exceto o item 4.
 
 1. **O repositório está no último commit e limpo:**
    ```powershell
-   cd C:\Users\Sitr3n\Documents\Github\IA_SH_2
+   cd C:\IA\Local_AI\app
    git status --short; git log --oneline -3
    ```
    Se houver mudança sem commit, **pare e avise o dono**: a noite mede o que está commitado.
@@ -174,4 +174,4 @@ Escreva em `docs\RESULTADOS-FASE-3.md`, criando o arquivo se ele não existir, e
    - a visão (quais modelos ganham o `mmproj`, com o projetor na GPU ou na CPU).
 8. **O que deu errado,** com a hora e o trecho do log.
 
-Se o dono pedir, atualize os cards A15, A16, A24, A25 e A27 em `docs\PROXIMOS-PASSOS.md` e o S13 e o S15 no backlog do servidor (`C:\IA\IA_local_server\docs\plans\PROXIMOS-PASSOS-20261128.md`).
+Se o dono pedir, atualize os cards A15, A16, A24, A25 e A27 em `docs\PROXIMOS-PASSOS.md` e o S13 e o S15 no backlog do servidor (`C:\IA\Local_AI\server\docs\plans\PROXIMOS-PASSOS-20261128.md`).

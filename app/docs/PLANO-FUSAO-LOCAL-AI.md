@@ -1,6 +1,6 @@
 # Plano de fusão: IA_SH_2 + local-ai-provider → Local_AI
 
-Proposta de 08/12/2026. Nada foi executado: cada commit, push, merge, renomeação e arquivamento espera o OK do dono (regra 2 do `AGENTS.md`).
+Proposta de 08/12/2026, **executada no PC no mesmo dia** (fases 0, 1 e 1b, sem push): o branch `fusao/local-ai` em `C:\IA\Local_AI`. Faltam publicar (fase 2) e reapontar o PC (fase 3), cada passo com o OK do dono. O que foi feito, o que mudou no caminho e o que falta estão na seção 10.
 
 ## Resumo
 - **O repositório que fica:** o `Sitr3n01/local-ai-provider`, renomeado para `Sitr3n01/Local_AI`. Ele preserva os 20 PRs, o release `v2.0.0-canary.1`, a proteção do `main`, o Dependabot, o CodeQL e a varredura de segredos.
@@ -154,8 +154,8 @@ Cada item é um commit próprio no branch `fusao/local-ai`, com a verificação 
 
 1. **Tirar a interface duplicada do servidor.**
    - **O que sai:** a bandeja Win32 do servidor (`internal/trayui`, 3.179 linhas) e o `internal/panel` (621), que só ela usa. A bandeja do app já faz o mesmo.
-   - **O que fica:** o `cia-tray` tinha uma parte sem janela que o app usa para abrir o Claude Desktop (`--claude-open`, `--claude-local`) e para o retrato (`--diagnose`). Ela vira o `cia-claude.exe`, com os mesmos argumentos.
-   - **A transição:** o app chama o `cia-claude.exe` e, enquanto a instalação ainda tiver só o `cia-tray.exe`, cai nele.
+   - **O que fica:** o `cia-tray.exe`, **com o mesmo nome e os mesmos argumentos** (mudança em relação à proposta, que criava um `cia-claude.exe`). O app chama `--claude-open`, `--claude-local` e `--diagnose`, os atalhos "Claude Local" da área de trabalho apontam para ele, e o deploy e o rollback contam com ele: manter o nome evita a transição. Sem argumentos, ele só sobe o roteador e o edge e sai (ADR 0030).
+   - **A transição:** nenhuma. O app, os atalhos, os scripts e o release não mudam.
    - **Ajustes no servidor:**
      - o build, o release e o deploy deixam de montar e instalar a bandeja;
      - o deploy tira da chave `Run` a entrada da bandeja antiga, porque quem abre com o Windows agora é o app (decisão 2 do plano de migração);
@@ -163,7 +163,7 @@ Cada item é um commit próprio no branch `fusao/local-ai`, com a verificação 
    - **O `internal/claudedesktop`:** fica, porque o `cia-credential` também o usa.
 2. **O nome novo e as pastas de dados.**
    - **Os dados hoje:** o app guarda em duas pastas com nomes diferentes, `%APPDATA%\IA_SH_2` (conversas, memória, preferências) e `%LOCALAPPDATA%\app.ia-sh-2.desktop` (WebView2, com as conversas do Llama Chat).
-   - **Os dados depois:** `%APPDATA%\Local_AI` e `%LOCALAPPDATA%\Local_AI`.
+   - **Os dados depois:** `%APPDATA%\app.local-ai.desktop` e `%LOCALAPPDATA%\app.local-ai.desktop`, as duas com o identificador, como o Tauri faz com a do WebView2 (mudança em relação a `Local_AI`: o instalador põe o programa em `%LOCALAPPDATA%\Local AI`, e uma pasta `Local_AI` ao lado confundiria).
    - **A migração:**
      - roda na abertura, antes de abrir os bancos ou criar uma janela;
      - renomeia a pasta antiga inteira e nunca copia pela metade;
@@ -228,7 +228,7 @@ Nenhum passo segue com o anterior vermelho. Tudo roda sem GPU e sem o servidor r
 | Clonar e mudar o servidor para `server/` | `go build`, `go vet` e `go test ./...`; as suítes PowerShell do CI; os mesmos resultados de antes da mudança |
 | Trazer o app para `app/` | `cargo fmt --check`, `cargo clippy -D warnings` e `cargo test --workspace`; o `git log --follow` atravessa a mudança; o bundle do Llama Chat fica idêntico byte a byte |
 | Unificar a raiz, o CI e o módulo Go | Tudo da linha anterior nos dois lados, mais o gitleaks no histórico fundido e os YAML do CI lidos por um parser |
-| Tirar a bandeja do servidor | `go build ./...` sem o `trayui` e o `panel`; os testes do `cia-claude` com os mesmos casos do `cia-tray`; as suítes de release, de rollback e de instalação; o app achando o `cia-claude` ou caindo no `cia-tray` |
+| Tirar a bandeja do servidor | `go build ./...` sem o `trayui`; os testes do `cia-tray` sem as ações da janela; as suítes de release, de rollback e de instalação; nada que chama o `cia-tray` muda |
 | O nome novo e as pastas | Os testes da migração em pastas temporárias (pasta nova, pasta antiga, as duas, pasta presa), mais a suíte inteira do app; nenhum `IA_SH_2` visível sobrando fora do histórico |
 | Código morto | `staticcheck` sem U1000, clippy limpo e a suíte inteira de novo |
 | Fim | Tudo de novo, de um clone limpo |
@@ -241,3 +241,42 @@ Nenhum passo segue com o anterior vermelho. Tudo roda sem GPU e sem o servidor r
 | 1b. Bandeja, nome, pastas e código morto | eu | 3–4 h, com a verificação de cada passo |
 | 2. Publicar | você aprova cada passo; eu rodo | ~30 min, mais o CI do PR (Windows, ~20–40 min) |
 | 3. PC | eu, menos os dois ajustes de configuração que são seus | ~1 h, mais compilar o app |
+
+## 10. O que foi feito (08/12)
+No branch `fusao/local-ai` de `C:\IA\Local_AI`, sem push. As pastas antigas (`C:\IA\IA_local_server` e `...\Github\IA_SH_2`) seguem intactas, para a noite 3 e o deploy do elenco.
+
+| Commit | O quê | Verificação |
+|---|---|---|
+| `f7d9cfa` (no servidor antigo) | O S16, que estava sem commit no `main`, num branch próprio (`wip/s16-rotas-por-modelo-20261208`), sem tocar o checkout | os 11 arquivos iguais aos do disco |
+| `e66ef3c`, `513645f` (no IA_SH_2) | A preparação da noite 3 e este plano | árvore limpa |
+| `7e1c70a` | Os planos, o backlog e dois relatórios do servidor, que estavam fora do git | gitleaks |
+| `e1c3f4c` | O servidor inteiro para `server/` (só renomeia) | o CI do servidor igual antes e depois |
+| `afc57ea` | O merge do app, já em `app/` (`cafc3ea`, só renomeia) | 561 testes do app; `--follow` atravessa; o Llama Chat idêntico byte a byte |
+| `0dc4c21` | A raiz, os CIs, o módulo Go, os caminhos | o CI do servidor; gitleaks no histórico fundido |
+| `bf30dfa` | Uma exceção do gitleaks para o `router-keys.json` (chaves de modelo, não segredos), que já reprovaria o push do elenco | gitleaks sem achados |
+| `f600cfe` | A janela da bandeja do servidor sai (ADR 0030) | o CI do servidor, 16 pacotes |
+| `fb96f40` | O nome Local AI e as pastas de dados com a migração | 568 testes; as pastas reais intactas |
+| `fcc25ff` | Barras invertidas que viraram caracteres de controle (6 lugares) | varredura de todos os arquivos |
+| `97035e3` | Código morto | os dois CIs |
+| (este) | READMEs, `AGENTS.md`, segurança, contribuição e changelog da raiz | verificação final |
+
+**Tags criadas no clone (sem push):** `archive/server/{adaptive-inference,operator-console,final-roster-20260825,inkling-campaign-20261123}`, `archive/app/ahri-ui-preview-20261128`, `app-v1.0.0` e `app-v1.0.1`.
+
+**O que achei no caminho:**
+- O teste de travamento do agente (`tests_profiles.rs`) dava 3 s ao primeiro turno, que inclui a partida a frio do OpenCode. Com a suíte inteira em paralelo, isso passava de 3 s, e a falha aparecia também no commit de antes da troca de nome. O prazo foi para 10 s. Num caso, `memory_is_still_asked_in_full_access::codex` falhou uma vez sob carga e passou na seguinte.
+- O C: estava com 1,4 GB livres. Apaguei 115 GB de caches de build antigos em `IA_SH_2\target` (ficaram `noite`, `ao-vivo` e `ao-vivo-bin`, que a noite 3 usa).
+- Não compartilhe o `CARGO_TARGET_DIR` entre duas cópias do repositório: o Cargo reaproveitou um `app-core` velho.
+
+**O que falta:**
+- **Fase 2 (GitHub, com o OK do dono):**
+  - o PR do `fusao/local-ai` com merge commit (ele já leva os 12 commits do elenco);
+  - os PRs do Dependabot;
+  - a renomeação para `Local_AI`, a proteção do `main` com o `app-ci` e o push das tags;
+  - o arquivamento do IA_SH_2.
+- **Fase 3 (PC):**
+  - o remoto do clone;
+  - o `REPO` do kit da noite;
+  - o próximo `Deploy-Canary-*.ps1` com `$repo` em `C:\IA\Local_AI\server`;
+  - a confiança da pasta no Codex e no modo automático do Claude Code (do dono);
+  - a memória do Claude Code;
+  - aposentar as pastas antigas depois da prova.

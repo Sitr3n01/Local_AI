@@ -812,9 +812,9 @@ Leia antes o [`AGENTS.md`](../AGENTS.md), que tem as regras, o mapa do código e
 ## A30. Fusão no Local_AI
 
 - **Pedido do dono, 08/12:** juntar o IA_SH_2 e o `local-ai-provider` num repositório só, o `local-ai-provider` renomeado para `Local_AI`, com um README unificado.
-- **Estado:** plano pronto, nada executado. [Plano de fusão](PLANO-FUSAO-LOCAL-AI.md)
+- **Estado (08/12):** executada no PC, sem push: o branch `fusao/local-ai` no clone novo, com o servidor em `server/`, o app em `app/`, a bandeja do servidor sem janela (ADR 0030), o nome Local AI com a migração das pastas de dados e o código morto removido. Os dois CIs passam localmente. [Plano de fusão](PLANO-FUSAO-LOCAL-AI.md), seção 10.
+- **Falta:** publicar (o PR, a renomeação no GitHub, as tags e o arquivamento do IA_SH_2) e reapontar o PC, cada passo com o OK do dono.
 - **Resumo:** o servidor vai para `server/` e o app para `app/`, por merge, sem reescrever histórico. O IA_SH_2 é arquivado, e no PC o clone novo fica em `C:\IA\Local_AI`. A fusão vem depois da noite 3 e do deploy do elenco.
-- **Espera:** as decisões D1 a D7 do plano e o OK de cada fase.
 
 ## Decisões que esperam o dono
 1. ~~Commit local da fase 2 e do design v2 (A9).~~ Feito em 28/11.
@@ -825,4 +825,4 @@ Leia antes o [`AGENTS.md`](../AGENTS.md), que tem as regras, o mapa do código e
 6. A proposta de modelos maiores (A25): o teste rápido, a noite de varredura e o monitor na placa-mãe.
 7. O agente padrão: o Qwen 4 ou o Gemma 4 12B QAT, pelos números da fase 3 do plano de migração.
 8. As 10 decisões da seção 8 de [`PLANO-MIGRACAO-LANCAMENTO.md`](PLANO-MIGRACAO-LANCAMENTO.md).
-9. A fusão no Local_AI (A30): as decisões D1 a D7 de [`PLANO-FUSAO-LOCAL-AI.md`](PLANO-FUSAO-LOCAL-AI.md) e o OK da fase 0.
+9. A fusão no Local_AI (A30): o OK para publicar (fase 2 de [`PLANO-FUSAO-LOCAL-AI.md`](PLANO-FUSAO-LOCAL-AI.md)).

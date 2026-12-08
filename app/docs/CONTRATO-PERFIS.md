@@ -1,6 +1,6 @@
 # Contrato: perfis de modelo, contexto adaptável e amostragem (v1, 29/11/2026)
 
-Este é o acordo entre o servidor (`C:\IA\IA_local_server`, edge em Go) e o app IA_SH_2, que inclui os motores que o app lança. As duas trilhas implementam exatamente isto. Se algo precisar mudar, mude aqui primeiro.
+Este é o acordo entre o servidor (`server/`, edge em Go) e o app Local AI (`app/`), que inclui os motores que o app lança. As duas trilhas implementam exatamente isto. Se algo precisar mudar, mude aqui primeiro.
 
 ## Vocabulário
 - **Modo:** `chat` | `agent`.
@@ -155,7 +155,7 @@ No `auto`, o servidor sobe de degrau e tenta de novo **uma vez** antes de devolv
 - `models[i].loaded_tier`: o nome do degrau, ou `null`.
 - `gate.reloading`: `{model, tier, reason: "cold"|"switch"|"grow"|"retry-grow", since_ms}` ou `null`. O app usa isso para mostrar "ampliando o contexto".
 
-## App: preferências do usuário (`%APPDATA%\IA_SH_2\model-prefs.toml`)
+## App: preferências do usuário (`%APPDATA%\app.local-ai.desktop\model-prefs.toml`)
 Só guarda as sobrescritas. Os padrões sempre vêm do bloco `cia`.
 ```toml
 version = 1

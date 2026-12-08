@@ -45,4 +45,4 @@ O chat avisa e a bandeja mostra **Iniciar o servidor**. Para o app subir o servi
 Se a pasta do projeto ou a do agente foi apagada ou renomeada, o agente não abre e avisa "A pasta de trabalho … não existe mais". Escolha outra: na página do projeto (cartão **Pasta de trabalho**) ou em Modelos e agentes. O item "Pasta de trabalho do agente" do diagnóstico também leva ao seletor. As conversas do projeto continuam; só a pasta muda.
 
 ### O Claude ou o Codex não abrem
-Veja o diagnóstico: "Node.js" (precisa do 22 ou mais novo) e "Adaptadores do Claude e do Codex" (`%APPDATA%\IA_SH_2\tools`). O comando de conserto instala as versões presas.
+Veja o diagnóstico: "Node.js" (precisa do 22 ou mais novo) e "Adaptadores do Claude e do Codex" (`%APPDATA%\app.local-ai.desktop\tools`). O comando de conserto instala as versões presas.

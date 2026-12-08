@@ -60,7 +60,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\IA\tmp\ram-otimizacao-202
 **O que é:** `apps/desktop/src/real/tests_live.rs`. É o backend real do app falando com o servidor de verdade, como a interface faria.
 
 **Travas.** Ele nunca roda sozinho: é `#[ignore]` e, mesmo com `--ignored`, só começa com `IA_SH_LIVE=1`. Além disso:
-- **Dados isolados:** dados, memória e pasta de trabalho ficam na pasta de resultados (`target/ao-vivo/<data>`). Nada toca o `%APPDATA%\IA_SH_2` real.
+- **Dados isolados:** dados, memória e pasta de trabalho ficam na pasta de resultados (`target/ao-vivo/<data>`). Nada toca o `%APPDATA%\app.local-ai.desktop` real.
 - **Configuração do Claude:** nunca usa o `~/.claude` real; o interruptor fica desligado.
 - **Chaves:** vêm do Gerenciador de Credenciais, como no app, e nunca são impressas.
 - **Permissões:** a "interface" do teste só libera duas coisas: a escrita do arquivo combinado em cada passo e as ferramentas da ponte da memória, que só leem. Qualquer outro pedido do agente é negado e fica registrado: comando, leitura, endereço ou outro arquivo.
@@ -68,7 +68,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\IA\tmp\ram-otimizacao-202
 
 **Como rodar:** para a noite não depender de compilar (e para mudanças no código durante a rodada não entrarem no meio), dá para copiar o binário do teste e a ponte para uma pasta própria e rodar a cópia. Ela acha a ponte ao lado dela e grava em `target/ao-vivo/<data>`, como o `cargo test`. Foi assim em 03/12:
 ```powershell
-cd C:\Users\Sitr3n\Documents\Github\IA_SH_2\target\ao-vivo-bin; $env:IA_SH_LIVE = "1"; .\desktop-ao-vivo.exe the_app_against_the_real_server --ignored --nocapture; Remove-Item Env:IA_SH_LIVE
+cd C:\IA\Local_AI\app\target\ao-vivo-bin; $env:IA_SH_LIVE = "1"; .\desktop-ao-vivo.exe the_app_against_the_real_server --ignored --nocapture; Remove-Item Env:IA_SH_LIVE
 ```
 Ou pelo cargo:
 ```powershell

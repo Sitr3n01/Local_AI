@@ -1,22 +1,24 @@
-# Guia para agentes: IA_SH_2
+# Guia para agentes: o app (`app/`)
 
-Leia este arquivo antes de mexer no repositório. O backlog com as tarefas abertas está em [`docs/PROXIMOS-PASSOS.md`](docs/PROXIMOS-PASSOS.md).
+Leia este arquivo antes de mexer em `app/`. As regras gerais e o mapa do repositório Local_AI estão no [`AGENTS.md` da raiz](../AGENTS.md); aqui ficam os detalhes do app. O backlog com as tarefas abertas está em [`docs/PROXIMOS-PASSOS.md`](docs/PROXIMOS-PASSOS.md).
 
-**Chegando agora?** Comece por [`docs/PASSAGEM-20261203.md`](docs/PASSAGEM-20261203.md), com o estado exato dos dois repositórios, as decisões do dono, o que foi feito, os próximos passos e as armadilhas conhecidas. Para o contexto geral (máquina, histórico, regras), a anterior é [`docs/PASSAGEM-20261129.md`](docs/PASSAGEM-20261129.md).
+**Chegando agora?** A fusão no Local_AI (08/12) está em [`docs/PLANO-FUSAO-LOCAL-AI.md`](docs/PLANO-FUSAO-LOCAL-AI.md). Antes dela, [`docs/PASSAGEM-20261203.md`](docs/PASSAGEM-20261203.md) tem o estado dos dois repositórios, as decisões do dono e as armadilhas conhecidas; para o contexto geral (máquina, histórico, regras), a anterior é [`docs/PASSAGEM-20261129.md`](docs/PASSAGEM-20261129.md). Elas citam os caminhos de antes da fusão: `C:\IA\IA_local_server` é hoje `server/`, e a pasta do IA_SH_2 é `app/`.
 
 ## O que é
-IA_SH_2 é um app desktop pessoal em Rust (Windows 11, Tauri 2) que centraliza o uso de modelos locais:
+O Local AI (até 08/12, IA_SH_2) é um app desktop pessoal em Rust (Windows 11, Tauri 2) que centraliza o uso de modelos locais:
 - **Modo chat:** fala direto com o servidor local de IA, o "edge".
 - **Modo agente:** usa harnesses prontos via ACP (Agent Client Protocol): OpenCode, Claude Agent e Codex. O Hermes está desativado.
 - **Memória pessoal:** perfil, projetos e memórias num SQLite local. Um agente só lê com a concessão do dono, pedida a cada leitura.
 
 Chat e agente nunca rodam juntos. Os dois dividem uma vaga só, numa fila em ordem de chegada, porque o servidor tem uma GPU e uma vaga de inferência.
 
-**O repositório é público desde 07/12** (`github.com/Sitr3n01/IA_SH_2`, versão 1.0.1, licença Apache-2.0). Nada de chave, token, dado pessoal ou captura com dados reais num commit. O push segue a regra 2.
+**O repositório é público** (`github.com/Sitr3n01/Local_AI`, licença Apache-2.0; o app está na versão 1.0.1). Nada de chave, token, dado pessoal ou captura com dados reais num commit. O push segue a regra 2.
 
-O servidor é outro repositório: `C:\IA\IA_local_server` (Go, Sitr3n01/local-ai-provider). A instalação ativa fica em `C:\IA\local-ai-v2`. A API OpenAI/Anthropic responde em `http://127.0.0.1:18090` e o status em `http://127.0.0.1:18091/api/v1/status`. As tarefas do servidor estão em `C:\IA\IA_local_server\docs\plans\PROXIMOS-PASSOS-20261128.md`.
+O servidor fica ao lado, em [`../server/`](../server/) (Go; guia em [`../server/AGENTS.md`](../server/AGENTS.md)). A instalação ativa fica em `C:\IA\local-ai-v2`. A API OpenAI/Anthropic responde em `http://127.0.0.1:18090` e o status em `http://127.0.0.1:18091/api/v1/status`. As tarefas do servidor estão em [`../server/docs/plans/PROXIMOS-PASSOS-20261128.md`](../server/docs/plans/PROXIMOS-PASSOS-20261128.md).
 
 ## Regras que não se negociam
+As mesmas do [`AGENTS.md` da raiz](../AGENTS.md), com os detalhes do app.
+
 1. **GPU e servidor real só com o OK explícito do dono.** Não chame `127.0.0.1:18090/18091` nem o monitor em `18095`, não carregue modelos e não inicie `llama-server`. Os testes usam o `crates/mock-llm`. O dono revisa cada modelo antes de qualquer teste com GPU.
    - A bandeja do app tem botões que carregam modelos e iniciam ou encerram o servidor: são ações do dono, nunca de um agente. Nos testes, `Deps.server_control` é sempre o falso (`RecordingControl`); não rode o `InstalledControl`, o pipe `cia-local-ai-admin-*`, as tarefas agendadas nem o `cia-tray.exe`.
    - Com "Iniciar o servidor junto" ligado (o padrão), o app real sobe o servidor ao abrir. Um agente não abre o app real: use `IA_SH_DEMO=1` ou a prévia da interface.
@@ -54,7 +56,7 @@ O servidor é outro repositório: `C:\IA\IA_local_server` (Go, Sitr3n01/local-ai
      - uma recusa por memória do servidor aparece na própria resposta: "Não cabe agora.", o texto do edge como veio e "Tentar com <o degrau que cabe>", que repete a mensagem só nesta rodada, sem gravá-la de novo (decisão do dono, 04/12);
      - a memória fica só nas configurações (Personalização → Sobre você; Memória → acesso, memórias salvas e histórico), sem página própria;
      - painel "Servidor" à direita, que abre e fecha deslizando, e, depois do modelo, a velocidade e o anel de contexto (o anel só mostra, não abre nada). O painel e a página completa só leem;
-     - o IA_SH_2 na bandeja do Windows (decisão do dono, 29/11): um ícone abre uma janela pequena perto do relógio com a central do servidor, como a bandeja do servidor (`cia-tray`), no design do app. Ela carrega, troca e descarrega modelos, inicia e encerra o servidor e abre o Claude Desktop (`ui/bandeja.*`, `src/tray.rs`, `src/server_control.rs`). Clique direito: abrir o app, o painel do servidor e sair. Fechar a janela principal só a esconde: o app fica na bandeja, e "Sair" encerra; abrir de novo traz a janela (instância única; decisão do dono, 03/12);
+     - o Local AI na bandeja do Windows (decisão do dono, 29/11): um ícone abre uma janela pequena perto do relógio com a central do servidor, como a bandeja do servidor (`cia-tray`), no design do app. Ela carrega, troca e descarrega modelos, inicia e encerra o servidor e abre o Claude Desktop (`ui/bandeja.*`, `src/tray.rs`, `src/server_control.rs`). Clique direito: abrir o app, o painel do servidor e sair. Fechar a janela principal só a esconde: o app fica na bandeja, e "Sair" encerra; abrir de novo traz a janela (instância única; decisão do dono, 03/12);
      - menu do usuário só com Perfil, Painel do servidor (a página completa, só de leitura) e Todas as configurações;
      - configurações só com Conta (o apelido), Preferências, Personalização, Memória, Projetos, Chat e Modelos e agentes (decisões do dono, 29/11 e 05/12): tudo num balão só, inclusive os ajustes do Llama Chat;
      - o + do compositor fica à esquerda do texto e anexa fotos e vídeos, só no modo chat e só para um modelo que o servidor diz que lê imagens (`capabilities.vision`). A interface reduz a foto e tira até 8 quadros do vídeo (`ui/anexos.js`); os anexos ficam no `conversas.db` (esquema 4) e aparecem como miniaturas no balão (decisão do dono, 05/12);

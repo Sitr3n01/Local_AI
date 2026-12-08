@@ -28,7 +28,7 @@ Nesta ordem.
      Tem de dar `v2-canary-20261204.1`, `fc2342827a00…` e `installed`. Em 04/12 (03:58 UTC) o arquivo já mostrava isso. Com o servidor no ar, o script confere também o `/api/v1/status` (porta 18091) antes de cada passo.
 2. **App commitado e binário compilado.** O teste ao vivo e a ponte da memória entram na noite como cópia de uma pasta própria, para compilar no meio da noite não mudar o que roda. O script recusa um binário mais velho que o último commit.
    ```powershell
-   cd C:\Users\Sitr3n\Documents\Github\IA_SH_2
+   cd C:\IA\Local_AI\app
    $env:CARGO_TARGET_DIR = "target/noite"; $env:CARGO_BUILD_JOBS = "3"
    cargo build -p central-mcp; cargo test -p desktop --no-run
    ```
@@ -42,7 +42,7 @@ Nesta ordem.
 
 Prévia (não executa nada, só mostra o plano e confere o release):
 ```powershell
-cd C:\Users\Sitr3n\Documents\Github\IA_SH_2
+cd C:\IA\Local_AI\app
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\noite-fase3.ps1 -Noite 1
 ```
 Começar (com horário-limite opcional; o script não inicia passo que passe dele):

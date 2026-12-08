@@ -7,11 +7,11 @@ App desktop para Windows 11, instalado só para o seu usuário (sem administrado
 |---|---|---|
 | Servidor IA Local | `C:\IA\local-ai-v2` | O app fala com ele em `127.0.0.1:18090`. Sem o servidor, o app abre, mas o chat e o agente avisam que ele está parado. A instalação e as atualizações do servidor são do dono (script de deploy com prévia). |
 | Node.js 22 ou mais novo | no PATH | Os adaptadores do Claude e do Codex rodam com `node`. |
-| Adaptadores do Claude e do Codex | `%APPDATA%\IA_SH_2\tools` | Cerca de 1 GB. Ficam fora do app, com a versão presa em `ferramentas/package.json`. |
+| Adaptadores do Claude e do Codex | `%APPDATA%\app.local-ai.desktop\tools` | Cerca de 1 GB. Ficam fora do app, com a versão presa em `ferramentas/package.json`. |
 | OpenCode | no PATH ou `%APPDATA%\npm\node_modules\opencode-ai\bin\opencode.exe` | Só para o motor OpenCode. |
 | WebView2 | já vem no Windows 11 | |
 
-O app procura os adaptadores em `IA_SH_TOOLS`, numa pasta `.tools` acima do executável ou em `%APPDATA%\IA_SH_2\tools`. Instalado em `%LOCALAPPDATA%\Programs`, só a última existe.
+O app procura os adaptadores em `IA_SH_TOOLS`, numa pasta `.tools` acima do executável ou em `%APPDATA%\app.local-ai.desktop\tools`. Instalado em `%LOCALAPPDATA%\Programs`, só a última existe.
 
 O diagnóstico (Configurações → Modelos e agentes) confere tudo isso e mostra o comando de conserto.
 
@@ -29,11 +29,11 @@ No repositório, num PowerShell:
 .\scripts\atualizar.ps1 -Apply -Ferramentas -Atalho
 ```
 
-- O destino é `%LOCALAPPDATA%\Programs\IA_SH_2` (mude com `-Destino`).
+- O destino é `%LOCALAPPDATA%\Programs\Local AI` (mude com `-Destino`).
 - **Se o app está aberto**, o script para e pede para sair pelo menu do ícone da bandeja (clique direito → Sair). Ele não encerra o processo.
 - Para não disputar o PC com um modelo carregado, compile com `$env:CARGO_TARGET_DIR = 'target/instalador'; $env:CARGO_BUILD_JOBS = '3'`.
-- `-Ferramentas` espelha o `.tools` do repositório para `%APPDATA%\IA_SH_2\tools`, sem baixar nada. Sem o repositório, instale do zero com `.\scripts\instalar-ferramentas.ps1 -Destino "$env:APPDATA\IA_SH_2\tools"` (baixa do npm; versões presas no lock).
-- Os dados (conversas, memória, configurações) ficam em `%APPDATA%\IA_SH_2` e não mudam com a atualização.
+- `-Ferramentas` espelha o `.tools` do repositório para `%APPDATA%\app.local-ai.desktop\tools`, sem baixar nada. Sem o repositório, instale do zero com `.\scripts\instalar-ferramentas.ps1 -Destino "$env:APPDATA\IA_SH_2\tools"` (baixa do npm; versões presas no lock).
+- Os dados (conversas, memória, configurações) ficam em `%APPDATA%\app.local-ai.desktop`, e os do WebView2 (as conversas do Llama Chat) em `%LOCALAPPDATA%\app.local-ai.desktop`. Eles não mudam com a atualização. Na primeira abertura depois da troca de nome (08/12), o app renomeia as pastas antigas (`%APPDATA%\IA_SH_2` e `%LOCALAPPDATA%\app.ia-sh-2.desktop`); se o IA_SH_2 antigo estiver aberto, ele avisa e fecha.
 
 ### Voltar à versão anterior
 ```powershell
