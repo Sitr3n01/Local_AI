@@ -54,3 +54,14 @@ regexes = [
 paths = [
   '''benchmarks/[^/]+/data/proveniencia-[^/]+\.json''',
 ]
+
+# testdata/router-keys.json pins the router key rule (<model id>--<tier>): its
+# "key" fields are llama-swap model keys such as gemma...--32k, not credentials.
+# The generic rule reads any "key" value as one. Scoped to that rule and that
+# one fixture, under its path before and after the move to server/.
+[[allowlists]]
+description = "Router model keys (<model id>--<tier>) in the placement fixture."
+targetRules = ["generic-api-key"]
+paths = [
+  '''(^|/)testdata/router-keys\.json$''',
+]
