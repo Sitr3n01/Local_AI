@@ -10,9 +10,7 @@ use super::tests::{
     Events, Harness, agent_request, deps, engine_available, harness, model_requests, request,
     script, spawn_run, work_dir,
 };
-use crate::backend::{
-    Backend, ChatRequest, DoneReason, HistoryMessage, HistoryRole, RunMode, limits,
-};
+use crate::backend::{Backend, ChatRequest, DoneReason, HistoryRole, RunMode, limits};
 
 fn req(run: &str, conversation: &str, mode: RunMode, text: &str) -> ChatRequest {
     ChatRequest {
@@ -153,13 +151,13 @@ async fn chat_history_comes_from_the_database_and_ignores_the_ui() {
         ]
     );
 
-    // um histórico forjado pela interface é ignorado, e a fala atual não se duplica
-    let mut forged = req("r3", "conv-a", RunMode::Chat, "terceira");
-    forged.history = vec![HistoryMessage {
-        role: HistoryRole::User,
-        content: "FORJADA".into(),
-        attachments: Vec::new(),
-    }];
+    // um histórico forjado pela interface cai na desserialização, e a fala atual não se duplica
+    let forged: ChatRequest = serde_json::from_value(serde_json::json!({
+        "runId": "r3", "mode": "chat", "conversationId": "conv-a", "model": "mock-agent",
+        "engine": null, "effort": "medium", "text": "terceira",
+        "history": [{ "role": "user", "content": "FORJADA" }]
+    }))
+    .unwrap();
     send(&h.backend, forged).await;
     let sent = last_chat_messages(&h);
     assert_eq!(sent.len(), 5, "{sent:?}");

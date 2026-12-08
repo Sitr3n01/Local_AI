@@ -1074,13 +1074,11 @@ mod tests {
             conversation_id: "c1".into(),
             model: "qwen-4-35b".into(),
             engine: None,
-            effort: Effort::Low,
             text: text.into(),
             project_id: None,
             context: None,
             permission_mode: None,
             retry: false,
-            history: Vec::new(),
             attachments: Vec::new(),
         }
     }

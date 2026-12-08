@@ -11,11 +11,11 @@
  *                 agentPermissionMode: "ask"|"edits"|"plan"|"full" }
  *   ModelInfo   { id, name, description, agentCapable, role: "chat"|"agent"|"both", vision (lê imagens), tools (usa ferramentas: a pesquisa na web do Llama Chat) }
  *   Attachment  { kind: "image"|"video", name, thumb (data URL), frames: [{ data (data URL), atMs|null }] }  (só no chat)
- *   ChatRequest { runId, mode: "chat"|"agent", conversationId, model (id), engine|null, effort, text, attachments: [Attachment],
+ *   ChatRequest { runId, mode: "chat"|"agent", conversationId, model (id), engine|null, text, attachments: [Attachment],
  *                 projectId|null (só na 1ª mensagem),
  *                 context|null (degrau só desta rodada), retry (repete a última mensagem, já guardada),
- *                 permissionMode: "ask"|"edits"|"plan"|"full"|null (só no agente; null usa o das configurações), history }
- *               (o backend monta o histórico pelo banco das conversas e ignora `history`; mande [])
+ *                 permissionMode: "ask"|"edits"|"plan"|"full"|null (só no agente; null usa o das configurações) }
+ *               (o esforço vem das preferências do modelo, e o histórico, do banco das conversas)
  *   Conversas guardadas (conversas.db; texto e anexos, nunca na memória pessoal):
  *   ConversationSummary { id, title, mode: "chat"|"agent", engine|null, model|null, projectId|null, createdAt, updatedAt (ms Unix) }
  *   ConversationDetail  { conversation: ConversationSummary, messages: [{ role: "user"|"assistant", content, createdAt,

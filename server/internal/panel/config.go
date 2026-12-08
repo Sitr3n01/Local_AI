@@ -51,12 +51,14 @@ type Config struct {
 	// ModelRootsPath and ValidationPath belonged to the tray's model-folder
 	// scan and GGUF validation, removed on 2026-09-30. They are still read so
 	// configurations generated before then load, and nothing uses them.
-	ModelRootsPath          string        `json:"model_roots_path,omitempty"`
-	ValidationPath          string        `json:"validation_path,omitempty"`
-	LogsPath                string        `json:"logs_path"`
-	Launchers               LauncherPaths `json:"launchers,omitempty"`
-	RefreshSeconds          int           `json:"refresh_seconds"`
-	OperationTimeoutSeconds int           `json:"operation_timeout_seconds"`
+	ModelRootsPath string        `json:"model_roots_path,omitempty"`
+	ValidationPath string        `json:"validation_path,omitempty"`
+	LogsPath       string        `json:"logs_path"`
+	Launchers      LauncherPaths `json:"launchers,omitempty"`
+	// RefreshSeconds paced the old tray window (ADR 0030). It stays because the
+	// installed panel configs carry it and the decoder rejects unknown fields.
+	RefreshSeconds          int `json:"refresh_seconds"`
+	OperationTimeoutSeconds int `json:"operation_timeout_seconds"`
 }
 
 // LoadConfig reads one strict JSON object. Unknown fields and trailing JSON
@@ -117,10 +119,6 @@ func (c Config) Validate() error {
 
 func (e Environment) Valid() bool {
 	return e == EnvironmentCanary || e == EnvironmentFinal
-}
-
-func (c Config) RefreshInterval() time.Duration {
-	return time.Duration(c.RefreshSeconds) * time.Second
 }
 
 func (c Config) OperationTimeout() time.Duration {

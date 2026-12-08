@@ -15,8 +15,8 @@ use mock_llm::{ChatScript, MockConfig, MockModel, MockServer, Scenario};
 
 use super::{Deps, RealBackend};
 use crate::backend::{
-    Backend, ChatEvent, ChatRequest, DoneReason, Effort, EventSink, HistoryMessage, HistoryRole,
-    Holder, MemoryGrantAnswer, MemoryScope, PermissionAnswer, PermissionDecision, Refusal, RunMode,
+    Backend, ChatEvent, ChatRequest, DoneReason, Effort, EventSink, HistoryRole, Holder,
+    MemoryGrantAnswer, MemoryScope, PermissionAnswer, PermissionDecision, Refusal, RunMode,
     SendShortcut, Settings, ToolStatus,
 };
 
@@ -368,13 +368,11 @@ pub(super) fn request(run: &str, mode: RunMode, text: &str) -> ChatRequest {
         conversation_id: "c1".into(),
         model: "mock-agent".into(),
         engine: (mode == RunMode::Agent).then(|| "opencode".into()),
-        effort: Effort::Medium,
         text: text.into(),
         project_id: None,
         context: None,
         permission_mode: None,
         retry: false,
-        history: Vec::new(),
         attachments: Vec::new(),
     }
 }
@@ -577,19 +575,7 @@ async fn chat_streams_and_releases_the_lease() {
     let h = harness(Scenario::Text, None).await;
     script(3, 0, &h.mock);
     let events = Events::default();
-    let mut req = request("r1", RunMode::Chat, "e agora?");
-    req.history = vec![
-        HistoryMessage {
-            role: HistoryRole::User,
-            content: "oi".into(),
-            attachments: Vec::new(),
-        },
-        HistoryMessage {
-            role: HistoryRole::Assistant,
-            content: "olá".into(),
-            attachments: Vec::new(),
-        },
-    ];
+    let req = request("r1", RunMode::Chat, "e agora?");
     h.backend.chat_send(req, events.sink()).await.unwrap();
 
     let all = events.all();

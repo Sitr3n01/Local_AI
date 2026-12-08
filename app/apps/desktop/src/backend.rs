@@ -1,6 +1,3 @@
-// Contrato público do backend: parte dos campos só será lida quando o backend real existir.
-#![allow(dead_code)]
-
 //! Contrato entre a interface e o backend real.
 //!
 //! Os tipos abaixo são o JSON que a UI (`ui/api.js`) troca com os comandos.
@@ -617,10 +614,9 @@ pub struct ChatRequest {
     pub conversation_id: String,
     /// Id do modelo.
     pub model: String,
-    /// Id do motor do agente (só no modo agente).
+    /// Id do motor do agente (só no modo agente). O esforço de raciocínio não vem aqui: vale o
+    /// das preferências salvas do modelo.
     pub engine: Option<String>,
-    /// Esforço de raciocínio.
-    pub effort: Effort,
     /// Texto do usuário. Pode ficar vazio quando há anexos.
     pub text: String,
     /// Fotos e vídeos (só no modo chat, e só para um modelo que lê imagens).
@@ -642,10 +638,8 @@ pub struct ChatRequest {
     /// recusa): ela não é gravada de novo.
     #[serde(default)]
     pub retry: bool,
-    /// Obsoleto: o backend real monta o histórico pelo banco das conversas e ignora este campo.
-    /// Fica só para a interface antiga não quebrar.
-    #[serde(default)]
-    pub history: Vec<HistoryMessage>,
+    // Não há campo de histórico: o backend monta o histórico pelo banco das conversas, e um
+    // `history` que a interface mande cai aqui, na desserialização.
 }
 
 /// Evento de uma rodada, enviado à UI pelo `Channel`.

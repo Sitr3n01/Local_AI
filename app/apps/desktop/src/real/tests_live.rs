@@ -895,13 +895,11 @@ impl Live {
             conversation_id: format!("ao-vivo-{}-{step}-{tag}", self.cfg.stamp),
             model: model.into(),
             engine: engine.map(|k| k.id().into()),
-            effort: Effort::Medium,
             text,
             project_id: None,
             context: None,
             permission_mode: None,
             retry: false,
-            history: Vec::new(),
             attachments: Vec::new(),
         }
     }

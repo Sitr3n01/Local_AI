@@ -19,7 +19,7 @@ func TestLoadConfigStrictAndValidated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded.Environment != EnvironmentCanary || loaded.RefreshInterval() != 5*time.Second || loaded.OperationTimeout() != 30*time.Second {
+	if loaded.Environment != EnvironmentCanary || loaded.RefreshSeconds != 5 || loaded.OperationTimeout() != 30*time.Second {
 		t.Fatalf("unexpected config: %+v", loaded)
 	}
 

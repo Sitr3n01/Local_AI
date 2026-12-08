@@ -170,10 +170,9 @@ function startRun({ mode, route, conversationId, text, target, projectId = null,
     hidePermission();
   }
   const req = {
-    runId: run.id, mode, conversationId, text, attachments, effort, model: model.id, projectId, context, retry,
+    runId: run.id, mode, conversationId, text, attachments, model: model.id, projectId, context, retry,
     permissionMode: mode === "agent" ? agentPermissionMode : null,
-    engine: mode === "agent" ? (engineIds[document.querySelector("#engine-select").value] || "opencode") : null,
-    history: []
+    engine: mode === "agent" ? (engineIds[document.querySelector("#engine-select").value] || "opencode") : null
   };
   Api.chatSend(req, event => handleChatEvent(run, event)).catch(failure).finally(() => {
     delete run.target.dataset.waiting; hideRunStatus(run);
