@@ -11,22 +11,33 @@
 [![server-ci](https://github.com/Sitr3n01/Local_AI/actions/workflows/server-ci.yml/badge.svg)](https://github.com/Sitr3n01/Local_AI/actions/workflows/server-ci.yml)
 [![app-ci](https://github.com/Sitr3n01/Local_AI/actions/workflows/app-ci.yml/badge.svg)](https://github.com/Sitr3n01/Local_AI/actions/workflows/app-ci.yml)
 [![CodeQL](https://github.com/Sitr3n01/Local_AI/actions/workflows/codeql.yml/badge.svg)](https://github.com/Sitr3n01/Local_AI/actions/workflows/codeql.yml)
+[![Server release](https://img.shields.io/github/v/release/Sitr3n01/Local_AI?include_prereleases&sort=semver&label=server%20release)](https://github.com/Sitr3n01/Local_AI/releases)
 [![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](server/go.mod)
 [![Rust](https://img.shields.io/badge/Rust-2024_edition-000000?logo=rust)](app/Cargo.toml)
+[![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)](app/apps/desktop/tauri.conf.json)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows%2011%20%7C%20AMD%20ROCm-0078D6?logo=windows)](#hardware)
+[![Platform](https://img.shields.io/badge/platform-Windows%2011%20%7C%20AMD%20ROCm-0078D6?logo=windows)](#hardware-baseline)
 
 <p align="center">
-  <img src="app/docs/images/agent-permission-dark.png" width="880" alt="Local AI in agent mode, dark theme: the agent asks for permission to run cargo test --workspace, with Deny, Allow for this session and Allow once on the composer">
+  <img src="app/docs/images/agent-permission-dark.png" width="880" alt="Local AI in agent mode, dark theme: the agent asks for permission to run cargo test --workspace, with Deny, Allow for this session and Allow once on the composer, which also shows the work folder, the Ask permission mode and the model">
   <br>
-  <sub>Agent mode, dark theme: the agent asks before it runs a command. Demo data; the UI is in Portuguese.</sub>
+  <sub>The app in agent mode, dark theme: the agent asks before it runs a command. Demo data; the UI is in Portuguese.</sub>
 </p>
 
 ## The problem
 
-Coding harnesses like Codex, Claude Code and OpenCode send prompts to a cloud provider, and a prompt is rarely just a question: it carries source code, file trees and tool schemas. Pointing them at a local model looks trivial, but a naive OpenAI-compatible shim quietly brings the risks back. It forwards the client's bearer token upstream, falls back to the cloud when the local model errors, logs request bodies, or listens on `0.0.0.0`.
+Coding harnesses like Codex, Claude Code and OpenCode send prompts to a cloud provider, and a prompt is rarely just a question. It carries source code, file trees, directory structure and tool schemas.
 
-And running models locally is the easy part. Living with them every day is not: a chat UI here, three agent CLIs there, each with its own config and its own idea of permissions, all competing for one GPU. Hand an agent your notes and it can read everything, all the time.
+Pointing those harnesses at a local model looks trivial: expose an OpenAI-compatible endpoint and change the base URL. Done badly, that shim quietly brings back every risk it was meant to remove:
+
+- it **forwards the client's bearer token** upstream, because proxies copy headers by default;
+- it **falls back to the cloud** when the local model errors, so a failure silently becomes exfiltration;
+- it **logs request bodies** for debugging, so prompts and credentials land in plaintext on disk;
+- it **binds to `0.0.0.0`**, so every device on the network can reach the inference API.
+
+The server in this repository is the careful version of that shim. Each of those four failures is a tested, enforced invariant here, the third one because it actually happened to the v1 prototype, and the [incident is documented in the open](server/incident-reports/2026-07-20-panel-zstd-credential-exposure.md).
+
+And running models locally is the easy part. Living with them every day is not: a chat UI here, three agent CLIs there, each with its own config and its own idea of permissions, all competing for one GPU. Hand an agent your notes and it can read everything, all the time. The app is the front end for that: one window, one GPU slot, permissions that fail closed, and a memory that agents read only with your consent.
 
 ## What it is
 
@@ -50,53 +61,246 @@ Two parts in one repository, built to work together:
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-The app keeps four promises:
-
-- **One GPU, one slot.** Chat and agent never run at the same time. They share one first-come, first-served queue, and the UI shows who holds the slot.
-- **Agents ask first.** An agent session opens in the permission mode you chose (Ask, Accept edits, Plan or Full control). If an engine doesn't offer that mode, the turn fails instead of running in a looser one.
-- **Memory is yours.** An agent reads your profile, projects and memories only through a bridge that asks you on every read. An error, a timeout or a wrong token all count as "deny".
-- **Secrets stay put.** Server keys live in Windows Credential Manager and are never printed, logged or written to disk.
+> **Names.** The project is *Local AI*. Until 2026-12-08 the server was *Local AI Provider* and the app *IA_SH_2*, each in its own repository. Every server executable carries the `cia-` prefix, from the install root `C:\IA` (*IA* is Portuguese for *AI*). No relation to the agency.
 
 ## Results at a glance
 
-Measured on the [hardware below](#hardware). Each row links to its evidence.
+Measured on the [hardware below](#hardware-baseline). Every row links to the versioned evidence it comes from.
 
 | Measure | Result | Evidence |
 |---|---|---|
-| Edge overhead | p95 of **18.2 ms** over 30 warm request pairs, against a 50 ms gate | [Readiness review](server/docs/reports/2026-10-01-deploy-readiness.md#evidence-completed-in-this-review) |
-| Real agent session | Codex fixed a failing Go test and got the suite passing in **114 s**, original tests untouched | [Readiness review](server/docs/reports/2026-10-01-deploy-readiness.md#real-model-contracts) |
-| Live app round | Gemma 4 12B QAT on chat and agent across all three engines: **no failures and no security failures** | [App phase 3](app/docs/RESULTADOS-FASE-3.md) |
-| Qwen 4 35B-A3B | Measured from 32k to 1M tokens of context on a 16 GB card, on the Unsloth ROCm build | [App phase 3](app/docs/RESULTADOS-FASE-3.md) |
-| Tests | Server: the Go suite plus nine PowerShell harness suites; app: about 560 tests, `clippy -D warnings` and `rustfmt` | [server-ci](.github/workflows/server-ci.yml) · [app-ci](.github/workflows/app-ci.yml) |
+| Edge overhead | p95 of **18.2 ms** over 30 short, warm request pairs, against a 50 ms gate; throughput difference −0.085%, within noise | [Readiness review](server/docs/reports/2026-10-01-deploy-readiness.md#evidence-completed-in-this-review) |
+| Live app round | Gemma 4 12B QAT on chat and agent, through the edge, across OpenCode, Claude Agent and Codex: **no failures and no security failures**. Nothing was written without permission, and no memory reached the model when the grant was denied | [App phase 3](app/docs/RESULTADOS-FASE-3.md) |
+| Long context, Qwen 4 35B-A3B | Planted-fact retention **12/12** at 512k (UD-IQ3_XXS) and at 256k, 512k and **1M** tokens (UD-IQ1_M), on a 16 GB card | [Model promotion](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) |
+| Decode, Qwen 4 35B-A3B | **35 tok/s** (UD-IQ1_M) and **28 tok/s** (UD-IQ3_XXS) at 32k and 128k, with part of the experts on the CPU | [Model promotion](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) |
+| Long-context recall, Gemma 4 12B | **59/60** planted-fact checks up to 240k tokens in its 256k window | [Final roster](server/docs/reports/FINAL-ROSTER-20260825.md#retention-up-the-ramp) |
+| Long context, Qwen3.6 35B-A3B (August roster, now retired) | **120/120** recall checks across ten fill levels up to 240k tokens; decode of **50.4 tok/s** at 120k and **32.9 tok/s** at 240k | [Final roster §C and §D](server/docs/reports/FINAL-ROSTER-20260825.md#c-retention) |
+| Real agent session | Codex on the October Agent profile ran a failing Go test, fixed the code and got the suite passing in **114 s**, original tests untouched | [Readiness review](server/docs/reports/2026-10-01-deploy-readiness.md#real-model-contracts) |
+| Protocol contracts | **27** and **28** checks on the October profiles (native Responses, namespaced tools, SSE, cancellation, recovery); **9/9** for each Qwen 4 file and **8/8** for gpt-oss on the December roster | [Readiness review](server/docs/reports/2026-10-01-deploy-readiness.md#real-model-contracts) · [Model promotion](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) |
+| Tests | Server: **728** Go tests and subtests on Windows and **653** under `-race` on Linux (2026-10-01), plus the PowerShell self-tests. App: more than **560** tests, `clippy -D warnings` and `rustfmt` | [server-ci](.github/workflows/server-ci.yml) · [app-ci](.github/workflows/app-ci.yml) |
+| Reproducible builds | Edge and administrative MCP rebuilt with identical SHA-256 | [Readiness review](server/docs/reports/2026-10-01-deploy-readiness.md#evidence-completed-in-this-review) |
 
-## Models
+## The server
 
-A client picks a model by id; the edge picks the context tier that fits and refuses what does not fit in memory. The roster of 2026-12-08:
+<p align="center">
+  <img src="server/docs/images/monitor-overview.png" width="880" alt="The cia-monitor page on the live canary: request phase, tokens per second, GPU load, power, temperature, VRAM, shared memory, CPU, RAM, commit and disk, with admission badges on RAM and commit">
+  <br>
+  <sub>The browser monitor on the live canary, idle. The <i>admite</i> badges show whether the selected model fits in RAM and commit right now. The UI is in Portuguese.</sub>
+</p>
 
-| Model | Context | Job | State |
-|---|---|---|---|
-| Gemma 4 12B QAT (UD-Q4_K_XL) | 32k, 256k; 1M experimental | Public model: chat, tools, images | enabled |
-| Qwen 4 35B-A3B (UD-IQ3_XXS) | 32k to 512k | Agents and long context (MoE, 3B active) | candidate |
-| Qwen 4 35B-A3B (UD-IQ1_M) | 32k to 512k; 1M experimental | The same model in less memory | candidate |
-| gpt-oss 20B (MXFP4) | 32k; 128k experimental | Chat and reasoning | candidate |
+A Go control plane in front of `llama.cpp`, plus the Windows plumbing needed to run it as a real, supervised service:
 
-Models move through `candidate → qualified → enabled → retired`; a capability is on only with recorded evidence, and the edge refuses the rest. Details: [Model promotion](server/docs/MODEL_PROMOTION.md).
+| Concern | Owner |
+|---|---|
+| Agent loop, context, tool execution, retries | **The harness**, never this server |
+| AuthN/Z, validation, queueing, cancellation, protocol adaptation | `cia-edge` |
+| Lazy model start, one-model lifecycle, idle unload | `llama-swap` |
+| Token generation | `llama-server` on AMD ROCm |
+| Credential storage, process containment, restart backoff | `cia-supervisor` + Windows Credential Manager |
 
-## Security
+The deliberate scope limit is the point: this is an **inference and admission-control plane**, not an agent framework. It has no conversation history, no prompt store, no model chooser, and no network path to any cloud provider.
 
-Enforced in code and asserted by tests:
+### Architecture
 
-- **Loopback only.** Every listener binds to `127.0.0.1`; the config rejects anything else.
-- **Client credentials never reach the model.** The edge strips `Authorization` and cookies and injects a separate router key.
-- **No cloud fallback, ever.** Unknown routes and models fail locally; outbound firewall rules block the runtimes.
-- **Logs are metadata only.** Never prompts, bodies, headers or tokens.
-- **Permissions fail closed** in the app, and **memory reads need a grant every time**, written to an audit log.
-- **Engines run isolated**, each with its own config home, so they never read your credentials.
-- **Nothing sensitive in Git.** CI rejects tracked binaries and weights, and Gitleaks scans the full history.
+```mermaid
+flowchart LR
+    C["Codex profile"] --> E
+    O["OpenCode provider"] --> E
+    K["Claude Local<br/>Claude Desktop, 3P"] --> E
+    D["Cloud agent +<br/>cia-mcp-inference"] --> E
+    APP["Local AI app<br/>chat and agents"] --> E
+    E["cia-edge<br/>data :18090"] --> S
+    S["llama-swap :19292"] --> L["llama-server<br/>ROCm"]
+    L --> G["Qualified GGUF"]
+    T["Local AI app<br/>tray, server panel"] --> P
+    W["cia-monitor<br/>browser monitor"] --> P
+    M["cia-mcp<br/>read-only"] --> P
+    A["cia-mcp-admin<br/>opt-in, unregistered"] -.-> P
+    P["cia-edge<br/>control :18091"]
+    U["Unsloth<br/>train / export"] --> Q["Promotion gate"]
+    Q --> G
+```
+
+Ports are the canary deployment's; the final deployment uses `8090`, `8091` and `9292`. Requests enter on loopback only. The edge strips the client's `Authorization` header, validates the payload against a route-specific contract, injects a *separate* router credential, and streams upstream bytes back incrementally with cancellation propagation. An unknown route, unknown model, unsupported encoding, or malformed tool shape **fails closed**: there is no second opinion to fall back to.
+
+Full detail: [Architecture](server/docs/ARCHITECTURE.md) · [Threat model](server/docs/THREAT_MODEL.md) · [Runbook](server/docs/RUNBOOK.md) · [Tuning](server/docs/TUNING.md) · [ADRs](server/docs/adr/README.md)
+
+### Components
+
+| Executable | Purpose | Exposure |
+|---|---|---|
+| `cia-edge` | Data + control plane: auth, validation, queue, streaming | `127.0.0.1:18090` / `:18091` (canary); `:8090` / `:8091` (final) |
+| `cia-supervisor` | Job Object containment, 1–15 min exponential restart backoff | Scheduled-task action |
+| `cia-tray` | Headless helper since [ADR 0030](server/docs/adr/0030-the-desktop-app-is-the-only-tray.md): `-diagnose` prints a status snapshot, `-claude-open` and `-claude-local` open Claude Desktop, and with no flags it starts the router and edge tasks. The app's tray replaced its window | Command line; the old logon entry |
+| `cia-monitor` | Browser monitor: request phase, tokens/s, GPU, RAM, commit; load/unload a model behind a native confirmation | `127.0.0.1:18095` (canary) / `:8095` (final) |
+| `cia-credential` | Windows Credential Manager helper | Local process only |
+| `cia-mcp` | Read-only operational MCP (5 side-effect-free tools) | Harness stdio |
+| `cia-mcp-inference` | One stateless, text-only tool a cloud coding agent can use to hand a subtask to the local model | Harness stdio |
+| `cia-mcp-admin` | Lifecycle administration MCP | **Not registered by default** |
+| `cia-mcp-smoke` | Live probe of the installed `cia-mcp-inference`: MCP handshake, single-tool surface, exact synthetic marker; metadata-only report | Operator; launches the MCP server as a stdio child |
+| `cia-manifest` | JSON Schema validation of the versioned model manifest | Operator / CI |
+| `cia-fork-gate` | Provenance gate: decides whether a pinned `buun-llama-cpp` commit may be built and adopted as an agentic runtime; never loads a model, opens a port, or reaches the network | Operator, via `Build-V2ForkRuntime.ps1` |
+
+### Model roster
+
+The owner fixed the roster on 2026-12-08: three models, four profiles. A client picks one by model id; the edge picks the context tier that fits and refuses what does not fit in memory, and switching is a model swap in llama-swap, not a reconfiguration.
+
+| Model id | Weights | Context tiers | Max output | Job | State |
+|---|---|---|---:|---|---|
+| **`gemma4-12b-qat-ud-q4xl-256k`** | Gemma 4 12B QAT UD-Q4_K_XL | 32k, 256k; 1M experimental | 8k | **Public model**, the default for chat and agent: Responses, tools and reasoning | `enabled` |
+| `qwen4-35b-a3b-iq3xxs-512k` | Qwen 4 35B-A3B UD-IQ3_XXS (MoE, 3B active) | 32k to 512k | 16k | Long context, quality | `candidate` |
+| `qwen4-35b-a3b-iq1m-512k` | Qwen 4 35B-A3B UD-IQ1_M (MoE, 3B active) | 32k to 512k; 1M experimental | 16k | Long context, faster; the only 1M tier | `candidate` |
+| `gptoss-20b-mxfp4-128k` | gpt-oss 20B MXFP4 (MoE, 3.6B active) | 32k; 128k experimental | 8k | Alternative for chat and agent, with reasoning | `candidate` |
+
+A capability is on only with recorded evidence. Gemma's Responses, tools and reasoning come from its contracts; the Qwen 4 files and gpt-oss declare reasoning only, so the edge refuses tools, structured output and the Responses route for them until each contract passes. Vision is wired end to end ([ADR 0029](server/docs/adr/0029-vision-projector-and-capability.md)), but no profile declares a projector yet.
+
+The thinking models carry `reasoning_budget: 6144` under the server's output ceiling (`n_predict`). That is not decoration: without the budget, a thinking model can spend its whole allowance reasoning and return an empty answer, as measured on the hardest coding tasks. gpt-oss's `high` effort is experimental for the same reason: in the reasoning probe it spent its whole 8192-token budget and gave no answer.
+
+Qwen 4 runs on the Unsloth `b13042-mix` ROCm build, because the official b12973 zip ships without `hipblas.dll` and lists no GPU. At 32k and 128k part of its 40 expert layers stay on the CPU (24 for UD-IQ1_M, 30 for UD-IQ3_XXS), and from 256k all of them do.
+
+Outside the roster, the Gemma 4 12B Uncensored (chat only, refusals removed) and the Gemma 4 12B Coding-Monkey (a coding LoRA) stay canary candidates. The earlier profiles (the October Qwen3.8 27B Deep and Agent, the Qwen3.6 35B-A3B Huge, and the candidates of 2026-11-28) are `retired`; their evidence stays in [the reports](server/docs/reports/).
+
+<details>
+<summary>Screenshot: the model cards in the monitor, with capability flags and live admission</summary>
+<br>
+<img src="server/docs/images/monitor-models.png" width="880" alt="The monitor's Models tab: four model cards with context, output, KV cache, weights, runtime, memory requirements and capability flags; the Qwen3.6 card is refused for insufficient physical RAM">
+<br>
+<sub>Taken on the canary release of 2026-10-01, with the roster of that date. The Huge card shows admission control at work: the model needed 18.2 GiB of physical RAM, so the edge refused to load it rather than let it page.</sub>
+</details>
+
+Details, measured evidence and known limitations: [Model promotion](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) and the app's [phase 3 results](app/docs/RESULTADOS-FASE-3.md).
+
+### Model promotion gate
+
+Models do not become available by existing on disk. They move through an explicit state machine:
+
+```text
+candidate ──▶ qualified ──▶ enabled ──▶ retired
+    ▲             │
+    └─────────────┘  regression requires requalification
+```
+
+`candidate` runs only on canary ports. Reaching `qualified` requires immutable SHA-256 hashes, license and provenance records, protocol contract tests, measured RAM/commit/VRAM envelopes, failure-recovery evidence, and soak results. The production config generator **refuses to emit a `candidate` model**; see [Model promotion](server/docs/MODEL_PROMOTION.md).
+
+### Operator interfaces
+
+**Browser monitor (`cia-monitor`).** A loopback page that shows, every second, what the server is doing (the request's phase, tokens per second, time to first token, cache reuse and context fill) alongside GPU, power, VRAM, CPU, RAM, commit and disk. It also sees other local model servers (LM Studio, Ollama, standalone llama.cpp) without depending on the edge, and it can load or unload a model only after a native Windows confirmation the page cannot reach. It holds no credential. Details: [Monitor](server/docs/MONITOR.md) · [ADR 0019](server/docs/adr/0019-browser-monitor.md) · [ADR 0020](server/docs/adr/0020-monitor-describes-the-machine.md).
+
+**The app's tray.** It loads, switches and unloads models, starts and stops the server and opens Claude Local beside the signed-in Claude Desktop; its server panel reads the monitor. The old `cia-tray` window is gone ([ADR 0030](server/docs/adr/0030-the-desktop-app-is-the-only-tray.md)), and the app owns the logon entry ([ADR 0028](server/docs/adr/0028-ia-sh-2-owns-the-logon-entry.md)). See [Claude Desktop](server/docs/CLAUDE_DESKTOP.md).
+
+**Harness integrations.** Templates for Codex, OpenCode and Unsloth live under [`server/integrations/`](server/integrations/) and contain no secrets. Codex keeps its normal OpenAI login untouched: local access is an explicitly selected profile, with endpoint and model pinned at CLI precedence, so a repository-level config cannot silently redirect a session the user asked to keep local.
+
+## The app
+
+<table>
+  <tr>
+    <td width="50%"><img src="app/docs/images/chat-llama-light.png" alt="Chat mode: Llama Chat inside the app, with a question, the collapsed reasoning and the answer"></td>
+    <td width="50%"><img src="app/docs/images/server-panel-light.png" alt="The server panel: idle state, the loaded model and context, RAM, commit, GPU, speed, power, temperature and CPU"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Chat: Llama Chat inside the app, here against the test mock.</sub></td>
+    <td align="center"><sub>The server panel only reads.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="app/docs/images/settings-memory-light.png" alt="Settings, Memory: what agents may read (about you, projects, saved memories), all off, and the saved memories"></td>
+    <td width="50%"><img src="app/docs/images/settings-diagnostics-light.png" alt="Settings, Models and agents: the diagnostics list, seven of nine checks ready, the two missing ones with a copy-command and a choose-folder button"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Memory: agents read nothing until you allow it, and every read is logged.</sub></td>
+    <td align="center"><sub>Diagnostics: each missing piece comes with its fix.</sub></td>
+  </tr>
+</table>
+
+<sub>Screenshots from the demo build, with sample data. Every UI change and its screenshot is in the [design log](app/design/ahri/README.md).</sub>
+
+The app talks to the server and keeps four promises:
+
+- **One GPU, one slot.** Chat and agent never run at the same time. They share one first-come, first-served queue, and the UI shows who holds the slot and your place in line.
+- **Agents ask first.** The agent opens in the permission mode you chose next to the folder (Ask, Accept edits, Plan or Full control). If an engine doesn't offer that mode, the turn fails instead of running in a looser one.
+- **Memory is yours.** Profile, projects and saved memories live in a local SQLite database. An agent reads them only through a bridge that asks you on **every** read. An error, a timeout or a wrong token all count as "deny".
+- **Secrets stay put.** Server keys live in Windows Credential Manager and are never printed, logged or written to disk. The app never uses a claude.ai login.
+
+### What it does
+
+| | |
+|---|---|
+| **Chat** | Talks straight to the local server. The chat UI is [Llama Chat](app/apps/desktop/llama-chat/ORIGEM.md), the web UI of `llama-server`, served by the app, themed like the rest of it, translated to Portuguese and wired to the same GPU slot and model preferences. Photos and videos attach to models that read images. Web search goes through Exa, on by default and off in Settings → Chat. |
+| **Agent** | Runs ready-made coding harnesses over the [Agent Client Protocol](https://agentclientprotocol.com): **OpenCode**, **Claude Agent** and **Codex**, switchable from the model menu. Each engine runs with its own config folder and never sees your credentials. For Claude Agent, the app imports only your skills, hooks and `CLAUDE.md` (a switch in Settings). |
+| **Projects** | A project is a folder on disk. Its conversations live under it in the sidebar, and the agent works inside it. |
+| **Status line** | While an answer shows nothing new, one quiet line says what the server is doing: loading the model (with a percentage), reading the context, thinking, or queued. |
+| **"Doesn't fit right now"** | When the server refuses a model for lack of VRAM, RAM or commit, the refusal shows up in the answer with the server's numbers and a one-click retry at a context size that fits. |
+| **Server panel** | A read-only side panel and full page: speed, context ring, GPU, VRAM, RAM, temperature and power. |
+| **Tray** | The app lives in the Windows tray, can start with Windows, and has a small window to load, swap and unload models and to start or stop the server. |
+| **Diagnostics** | Nine checks (server, scheduled tasks, monitor, keys, Node, OpenCode, adapters, memory bridge, work folder), each with its fix. |
+
+### How it works
+
+```
+┌──────────────────────────── Local AI (Rust, Tauri 2) ────────────────────────────┐
+│  UI: HTML/CSS/JS under a strict CSP          Chat (Llama Chat) │ Agent (ACP)      │
+│                                                       │               │          │
+│  Mode arbiter: one lease, FIFO queue ◄── edge status (busy, external clients)    │
+│                                                       │               │          │
+│  edge-client (OpenAI SSE)                    engines: one ACP session for 3      │
+│                                              harnesses (OpenCode, Claude, Codex) │
+│  memory: SQLite + FTS5 + audit ◄── grants over a named pipe (your user only)     │
+└───────────────────────────────────────▲──────────────────────────────────────────┘
+                                        │
+             central-mcp.exe (MCP over stdio, read-only, a grant per call),
+             started by each engine as an MCP server
+                                        │
+   the server (server/): cia-edge on 127.0.0.1:18090 (OpenAI + Anthropic APIs) → llama-swap → GPU
+```
+
+| Path | Role |
+|---|---|
+| [`app/crates/app-core`](app/crates/app-core) | Mode arbiter (one slot, FIFO queue), settings, model roles, data folders |
+| [`app/crates/edge-client`](app/crates/edge-client) | Server client: models, streaming chat, status, telemetry, Windows credentials |
+| [`app/crates/memory`](app/crates/memory) | Personal memory (SQLite + FTS5), audit log, grant channel over a named pipe |
+| [`app/crates/engines`](app/crates/engines) | Long-lived ACP sessions, isolated engine launch, engine catalog |
+| [`app/crates/mock-llm`](app/crates/mock-llm) | Fake LLM speaking OpenAI Chat, Anthropic Messages and OpenAI Responses, plus the server's status and telemetry |
+| [`app/apps/central-mcp`](app/apps/central-mcp) | MCP bridge to the memory, read-only, one grant per call |
+| [`app/apps/desktop`](app/apps/desktop) | The Tauri 2 app: real and demo backends, tray, server panel, Llama Chat host, UI |
+| [`app/apps/spike-acp`](app/apps/spike-acp) | Test CLI and end-to-end engine tests |
+
+## Security invariants
+
+Enforced in code and asserted by tests, not just documented:
+
+| Invariant | How it is enforced |
+|---|---|
+| Every listener is literal loopback | Config rejects `0.0.0.0`, `::`, and LAN addresses; the installation audit inspects live listeners |
+| Client credentials never reach the model | The edge removes `Authorization` and cookies; verified against a fake upstream in integration tests |
+| Three independent secrets | Distinct inference / admin / router credentials in Windows Credential Manager |
+| No cloud fallback, ever | No remote upstream is reachable; route + model allowlists; outbound firewall deny rules |
+| Logs are metadata-only | Request ID, method, sanitized route, status, latency. Never prompts, bodies, headers, or tokens |
+| Bounded decompression | 16 MiB wire / 64 MiB decoded / 100:1 expansion ceiling on identity, gzip, and zstd |
+| Bounded concurrency | Defaults: one active inference and up to 16 queued, served in arrival order; the wait is 120 s, or 900 s for long-running agent clients such as Eigent. Overflow or timeout returns `429` with a `Retry-After` computed from queue position and recent service time. Bounded body reading happens before the wait and has its own concurrency limit |
+| Direct model access is authenticated | `llama-server` requires the router key file; unauthenticated inference on the dynamic port returns `401` |
+| No secrets on command lines | The supervisor injects them into a process-local environment allowlist |
+| Agent permissions fail closed | The app opens each session in the permission mode the owner chose; if the engine does not offer it, the turn fails. Outside that mode, no path approves an action by itself |
+| Memory reads need a grant every time | The memory bridge asks on every call, over a named pipe only your user can open; an error, a timeout or a wrong token mean "deny", and every read goes to an audit log |
+| Engines run isolated | Each engine gets its own config home and never reads your credentials; the app never uses a claude.ai login |
+| Nothing sensitive in Git | CI rejects tracked binaries and weights; Gitleaks scans the full history |
+
+The privilege split is deliberate at every layer: the control plane is a separate listener from the data plane, the administrative MCP is a **separate executable that is never registered by default**, and the periodic status poll is unauthenticated and sanitized, so a loopback impostor has no unattended capture path.
 
 The full model, and how to report a problem privately: [SECURITY.md](SECURITY.md).
 
-## Hardware
+## Project status
+
+**Server: v2 canary; production promotion is intentionally blocked.** The edge, MCP servers, manifest, lifecycle router, credential helper, supervisor, monitor, deployment scripts, tests and documentation are implemented and pass CI. Canary validation covered native Responses, true SSE streaming, Chat Completions, zstd, function calling, queue overflow, cancellation, TTL/unload, MCP discovery, router/edge restart, and Job Object containment. The [2026-10-01 readiness review](server/docs/reports/2026-10-01-deploy-readiness.md) fixed launchers, protocol contracts and memory admission during model swaps, and qualified capabilities only on recorded contract evidence.
+
+Still open:
+
+- **Production artifact qualification and publication** into the protected store. Today the roster runs on the canary deployment.
+- **The Qwen 4 agent run through the edge**, which waits for the deploy of its `b13042-mix` runtime.
+- **The Hermes engine** in the app is disabled: it hangs on Windows after an approved write (`IA_SH_ENABLE_HERMES=1` turns it back on).
+- Windows only, and the app's UI is in Portuguese.
+
+The owner explicitly waived the 72-hour soak in the October review. It is recorded as `waived`, not as evidence of long-run stability. See [Model promotion](server/docs/MODEL_PROMOTION.md).
+
+## Hardware baseline
 
 | Part | Spec |
 |---|---|
@@ -105,56 +309,185 @@ The full model, and how to report a problem privately: [SECURITY.md](SECURITY.md
 | Memory | 32 GB DDR5-6000 |
 | OS | Windows 11 Pro |
 
+The runtime is pinned by measured SHA-256 rather than by its directory label, because vendor archive names have proven unreliable as version identity. On a 16 GB card the Qwen 4 35B-A3B keeps part or all of its expert layers on the CPU, trading speed for context: about 35 tok/s with the UD-IQ1_M and 28 tok/s with the UD-IQ3_XXS at 32k and 128k. Methodology and recorded results: [Benchmarks](server/docs/BENCHMARKS.md) and the [qualification campaign](server/docs/reports/QUALIFICATION-CAMPAIGN-20260823.md).
+
 ## Getting started
+
+### Prerequisites
 
 | Needs | For |
 |---|---|
-| Windows 11 and PowerShell 5.1 | everything |
-| Go 1.26.11 | the server ([`server/go.mod`](server/go.mod)) |
+| Windows 11 and PowerShell 5.1 or later (WebView2 ships with Windows 11) | everything |
+| Go 1.26.11 or later ([`server/go.mod`](server/go.mod) sets the toolchain floor; CI resolves its version from that file) | the server |
+| An AMD GPU with a ROCm build of `llama-server`, and `llama-swap`, installed as pinned, hash-verified artifacts | serving models ([Runbook](server/docs/RUNBOOK.md#2-install-pinned-artifacts)) |
+| Node.js 20.19 or later | only the monitor page's lint and DOM tests |
 | Rust 1.88 or newer, MSVC target | the app |
-| Node.js 22+ and the pinned ACP adapters | the Claude and Codex engines ([`app/ferramentas/`](app/ferramentas)) |
-| An AMD GPU with a ROCm `llama-server`, and `llama-swap` | serving models ([Runbook](server/docs/RUNBOOK.md#2-install-pinned-artifacts)) |
+| Node.js 22+ and the pinned ACP adapters ([`app/ferramentas/`](app/ferramentas), `app/scripts/instalar-ferramentas.ps1`) | the Claude and Codex engines |
+| OpenCode on `PATH` | the OpenCode engine |
+
+### Server: build and test
 
 ```powershell
-# Server
 cd server
 go test ./...
 go vet ./...
+go build -trimpath -o bin/cia-edge.exe ./cmd/cia-edge
+go build -trimpath -o bin/cia-monitor.exe ./cmd/cia-monitor
 
-# App
+# Monitor page lint and DOM tests
+cd frontend; npm ci; npm run lint:monitor; npm run test:monitor
+```
+
+The remaining binaries follow the same pattern under `./cmd/`. The race detector needs cgo, so CI runs `go test -race ./...` on Linux, where build tags leave out the Windows-only code; on Windows, run it under WSL or with `CGO_ENABLED=1` and a C compiler on `PATH`. These builds are disposable developer outputs: deployment uses the staged, hash-reviewed path described in the [Runbook](server/docs/RUNBOOK.md).
+
+```powershell
+.\bin\cia-monitor.exe -open                      # canary: http://127.0.0.1:18095
+.\bin\cia-monitor.exe -environment final -open   # final:  http://127.0.0.1:8095
+```
+
+### Server: deploy
+
+Scripts preview by default; mutation is always a separate, explicit invocation. From `server/`:
+
+```powershell
+# Validate tracked model and harness metadata
+.\scripts\v2\Test-V2Manifest.ps1
+.\scripts\v2\Test-V2HarnessConfig.ps1
+
+# Initialize only missing secrets; existing credentials are preserved
+.\scripts\v2\Initialize-V2Secrets.ps1 -Apply
+
+# Preview, then generate the canary deployment
+.\scripts\v2\New-V2Config.ps1 -Environment Canary
+.\scripts\v2\New-V2Config.ps1 -Environment Canary -Apply
+```
+
+### App: install
+
+App releases are tagged `app-v*`; the 1.0.0 and 1.0.1 installers, from before the rename, stay on the [IA_SH_2 releases page](https://github.com/Sitr3n01/IA_SH_2/releases). Check an installer against `SHA256SUMS`. It is per-user (no admin), unsigned, and includes the app and the memory bridge. Chat and agent need the server installed at `C:\IA\local-ai-v2`; without it the app opens and says the server is stopped.
+
+**Data folders.** Settings, conversations, memory and preferences live in `%APPDATA%\app.local-ai.desktop`, and the WebView2 data (Llama Chat's conversations) in `%LOCALAPPDATA%\app.local-ai.desktop`. On its first start, the app renames the folders of the old name (`%APPDATA%\IA_SH_2` and `%LOCALAPPDATA%\app.ia-sh-2.desktop`); if the old IA_SH_2 is still open, it says so and exits.
+
+**Just looking?** Start it with `IA_SH_DEMO=1` for a demo backend with sample data, no network and nothing written to disk:
+
+```powershell
+$env:IA_SH_DEMO = '1'; & "$env:LOCALAPPDATA\Local AI\desktop.exe"
+```
+
+The path depends on where the installer put the app.
+
+### App: build from source
+
+```powershell
 cd app
 cargo build -p central-mcp          # the bridge tests and the app use this binary
 cargo test --workspace
-$env:IA_SH_DEMO = '1'; cargo run -p desktop   # demo data, no network, nothing written
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all --check
+$env:IA_SH_DEMO = '1'; cargo run -p desktop
+.\scripts\instalador.ps1            # NSIS installer, needs tauri-cli 2
 ```
 
-Deploying the server is preview-first: every script under `server/scripts/v2` shows what it would do and changes nothing without `-Apply`. The app installs per user, without admin. See [server/README.md](server/README.md) and [app/README.md](app/README.md).
+Without Tauri, the UI previews in a browser: `python -I -m http.server 8766 --bind 127.0.0.1 --directory apps/desktop/ui` from `app/` (it falls back to demo data).
+
+## Engineering practices
+
+**Testing.** The server's Go suite covers credentials, body limits, queueing, cancellation, model capabilities, protocol adaptation, and negative authorization paths; transport tests use disposable Windows pipes. In the app, no test touches the GPU or the real server: every engine and memory test runs against `mock-llm`, and every memory test uses its own pipe name. Tests that need `opencode.exe`, the ACP adapters or `central-mcp.exe` skip with a warning when the binary is missing. A live test (`app/apps/desktop/src/real/tests_live.rs`, ignored by default, run only by the owner) drives the real app against the installed server.
+
+**CI.** [server-ci](.github/workflows/server-ci.yml) validates PowerShell and harness templates; Go with formatting, vet, [Staticcheck](https://staticcheck.dev/), [govulncheck](https://go.dev/blog/govulncheck) and a [CycloneDX SBOM](https://cyclonedx.org/); races in the portable core; fork provenance; secrets with [Gitleaks](https://github.com/gitleaks/gitleaks) over the full history; and the monitor page's lint and DOM tests. A dedicated step fails the build if a `.gguf`, `.safetensors`, `.exe`, or archive is ever tracked. [app-ci](.github/workflows/app-ci.yml) runs `rustfmt`, `clippy -D warnings` and the tests on Windows. [CodeQL](.github/workflows/codeql.yml) analyzes the Go, Rust, JavaScript, Python and workflow code, and Dependabot keeps the pinned modules, crates and actions current. All seven checks are required on `main`.
+
+**Qualified capabilities.** Before a request takes the inference slot, the edge checks the route and the features it asks for (Responses, streaming, tools, structured output, reasoning, images) against the model's qualified `capabilities` in the manifest. An unqualified feature is refused with `400 unsupported_feature` on the OpenAI routes and `invalid_request_error` on `/v1/messages`; an edge route's existence never qualifies a model.
+
+**Decision records.** The [ADRs](server/docs/adr/README.md) document the *why* behind the server's architecture: admission, manifest and promotion, artifact security, offload, the browser monitor, the local Claude instance, and the app as the only tray. The app's decisions are in [ARQUITETURA](app/docs/ARQUITETURA.md) and the approved UI in the [Ahri design log](app/design/ahri/README.md).
+
+**Reproducibility.** Direct and transitive Go modules are pinned, and so are the app's crates (`Cargo.lock`) and ACP adapters (`package-lock.json`). Deployment never copies from the worktree: release candidates build into a staging area, are reviewed by SHA-256, then install atomically into a protected directory.
+
+**Preview-first operations.** The PowerShell deployment scripts in [server/scripts/v2](server/scripts/v2/) preview by default; changes require an explicit `-Apply`, and the Start-V2 launchers start a process only with `-Run`. Firewall and ACL changes additionally require an elevated shell and write a pre-change SDDL recovery record. `New-V2ClientCatalogs.ps1` is not a deployment script: it rewrites the tracked client catalogs directly.
+
+## Releases
+
+Server releases are tagged `server-v*` and carry the Windows binaries, an SBOM and `SHA256SUMS`; the earlier ones keep their `v2.0.0-canary.N` tags. App releases are tagged `app-v*`.
+
+| App version | Date | What changed |
+|---|---|---|
+| [1.0.1](https://github.com/Sitr3n01/IA_SH_2/releases/tag/v1.0.1) | Dec 7, 2026 | The app icon stays sharp at small sizes: head-only frames from 16 to 48 px, and the window and tray ask Windows for the frame that matches the display scale. |
+| [1.0.0](https://github.com/Sitr3n01/IA_SH_2/releases/tag/v1.0.0) | Dec 7, 2026 | First public release: chat through Llama Chat, agents over ACP, consent-gated memory, tray, server panel, diagnostics and a per-user NSIS installer. |
+
+The full histories are in [`CHANGELOG.md`](CHANGELOG.md), [`server/CHANGELOG.md`](server/CHANGELOG.md) and [`app/CHANGELOG.md`](app/CHANGELOG.md) (in Portuguese).
 
 ## Repository layout
 
 | Path | What's there |
 |---|---|
-| [`server/`](server/) | The inference server: Go commands and packages, the model manifest, the PowerShell deployment and measurement scripts, the monitor page tests, benchmarks and docs (in English) |
-| [`app/`](app/) | The desktop app: the Rust workspace (app, memory bridge, engines, server client, mock LLM), the UI, the design guide, scripts and docs (in Portuguese) |
-| [`.github/`](.github/) | `server-ci`, `app-ci`, CodeQL, the server release, Dependabot and the issue templates |
+| [`server/`](server/) | The inference server, documented in English (map below) |
+| [`app/`](app/) | The desktop app, documented in Portuguese (map below) |
+| [`.github/`](.github/) | `server-ci`, `app-ci`, CodeQL, the server release, Dependabot, issue and pull request templates |
 | [`AGENTS.md`](AGENTS.md) | Rules, map and commands for people and coding agents (`CLAUDE.md` points here) |
+| [`SECURITY.md`](SECURITY.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Security policy, how changes are made, code of conduct |
+
+```
+server/
+  cmd/               one directory per Go executable (edge, supervisor, monitor, MCP servers, the
+                     headless cia-tray helper, tooling)
+  internal/          Go packages: edge, adminpipe, credential, supervisor, monitor, panel,
+                     MCP servers, claudedesktop, forkgate, manifestvalidator, rotatelog
+  config/            versioned model manifest + JSON Schema (source of truth), llama-swap template,
+                     edge settings reference (read by no program), chat-template override
+                     procedure (no overrides in use)
+  scripts/v2/        PowerShell deployment scripts (preview-first; -Apply to mutate, -Run for the
+                     Start-V2 launchers), qualification and measurement drivers, client-catalog
+                     generator (writes directly); Python eval/
+  scripts/           per-profile tooling: downloads, llama-bench and chat benchmarks, smoke,
+                     quality and stress evals, a standalone llama-server launcher, Codex/Unsloth
+                     catalog sync, Unsloth helpers
+  integrations/      Codex, OpenCode, and Unsloth launchers and profile templates; MCP inference
+                     bridge registration notes (secret-free)
+  frontend/          the monitor page's lint and DOM tests (Node; nothing here is built or shipped)
+  docs/              architecture, threat model, runbook, benchmarks, promotion, tuning, monitor,
+                     Claude Desktop, ADRs, reports, images
+  incident-reports/  sanitized v1 credential-exposure record
+  benchmarks/        recorded model benchmark and qualification evidence (synthetic inputs only)
+
+app/
+  apps/              the desktop app, the central-mcp memory bridge and the engine test CLI
+  crates/            the libraries: mode arbiter, server client, memory, engines and the mock LLM
+  design/            the Ahri UI guide and its screenshot log, and the Pergaminho design tokens
+  docs/              architecture, guides, test reports and internal runbooks, with an index
+  scripts/           PowerShell: install and update, the NSIS installer, the ACP adapters,
+                     packaging and the GPU test night
+  ferramentas/       the pinned versions of the ACP adapters (npm lockfile)
+```
 
 ## Documentation
 
-| Server (English) | App (Portuguese) |
+| Server (English) | Contents |
 |---|---|
-| [Architecture](server/docs/ARCHITECTURE.md) · [Threat model](server/docs/THREAT_MODEL.md) · [Runbook](server/docs/RUNBOOK.md) · [ADRs](server/docs/adr/README.md) · [Monitor](server/docs/MONITOR.md) · [Changelog](server/CHANGELOG.md) | [Arquitetura](app/docs/ARQUITETURA.md) · [Guia](app/docs/GUIA.md) · [Instalação](app/docs/INSTALACAO.md) · [Design Ahri](app/design/ahri/README.md) · [Changelog](app/CHANGELOG.md) |
+| [Architecture](server/docs/ARCHITECTURE.md) | Component contracts, state machine, failure behavior, architectural invariants |
+| [Threat model](server/docs/THREAT_MODEL.md) | Assets, trust boundaries, threat/control/verification matrix, residual risks |
+| [Runbook](server/docs/RUNBOOK.md) | Operational procedures and rollback boundaries |
+| [Model promotion](server/docs/MODEL_PROMOTION.md) | Qualification criteria, gate enforcement and the roster |
+| [Benchmarks](server/docs/BENCHMARKS.md) | Measurement methodology and evidence format |
+| [Tuning](server/docs/TUNING.md) | Bottleneck diagnosis and the memory-bandwidth ceiling |
+| [Monitor](server/docs/MONITOR.md) | What the browser monitor shows, where each number comes from, and its controls |
+| [Claude Desktop](server/docs/CLAUDE_DESKTOP.md) | Claude Desktop's third-party-inference client contract; the local instance beside the signed-in one |
+| [ADRs](server/docs/adr/README.md) | Architecture decision records, with an index and the status vocabulary |
+| [Reports](server/docs/reports/) | Canary validations, qualification campaigns, audits, and readiness reviews |
+| [docs/README.md](server/docs/README.md) | The index of everything under `server/docs/` |
 
-## Releases
-
-Server releases are tagged `server-v*` and carry the Windows binaries, an SBOM and `SHA256SUMS`. App releases are tagged `app-v*`. The app's 1.0.0 and 1.0.1 installers stay on the [IA_SH_2 releases page](https://github.com/Sitr3n01/IA_SH_2/releases), its name before the merge.
+| App (Portuguese) | Contents |
+|---|---|
+| [Arquitetura](app/docs/ARQUITETURA.md) | Decisions and architecture |
+| [Guia](app/docs/GUIA.md) · [Instalação](app/docs/INSTALACAO.md) | Usage, troubleshooting, install and update |
+| [Design Ahri](app/design/ahri/README.md) | The Ahri UI, every approved refinement and its screenshot |
+| [Results](app/docs/RESULTADOS-FASE-3.md) | The live rounds against real models |
+| [docs/README.md](app/docs/README.md) | The index of everything under `app/docs/`: reference, results and internal runbooks |
 
 ## How this was built
 
-A solo project, built with AI coding assistants: mostly Claude Code, with OpenAI Codex for review passes. The owner sets the direction and makes the calls the documents record: scope and trust boundaries, which models make the roster, what counts as qualified, what was waived and why. Every change, whoever drafted it, passes the same gates: tests, static analysis, secret scanning, and measured evidence before a capability or a model is promoted.
+A solo project, built with AI coding assistants: mostly Claude Code, with OpenAI Codex for review and readiness passes. That is visible in the history: most commits carry a `Co-Authored-By` trailer, and the first five pull requests came from Claude Code sessions. The owner sets the direction and makes the calls the documents record: scope and trust boundaries, which models make the roster and which are retired, what counts as qualified, and what was waived and why. Every change, whoever drafted it, passes the same gates: tests, static analysis, secret scanning, and measured evidence before a capability or a model is promoted.
 
 The two parts were separate repositories until 2026-12-08: [`local-ai-provider`](https://github.com/Sitr3n01/local-ai-provider) (this repository, renamed) and [`IA_SH_2`](https://github.com/Sitr3n01/IA_SH_2) (archived). Both histories are here, unrewritten.
 
 ## License
 
-[Apache-2.0](LICENSE). Third-party parts keep their own licenses; see [`NOTICE`](NOTICE). The app icon is not covered by the Apache-2.0 license.
+Source code is [Apache-2.0](LICENSE). Third-party parts keep their own licenses; their licenses and hashes are recorded in [`NOTICE`](NOTICE) and the model manifest. No model weights or runtime executables are redistributed. The app icon is not covered by the Apache-2.0 license.
