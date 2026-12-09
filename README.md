@@ -19,9 +19,9 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%2011%20%7C%20AMD%20ROCm-0078D6?logo=windows)](#hardware-baseline)
 
 <p align="center">
-  <img src="app/docs/images/agent-permission-dark.png" width="880" alt="Local AI in agent mode, dark theme: the agent asks for permission to run cargo test --workspace, with Deny, Allow for this session and Allow once on the composer, which also shows the work folder, the Ask permission mode and the model">
+  <img src="docs/images/hero.png" width="880" alt="Local AI in agent mode, dark theme: the agent asks for permission to run cargo test --workspace, with Deny, Allow for this session and Allow once on the composer, and the server panel on the right shows the loaded model, RAM, commit, GPU, CPU, speed, temperature, power and disk">
   <br>
-  <sub>The app in agent mode, dark theme: the agent asks before it runs a command. Demo data; the UI is in Portuguese.</sub>
+  <sub>Agent mode, dark theme: the agent asks before it runs a command, and the server panel shows what the local model is using. Demo data; the UI is in Portuguese.</sub>
 </p>
 
 ## The problem
@@ -83,9 +83,9 @@ Measured on the [hardware below](#hardware-baseline). Every row links to the ver
 ## The server
 
 <p align="center">
-  <img src="server/docs/images/monitor-overview.png" width="880" alt="The cia-monitor page on the live canary: request phase, tokens per second, GPU load, power, temperature, VRAM, shared memory, CPU, RAM, commit and disk, with admission badges on RAM and commit">
+  <img src="server/docs/images/monitor-overview.png" width="880" alt="The cia-monitor page, idle: the next model and whether it fits, the VRAM, RAM, commit and GPU it would use, then speed, context, power, temperature, CPU, disk and shared memory, recent requests and the timeline">
   <br>
-  <sub>The browser monitor on the live canary, idle. The <i>admite</i> badges show whether the selected model fits in RAM and commit right now. The UI is in Portuguese.</sub>
+  <sub>The browser monitor, idle, replaying a sample snapshot (no server or model was touched): the badges say whether the next model fits in VRAM, RAM and commit right now. The UI is in Portuguese.</sub>
 </p>
 
 A Go control plane in front of `llama.cpp`, plus the Windows plumbing needed to run it as a real, supervised service:
@@ -161,11 +161,11 @@ Qwen 4 runs on the Unsloth `b13042-mix` ROCm build, because the official b12973 
 Outside the roster, the Gemma 4 12B Uncensored (chat only, refusals removed) and the Gemma 4 12B Coding-Monkey (a coding LoRA) stay canary candidates. The earlier profiles (the October Qwen3.8 27B Deep and Agent, the Qwen3.6 35B-A3B Huge, and the candidates of 2026-11-28) are `retired`; their evidence stays in [the reports](server/docs/reports/).
 
 <details>
-<summary>Screenshot: the model cards in the monitor, with capability flags and live admission</summary>
+<summary>Screenshot: the model cards in the monitor, with capability flags and admission</summary>
 <br>
-<img src="server/docs/images/monitor-models.png" width="880" alt="The monitor's Models tab: four model cards with context, output, KV cache, weights, runtime, memory requirements and capability flags; the Qwen3.6 card is refused for insufficient physical RAM">
+<img src="server/docs/images/monitor-models.png" width="880" alt="The monitor's Models tab: the canary models with their physical RAM verdicts, Gemma 4 12B QAT selected with its capabilities and requirements, and what holds the machine's VRAM and RAM; the Qwen 4 35B-A3B UD-IQ3_XXS card is refused for insufficient physical RAM">
 <br>
-<sub>Taken on the canary release of 2026-10-01, with the roster of that date. The Huge card shows admission control at work: the model needed 18.2 GiB of physical RAM, so the edge refused to load it rather than let it page.</sub>
+<sub>From the same sample snapshot, with the canary manifest. Admission control at work: the Qwen 4 35B-A3B UD-IQ3_XXS asks for 18.1 GiB of physical RAM with 16.2 GiB free, so the edge refuses to load it rather than let it page.</sub>
 </details>
 
 Details, measured evidence and known limitations: [Model promotion](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) and the app's [phase 3 results](app/docs/RESULTADOS-FASE-3.md).
