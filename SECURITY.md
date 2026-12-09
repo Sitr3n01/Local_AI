@@ -7,6 +7,8 @@ Security fixes target the `main` branch and the latest releases of both parts:
 - **The server** (`server/`): the Go edge, the credential helper, the MCP servers, the headless `cia-tray` helper, the monitor, the tracked manifests and the operational scripts. The v1 Python panel and MCP bridge are no longer part of this repository and are not supported.
 - **The app** (`app/`): the desktop app, the `central-mcp` memory bridge, the engine launcher, the installer and its scripts.
 
+Today that means the app 1.1.x and the server's v2 canary line (`server-v2.0.0-canary.2`).
+
 ## Reporting a vulnerability
 
 Report it privately through GitHub's private vulnerability reporting: open the repository's **Security** tab and choose **Report a vulnerability**, or go straight to <https://github.com/Sitr3n01/Local_AI/security/advisories/new>. Only you and the maintainer see the report until an advisory is published.
