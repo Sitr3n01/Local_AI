@@ -16,7 +16,7 @@ serde_json.workspace = true
 thiserror = "2"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
 
 [dev-dependencies]
 mock-llm = { path = "../mock-llm" }

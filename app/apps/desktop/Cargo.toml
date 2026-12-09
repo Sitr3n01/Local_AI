@@ -20,13 +20,13 @@ async-trait = "0.1"
 # O servidor local do Llama Chat, a interface do chat (src/real/chat_ui.rs).
 axum = { workspace = true }
 # Os anexos do chat chegam e saem como data URL (src/attachments.rs).
-base64 = "0.22"
+base64 = "0.23"
 edge-client = { path = "../../crates/edge-client" }
 engines = { path = "../../crates/engines" }
 futures = { workspace = true }
 memory = { path = "../../crates/memory" }
 # Os quadros PNG do icon.ico, para a bandeja usar o do tamanho dela (src/icons.rs).
-png = "0.17"
+png = "0.18"
 serde = { workspace = true }
 serde_json = { workspace = true }
 # tray-icon: o ícone na bandeja do Windows, com a central do servidor (src/tray.rs)
@@ -41,7 +41,7 @@ tokio = { version = "1", features = ["time", "sync", "macros", "rt", "net"] }
 # (abrir o pipe, conferir o processo dono, e o pipe falso dos testes), e os ícones da janela e da
 # bandeja no tamanho da escala da tela (src/icons.rs).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_UI_Controls", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_UI_Controls", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
