@@ -22,6 +22,10 @@ pre-releases (`2.0.0-canary.N`).
   `-claude-open`, `-claude-local`), which the app, the Claude Local shortcuts
   and `Configure-ClaudeDesktop.ps1` call; started with no flags, as by the old
   logon entry, it starts the router and edge tasks and exits.
+- The browser monitor is called Local AI: its title, header and footer, and the
+  native confirmation it shows before loading or unloading a model, no longer
+  say IA Local, the name of the tray window that is gone. Its screenshots in
+  `docs/images` are new, taken from a sample snapshot with no server running.
 - The owner's definitive roster of 2026-12-08 (`docs/MODEL_PROMOTION.md`):
   Gemma 4 12B QAT, Qwen 4 35B-A3B and gpt-oss 20B, with the profiles the
   2026-12-03 and 2026-12-08 GPU campaigns measured.

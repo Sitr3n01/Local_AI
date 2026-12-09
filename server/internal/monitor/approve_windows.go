@@ -48,7 +48,7 @@ func (a dialogApprover) approve(request approvalRequest) approval {
 	if err != nil {
 		return approvalDeclined
 	}
-	title, err := windows.UTF16PtrFromString("IA Local — confirmar operação")
+	title, err := windows.UTF16PtrFromString("Local AI — confirmar operação")
 	if err != nil {
 		return approvalDeclined
 	}
@@ -78,7 +78,7 @@ func (a dialogApprover) approve(request approvalRequest) approval {
 
 func approvalText(request approvalRequest, timeout time.Duration) string {
 	if request.Action == actionStopSource {
-		return fmt.Sprintf("O monitor do IA Local (%s) pede para:\r\n\r\n"+
+		return fmt.Sprintf("O monitor do Local AI (%s) pede para:\r\n\r\n"+
 			"    Encerrar o processo %s\r\n    (%s%s)\r\n\r\n"+
 			"Isso descarrega o modelo que essa ferramenta carregou e interrompe qualquer geração em andamento. "+
 			"A ferramenta pode recarregá-lo depois ou mostrar um erro.\r\n\r\n"+
@@ -98,7 +98,7 @@ func approvalText(request approvalRequest, timeout time.Duration) string {
 			consequence = fmt.Sprintf("%q será descarregado antes.", request.Replaces)
 		}
 	}
-	return fmt.Sprintf("O monitor do IA Local (%s) pede para:\r\n\r\n"+
+	return fmt.Sprintf("O monitor do Local AI (%s) pede para:\r\n\r\n"+
 		"    %s %q\r\n    (%s)\r\n\r\n"+
 		"%s\r\n\r\n"+
 		"O pedido vai ao pipe administrativo do cia-edge. Permitir?\r\n"+

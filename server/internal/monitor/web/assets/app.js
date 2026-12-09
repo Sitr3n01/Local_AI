@@ -1,4 +1,4 @@
-// IA Local monitor. One snapshot a second from /api/snapshot, rendered with
+// Local AI monitor. One snapshot a second from /api/snapshot, rendered with
 // textContent and DOM nodes only (core.js): nothing the edge or the machine
 // reports is ever parsed as HTML. Four tabs: Monitor (what is happening now),
 // Modelos (what fits and what to do about it), Rodada (a run, start to end)
@@ -661,7 +661,7 @@
       setText('phase-announcer', eyebrow.text + ': ' + title);
     }
     var rateNow = live && live.phase === 'generating' && isNum(live.tokens_per_second) ? ' · ' + core.rate(live.tokens_per_second) + ' tok/s' : '';
-    document.title = (title || 'Monitor') + rateNow + ' · IA Local';
+    document.title = (title || 'Monitor') + rateNow + ' · Local AI';
   }
 
   // ------------------------------------------------------------------ control bar
@@ -2380,7 +2380,7 @@
     if (app.currentTab === 'conexao') {
       renderConnection(snap);
     }
-    setText('footer-version', 'IA Local · monitor ' + (snap.monitor.version || '') + ' · amostra a cada ' + core.int((snap.monitor.interval_ms || POLL_MS) / 1000) + ' s');
+    setText('footer-version', 'Local AI · monitor ' + (snap.monitor.version || '') + ' · amostra a cada ' + core.int((snap.monitor.interval_ms || POLL_MS) / 1000) + ' s');
     setText('footer-updated', 'atualizado às ' + core.clock(snap.generated_at));
   }
 
@@ -2412,7 +2412,7 @@
   function renderMonitorDown() {
     renderPill(app.snapshot);
     document.body.setAttribute('data-monitor', 'down');
-    document.title = 'Monitor sem resposta · IA Local';
+    document.title = 'Monitor sem resposta · Local AI';
     var since = app.lastOk ? ' (última resposta ' + core.ago(new Date(app.lastOk).toISOString(), Date.now()) + ')' : '';
     setText('footer-updated', 'monitor sem resposta' + since);
     if (!app.snapshot) {
