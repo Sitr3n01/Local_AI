@@ -178,15 +178,39 @@ O elenco definitivo (Gemma 4 12B QAT, Qwen 4 35B-A3B e gpt-oss 20B) está no bra
 2. **Feche os programas pesados:** navegador, Steam, Discord, Wallpaper Engine, LightCraft, o IA_SH_2 e a bandeja antiga. O servidor fica ligado.
 3. **Rode:**
    ```powershell
-   .\scripts
-oite-fase3.ps1 -Noite 3 -Iniciar -SemExigirCommit -Ate 08:30
+   .\scripts\noite-fase3.ps1 -Noite 3 -Iniciar -SemExigirCommit -Ate 08:30
    ```
    - **O `-SemExigirCommit`:** o app tem mudanças sem commit.
-   - **O binário do teste ao vivo:** o de `target
-oite`, compilado em 08/12 com elas.
+   - **O binário do teste ao vivo:** o de `target\noite`, compilado em 08/12 com elas.
    - **Sem o deploy:** os passos 7 e 8 saem com o motivo. Depois do deploy, rode só eles com `-Somente ao-vivo-qwen4,ao-vivo-gptoss`.
 
 **Testado sem GPU (08/12):**
 - **As sondas:** `scripts/sondas-elenco.py` passou nos quatro modos contra o servidor falso do kit, inclusive com um perfil que não sobe.
 - **O script da noite:** a sintaxe e as funções novas no modo estrito. São elas: o catálogo da noite 3 em ordem, a detecção do deploy, o release aceito e o recusado, o manifesto com os projetores (sem BOM, o `--mmproj` e o `--no-mmproj-offload` no `-DryRun`) e os comandos de cada perfil pelo `-DryRun` (a mix, o q8_0, as camadas na CPU, a porta da sonda, sem a chave do roteador).
 - **O que não rodou:** a prévia do script, que o classificador de segurança do Claude Code bloqueou.
+
+**Rodou em 09/12 (01:34 a 02:09),** sem o deploy: os seis passos fora do edge, todos `ok`. Os dois do app ficaram de fora com `-Pular`, porque o deploy pede um PowerShell elevado. O relatório está no [`RESULTADOS-FASE-3.md`](RESULTADOS-FASE-3.md), seção "Noite 3".
+
+### Passos acrescentados em 09/12
+A noite 3 terminou em 35 min. Com o resto da madrugada, o agente acrescentou estes passos ao catálogo (todos `Noite = 3`, fora do edge, sem o deploy). Rode cada um com `-Somente`.
+
+| Passo | Min (script) | O que mede |
+|---|---:|---|
+| `runtime-mix` | 70 | O runtime único: o Gemma e o gpt-oss na mix b13042, numa cópia do manifesto do elenco (`manifest-mix`). Contratos e qualificação a 32k, com a retenção a 16k. |
+| `runtime-atual` | 20 | A mesma qualificação nos runtimes de hoje (o b10225 do Gemma e o b10549 do gpt-oss), para comparar com a mix na mesma noite. |
+| `janela-mix` | 15 | A sonda da janela do Gemma 1M na mix (o b10225 corta em 256k). |
+| `kit-paridade` | 40 | A saída a T=0 do Qwen 4 repete a si mesma, com e sem MTP? Duas cargas de cada variante e três pedidos iguais por carga (`paridade.py` do kit). |
+| `kit-teto` | 12 | Onde a placa transborda com o desktop em repouso (card S17): o gpt-oss a 128k com 2, 1 e 0 camadas de experts na CPU. |
+| `kit-qualidade-mtp` | 60 | As suítes do `kit-qualidade` com o MTP ligado. |
+| `kit-gemma1m` | 180 | O Gemma na mix: a carga do 1M e, se coubesse, a retenção a ~940 mil tokens. Depois, o 512k (YaRN 2): a carga e a retenção a ~470 mil. |
+| `kit-dedicado` | 28 | Perfis "dedicados" (S12): o Qwen 4 a 128k com menos experts na CPU e o gpt-oss a 32k com todos na GPU. |
+| `kit-oss-mix` | 30 | O gpt-oss a 256k na mix só com o YaRN 64, sem o `--override-kv`: a correção #28030 dispensa o campo novo no manifesto? Com a retenção a ~230 mil tokens. |
+| `kit-controle` | 12 | O "Pular o raciocínio" (S16) direto no llama-server, no Gemma na mix e no b10225, com o formato do Llama Chat (`controle.py` do kit). |
+| `contratos-propostas` | 40 | Os contratos dos degraus que a noite propõe, numa cópia do manifesto do elenco (`manifest-propostas`): o Gemma a 512k e o gpt-oss a 256k, os dois na mix. |
+| `sonda-esforco-q1` | 25 | A sonda de esforço no IQ1_M (a `sonda-esforco` só roda o IQ3_XXS). |
+| `kit-autoridade` | 8 | A mensagem `developer` no gpt-oss, separada e como o edge a entrega (uma `system` só), no b10549 e na mix (`autoridade.py` do kit). |
+| `kit-cheio-extra` | 70 | A retenção com a janela cheia onde faltava, na mix: o 256k do Gemma e os dedicados a 128k (IQ1_M e gpt-oss sem experts na CPU). |
+
+- **O kit ganhou os grupos** `paridade`, `teto`, `gemma1m`, `qualidade-mtp`, `dedicado`, `oss-mix`, `controle`, `autoridade` e `cheio-extra`, e o modelo `gemma` e o runtime `b10225-unsloth` (`comum.py`). O `kit-gptoss` ganhou o 256k com o YaRN 64 e o KV em q4_0. O `teste_simulado.py` passou com eles.
+- **Um defeito corrigido:** a qualificação do passo `b12973` (e do `runtime-mix`) pedia a retenção com `-RetentionTokens`, mas sem `retention` nas suítes; a retenção nunca rodava. A função comum (`Step-QualificacaoRuntime`) agora a inclui.
+- **Testado sem GPU:** a sintaxe e as funções novas no modo estrito (o manifesto da mix sem BOM, o `-DryRun` real dos perfis na mix, os parâmetros da qualificação nos dois runtimes) e a prévia de cada passo.

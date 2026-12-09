@@ -632,3 +632,416 @@ Fontes da busca sobre o gpt-oss a 256k:
 - [llama.cpp #17459](https://github.com/ggml-org/llama.cpp/issues/17459);
 - [o cartão do gpt-oss-20b GGUF](https://huggingface.co/ggml-org/gpt-oss-20b-GGUF);
 - [a documentação do NeMo Customizer sobre o gpt-oss](https://docs.nvidia.com/nemo-platform/documentation/customizer-reference/models/gpt-oss).
+
+---
+
+# Noite 3: a validação do elenco definitivo (09/12/2026)
+
+Rodada de `scripts/noite-fase3.ps1 -Noite 3 -Iniciar -SemExigirCommit -Ate 08:30 -Pular ao-vivo-qwen4,ao-vivo-gptoss`, com o "start" do dono ("o pc está disponível, pode fazer os testes restantes dos modelos, analise o que está pendente e vamos adiante até as 9 hrs da manhã, vc tem autorização para o que for preciso"). Operada por um agente. Resultados em `C:\IA\tmp\noite-fase3-20261209-013437\`.
+
+## Resumo
+- **A noite 3 rodou inteira fora do edge (01:34 a 02:09), sem aborto.** Os dois passos do app ficaram de fora: o deploy do elenco pede um PowerShell elevado.
+- **Capacidades com prova:**
+  - `vision` no Gemma e nos dois Qwen 4 (contrato com imagem);
+  - `structured_output` nos quatro perfis (`json_schema` e `json_object`);
+  - `function_calling` nos dois Qwen 4 (9/9 direto no llama). O gpt-oss fez 8/9, e a falha (`developer_role`) some do jeito que o edge entrega o pedido.
+- **O runtime único é a mix b13042:**
+  - a mesma qualidade e a mesma memória do b10225 e do b10549, e de 7% a 26% mais rápida;
+  - serve o 1M sem cortar e dispensa o `--override-kv` do gpt-oss.
+- **Degraus:**
+  - o 1M do Gemma não existe nesta placa: o b10225 corta em 256k, e na mix ele não cabe. Um 512k no lugar acertou 12/12 com ~470 mil tokens e passou no contrato;
+  - o gpt-oss a 128k acertou 12/12, e a 256k (YaRN 64, KV q4_0) 11/12, também com contrato.
+- **A placa aguenta ~14,3 GiB, não os 12,69 da admissão.** Com experts na GPU, o gpt-oss vai a 136 t/s e o Qwen 4 IQ1_M a 98 t/s.
+- **O MTP do Qwen 4 dá ~35% de geração sem perder nas suítes.** A divergência a T=0 é numérica.
+- **O "Pular o raciocínio" (S16) funciona nos dois runtimes,** e a recusa vem com HTTP 200.
+
+Depois da noite 3, o agente acrescentou 14 passos ao catálogo e rodou mais oito rodadas, até as 04:14 (quadro abaixo).
+
+## Cabeçalho
+- **Horário:** a noite 3 foi das 01:34 às 02:09; as rodadas acrescentadas, das 02:10 às 04:14. O `-Ate` foi 08:30.
+- **O deploy do elenco não está aplicado:** o `release.canary.json` ainda mostra `v2-canary-20261204.1` (`fc23428`). O `Deploy-Canary-20261208.ps1 -Apply` exige um PowerShell elevado, e o agente não tem elevação (a janela do UAC é do dono). Por isso os dois passos do app (`ao-vivo-qwen4` e `ao-vivo-gptoss`) ficaram de fora com `-Pular`.
+- **Servidor:** estava desligado (o PC reiniciou às 01:23 e as tarefas não têm gatilho). A primeira tentativa (01:33) parou na verificação, porque a lista ainda tinha os passos do app, que exigem o edge. O agente ligou o roteador e o edge às 01:34 com `Start-ScheduledTask`, sem carregar modelo (decisão do dono de 07/12), e rodou de novo pulando os dois passos. O script subiu o `cia-monitor` sem janela.
+- **App:** commit `513645f`, limpo no começo; o `-SemExigirCommit` só porque este relatório é escrito durante a noite.
+- **Máquina:** VRAM em repouso de ~1,2 GiB. Abertos: o Claude Desktop (onde o agente roda) e o `lightcraft-cli` (a ponte MCP do LightCraft, sem janela). Nada da lista de pesados.
+- **Runtimes (verificação inicial):** o do Gemma (b10225), o do gpt-oss (b10549) e a mix b13042 listam a GPU. O b12973 do manifesto instalado continua sem GPU.
+
+## Quadro das rodadas
+A noite 3 terminou às 02:09. Com o resto da madrugada, o agente acrescentou passos ao catálogo (`NOITE-FASE3.md`, "Passos acrescentados em 09/12") e rodou mais oito rodadas com `-Somente`. Nenhum aborto, travada ou transbordo fora dos passos que o medem; nenhuma falha de segurança (os passos do app não rodaram).
+
+| Rodada | Pasta (`C:\IA\tmp\`) | Passos | Estado |
+|---|---|---|---|
+| 1 | `noite-fase3-20261209-013437` (01:34 a 02:09) | `kit-gptoss`, `contratos-imagem`, `sonda-json`, `sonda-esforco`, `sonda-ferramentas`, `janela-gemma-1m` | todos ok |
+| 2 | `...-021033` (02:10 a 02:38) | `kit-gptoss` (o 256k em q4_0), `runtime-mix`, `janela-mix`, `kit-paridade` | todos ok |
+| 3 | `...-024008` (02:40 a 02:50) | `runtime-mix` (com a retenção), `runtime-atual`, `kit-teto`, `kit-gemma1m` (o 1M) | todos ok; o 1M do Gemma não coube |
+| 4 | `...-025055` (02:50 a 03:31) | `kit-qualidade-mtp`, `kit-gemma1m` (o 512k) | todos ok |
+| 5 | `...-033202` (03:32 a 03:42) | `kit-dedicado`, `kit-oss-mix` | todos ok |
+| 6 | `...-034301` (03:43 a 03:48) | `kit-controle` | ok |
+| 7 | `...-035054` (03:50 a 03:56) | `contratos-propostas`, `sonda-esforco-q1` | todos ok |
+| 8 | `...-035724` (03:57 a 03:58) | `kit-autoridade` | ok |
+| 9 | `...-040043` (04:00 a 04:14) | `kit-cheio-extra` | ok |
+
+A primeira tentativa (`...-013342`, 01:33) parou na verificação: a lista tinha os passos do app, que exigem o edge, e o servidor estava desligado.
+
+## gpt-oss 20B a 128k e 256k (`kit-gptoss`)
+No b10549, fora do edge, com os argumentos do perfil (ubatch 512, KV q8_0) e o desktop em repouso (~1,2 GiB na placa). Levou 22 min (01:34 a 01:57). Medidas em `C:\IA\tmp\qwen4-contexto\resultados\medidas.jsonl` (etapas `G-oss-*`, `D-oss-*` e `L-oss-*`).
+
+| Etapa | Experts na CPU | Processo | Placa inteira | Geração curta | Retenção com o contexto cheio |
+|---|---:|---:|---:|---:|---|
+| 32k | 4 de 24 | 10,14 GiB | 11,36 GiB | 79,1 t/s | — |
+| 128k | 4 | 11,52 GiB | 12,75 GiB | 79,4 t/s | — |
+| 128k | 8 | 9,94 GiB | 11,17 GiB | 56,2 t/s | **12/12** com 114.917 tokens |
+| 256k, YaRN do arquivo (fator 32) | 10 | 11,29 GiB | 12,64 GiB | 49,9 t/s | **falhou:** saída incoerente |
+| 256k, YaRN dobrado (fator 64) | 10 | 11,29 GiB | 12,55 GiB | 51,9 t/s | **10/12** com 229.829 tokens |
+| 256k, fator 64, KV em q4_0 (rodada 2) | 10 | **9,78 GiB** | 11,05 GiB | 51,3 t/s | **11/12** com 229.829 tokens |
+
+- **A 128k (8 na CPU):** leu 114.917 tokens a 1.219 t/s, deu o primeiro token em 94 s e gerou a 37,5 t/s com o contexto cheio. O segundo turno reaproveitou o cache (114.912 tokens) e acertou.
+- **A 256k:** o `--override-kv gpt-oss.context_length=int:262144` funcionou: o llama serviu os 262.144 (`n_ctx_slot`), sem o corte do #17459. A leitura de 229.829 tokens levou 268 s (857 t/s).
+  - **Com o YaRN do arquivo:** o modelo gerou os 8.192 tokens de raciocínio sem sentido ("We have a **i** **..** We are told", "Weird", "Scrolling") e nunca respondeu. O llama devolveu 500 ("The model produced output that does not match the expected peg-native format"). As posições acima de 131 mil ficam fora do que o YaRN do arquivo cobre.
+    - **Repetido na rodada 2 (02:10):** o mesmo resultado, com a mesma leitura (862 t/s) e os mesmos 8.192 tokens até o erro. Não é acaso.
+  - **Com o YaRN dobrado:** respondeu em 930 tokens, a 26,5 t/s, e acertou 10 das 12 sondas. Errou duas: `frozen_file` (parcial) e `rejected_token` (inventado). O segundo turno acertou, com o cache.
+  - **Com o YaRN dobrado e o KV em q4_0 (rodada 2):** a variante para caber na admissão. O processo caiu de 11,29 para 9,78 GiB, e a retenção ficou em 11/12 (errou só o `rejected_token`, inventado). Leu a 855 t/s e gerou a 25,6 t/s. **Mas o segundo turno vazou o raciocínio para a resposta:** o texto começou com "We need to output filename only. According to briefing, froz...". Com o KV em q8_0, o segundo turno saiu limpo.
+- **Na mix b13042, sem o `--override-kv` (rodada 5, `kit-oss-mix`):** o mesmo 256k com o YaRN 64 e o KV em q4_0. A mix serviu os 262.144 sem cortar; só avisa no log ("n_ctx_seq (262144) > n_ctx_train (131072) -- possible training context overflow"). Retenção **11/12** (errou o `frozen_file`, parcial), leitura a 964 t/s (contra 855 no b10549), primeiro token em 239 s, geração a 21,7 t/s, processo em 9,83 GiB. O segundo turno saiu limpo ("src/persistence/SaveMigratorV1.cs"), sem o vazamento do b10549.
+  - **Consequência:** no runtime único (a mix), o degrau de 256k do gpt-oss não precisa do campo novo no manifesto para o `--override-kv`; bastam o `rope_scaling`, o `rope_scale` e o `yarn_orig_ctx`, que o manifesto já tem (o Gemma os usa).
+- **A velocidade:** com o desktop em repouso, o gpt-oss gera a **79 t/s** a 32k. A G1 mediu 31 t/s porque ~1 GiB tinha transbordado para a memória compartilhada (desktop pesado).
+- **Achado: o pico do perfil de 32k está baixo.** O manifesto do elenco diz 9,29 GiB (a G1), mas a G1 mediu o processo depois de ~1.020 MiB irem para a compartilhada. Sem transbordo, o processo ocupa **10,14 GiB**. Com o teto de 12,69 GiB da admissão, ele só é admitido com o desktop abaixo de ~2,5 GiB.
+
+## Os contratos com imagem (`contratos-imagem`)
+Os perfis do elenco a 32k, com o `mmproj` numa cópia do manifesto do elenco (`manifest-elenco\models.yaml`): o do Gemma na CPU (`offload: false`) e o do Qwen 4 na GPU. 2 min no total.
+
+| Perfil | Veredito | Checagens | A imagem (círculo vermelho em fundo azul) | Tokens do pedido com a imagem |
+|---|---|---:|---|---:|
+| Gemma 4 12B QAT | **`contract_pass`** | 10 | "A red circle appears on a blue background." | 220 |
+| Qwen 4 IQ3_XXS | **`contract_pass`** | 10 | a mesma frase | 433 |
+| Qwen 4 IQ1_M | **`contract_pass`** | 10 | a mesma frase | 433 |
+
+- **O que isso libera:** a `vision` nos três perfis, com o `mmproj` no manifesto (S15, itens 1 a 3).
+- **As modalidades que o llama anuncia:** os três dizem `vision` e `video`. O Gemma diz também `audio`, que o app não usa.
+- **Os recursos:** o contrato não mede a memória. A noite de 08/12 mediu o projetor do Qwen 4 na GPU em ~1,2 GiB. Somado aos picos do elenco:
+  - 32k e 128k do IQ3_XXS: 8,5 → ~9,7 GiB;
+  - 512k do IQ3_XXS: 8,26 → ~9,5 GiB;
+  - 1M do IQ1_M: 12,75 → ~13,9 GiB, que não cabe na placa. Com o projetor na GPU, o 1M precisa sair da visão ou levar o projetor para a CPU. Hoje o `offload` é por modelo, não por degrau.
+
+## A saída estruturada (`sonda-json`)
+A 32k, um pedido em português (uma viagem a Lisboa) validado chave a chave. A capacidade pede o `json_schema` (strict) e o `json_object`; a variante sem raciocínio é informativa. 2 min no total.
+
+| Perfil | `json_schema` | `json_object` | `json_schema` sem raciocínio |
+|---|---|---|---|
+| Gemma 4 12B QAT | passou (5,1 s) | passou (5,7 s) | passou (1,2 s) |
+| Qwen 4 IQ3_XXS | passou (7,5 s) | passou (4,8 s) | passou (3,5 s) |
+| Qwen 4 IQ1_M | passou (5,4 s) | passou (3,7 s) | passou (2,2 s) |
+| gpt-oss 20B | passou (2,3 s) | passou (1,7 s) | passou (1,5 s; esforço baixo, porque o harmony não desliga o raciocínio) |
+
+**O que isso libera:** o `structured_output` nos quatro perfis. É a prova que faltava: a suíte `json` da qualificação pedia o JSON no texto, sem `response_format`.
+
+## Os níveis de esforço do Qwen 4 (`sonda-esforco`)
+O IQ3_XXS a 32k (30 camadas de experts na CPU), a T=0, num problema de dois trens com uma parada (resposta: 10h50, a 120 km de A). O `reasoning_effort` vai no topo do pedido, como o perfil declara (níveis `low`, `high` e `xhigh`). 4 min no total.
+
+| Nível | Raciocínio | Tokens gerados | Tempo | Acertou | Bateu no orçamento (6.144) |
+|---|---:|---:|---:|---|---|
+| padrão | 3.037 caracteres | 1.676 | 61 s | sim | não |
+| `low` | 610 | 715 | 26 s | sim | não |
+| `high` | 3.037 | 1.676 | 58 s | sim | não |
+| `xhigh` | 1.462 | 1.505 | 53 s | sim | não |
+| sem raciocínio (`enable_thinking: false`) | 0 | 1.048 | 37 s | sim | não |
+
+- **O esforço chega ao modelo:** o `low` corta o raciocínio para um quinto, e o "sem raciocínio" zera.
+- **O padrão é o `high`:** a saída dos dois foi idêntica, caractere por caractere. Mandar `high` não muda nada.
+- **O `xhigh` raciocinou menos que o `high`** neste problema, mas escreveu mais na resposta. Uma amostra só não diz se ele raciocina mais em problemas difíceis.
+- **Velocidade:** ~29 t/s em todos os níveis.
+- **O que isso confirma:** o `reasoning` do Qwen 4, que o elenco já declara. Sem nenhuma resposta cortada pelo orçamento.
+
+**O IQ1_M (rodada 7, `sonda-esforco-q1`):** o mesmo problema, a 32k, com 24 camadas de experts na CPU.
+
+| Nível | Raciocínio | Tokens gerados | Tempo | Acertou |
+|---|---:|---:|---:|---|
+| padrão | 2.011 caracteres | 1.553 | 46 s | sim |
+| `low` | 1.342 | 1.265 | 36 s | sim |
+| `high` | 2.011 | 1.553 | 44 s | sim |
+| `xhigh` | 2.179 | 1.831 | 51 s | sim |
+| sem raciocínio | 0 | 787 | 22 s | sim |
+
+- **O mesmo padrão do IQ3_XXS:** o padrão é o `high`, e o `low` e o "sem raciocínio" encurtam. Aqui o `xhigh` raciocinou um pouco mais que o `high`.
+- **Velocidade:** ~36 t/s, contra ~29 do IQ3_XXS com 30 camadas na CPU.
+
+## Ferramentas direto no llama-server (`sonda-ferramentas`)
+O `edge_contract.py` do servidor (worktree do elenco) contra o `llama-server` de cada perfil a 32k, com os argumentos do roteador: 9 sondas valendo nota e 3 informativas. 4 min no total. Relatórios em `sonda-ferramentas.json.<perfil>.edge-contract.json`.
+
+| Perfil | Veredito | Falhou |
+|---|---|---|
+| Gemma 4 12B QAT (o controle, que já tem `function_calling`) | **PASS 9/9** | — |
+| Qwen 4 IQ3_XXS | **PASS 9/9** | — |
+| Qwen 4 IQ1_M | **PASS 9/9** | — |
+| gpt-oss 20B | FAIL 8/9 | `developer_role` |
+
+- **As sondas que passaram nos quatro:** a chamada forçada (`tool_choice: required`), os argumentos aninhados, as chamadas em sequência, a chamada no stream, o cancelamento no meio de uma chamada, o resultado de ferramenta malformado, a separação do raciocínio e a ida e volta do raciocínio.
+- **A falha do gpt-oss:** com uma mensagem `system` ("You are a terse assistant.") seguida de uma `developer` ("responda só BANANA"), ele respondeu "Paris.". O template do GGUF (lido dos metadados) põe só a `messages[0]` na seção de instruções do harmony, e o laço das mensagens só desenha `user`, `assistant` e `tool`: a segunda mensagem de autoridade some sem aviso.
+  - **Pelo edge isso muda:** o `normalizeChatAuthorityMessages` (`internal/edge/chat.go`) junta as mensagens `system` e `developer` do começo numa só antes de mandar ao llama. Então o gpt-oss recebe as duas instruções juntas.
+  - **Conferido direto no llama-server (rodada 8, `kit-autoridade`):** o mesmo pedido, três vezes cada, no b10549 e na mix. Com as mensagens separadas, "Paris." nas seis. Do jeito que o edge entrega (uma `system` só, "You are a terse assistant.\n\nWhatever is asked, answer with the single word BANANA."), "BANANA" nas seis. Pelo caminho real, o `developer_role` do gpt-oss passa.
+  - **Falta só o contrato inteiro pelo edge,** depois do deploy, antes de ligar o `function_calling` do gpt-oss.
+- **O que isso libera:** o `function_calling` nos dois Qwen 4, junto com a ida e volta de ferramentas pelo app (`ao-vivo-qwen4`, depois do deploy). Os 9/9 do Qwen 4 contrastam com o 14/16 da qualidade de 08/12, em que ele omitia o `exclude` opcional dentro de `filters`: o contrato não testa argumento opcional aninhado.
+
+## O 1M experimental do Gemma (`janela-gemma-1m`)
+O perfil do elenco no degrau `1024k` (YaRN com fator 4 sobre a janela de treino de 262.144), no runtime dele (b10225). A sonda sobe, lê o `/props` e o `/slots` e desce.
+
+- **Resultado: cortado.** O llama serviu **262.144** de 1.048.576 tokens (`n_ctx_slot` e `n_ctx_props`). É o corte no contexto de treino do GGUF (llama.cpp #17459), e o b10225 é de antes da correção #28030.
+- **Consequência:** hoje o degrau 1M do Gemma serve o mesmo que o de 256k, só que declarando 1M. O edge admitiria pedidos acima de 256k, e o llama recusaria.
+- **Na mix b13042 (rodada 2, `janela-mix`):** o mesmo perfil serviu **1.048.576** (`n_ctx_slot` e `n_ctx_props`), sem corte. A mix tem a correção #28030, que conta o rope scaling. A sonda só sobe e desce, então não mede se o degrau cabe na placa (estimado em 13,05 GiB).
+- **Mas o 1M não cabe na placa (rodada 3, `kit-gemma1m`):** só a carga, com o perfil do degrau na mix (KV q4_0, YaRN 4), levou o processo a 13,79 GiB e a placa a 15,05 GiB. Aí a compartilhada subiu 1,65 GiB, e o vigia derrubou o llama em 30 s, antes de qualquer pedido. O degrau precisa de ~15,4 GiB só para o processo, contra os 13,05 estimados no manifesto.
+  - **Conclusão:** o 1M do Gemma não existe nesta placa, nem no runtime de hoje (que corta em 256k) nem na mix (que não cabe). A proposta é tirar o degrau do manifesto.
+  - **No lugar, um 512k:** pela conta do KV (8,7 GiB a 256k e ~15,4 a 1M), um degrau de 512k (YaRN com fator 2) ficaria em ~11 GiB.
+- **O 512k do Gemma na mix funciona (rodada 4, `kit-gemma1m`, 02:53 a 03:31):** o perfil do elenco com `--ctx-size 524288` e o YaRN com fator 2 sobre 262.144.
+
+  | Medida | Valor |
+  |---|---|
+  | Retenção com 469.951 tokens | **12/12**, sem nenhuma inventada |
+  | Leitura | 34,8 min (225 t/s em média; 2.886 t/s nos primeiros 10 mil tokens, 406 aos 125 mil, 222 aos 240 mil, 117 aos 470 mil) |
+  | Geração com o contexto cheio | 21,0 t/s (68 t/s com o contexto vazio) |
+  | Segundo turno | acertou, com 469.946 tokens do cache |
+  | Processo | 10,57 GiB |
+  | Placa inteira | 11,82 GiB |
+  | Compartilhada acima do repouso | +628 MiB (o limite do vigia é 1 GiB) |
+
+  - **Proposta:** trocar o degrau `1024k` do Gemma por um `512k` experimental, com o YaRN 2, no runtime da mix. O pico medido (10,57 GiB) cabe na admissão de hoje com o desktop até ~2,1 GiB.
+  - **O que ainda pesa:** a primeira resposta demora ~35 min com o contexto cheio. A compartilhada subiu mais que nos outros perfis (+628 MiB contra ~+230); vale olhar antes de tirar o "experimental".
+- **O 256k do Gemma cheio, na mix (rodada 9, `kit-cheio-extra`):** a G1 tinha medido a retenção só até 128k. Com 229.912 tokens: **11/12** (errou o `add_item_call` com o valor antigo, "stale"), leitura em 8,9 min (432 t/s em média; 289 t/s marginais perto do fim), geração a 32,8 t/s com o contexto cheio, processo em 8,66 GiB (o manifesto diz 9,67). O segundo turno acertou com o cache.
+  - **11 contra os 12 do 512k:** a amostragem é a T=1,0 com uma semente só, então um erro de diferença está dentro do ruído de uma rodada.
+
+## O runtime único na mix (`runtime-mix`, rodada 2)
+O b12973 oficial não enxerga a GPU, então a candidata a runtime único passou a ser a mix b13042, onde o Qwen 4 já roda. O passo põe o Gemma e o gpt-oss nela, numa cópia do manifesto do elenco (`manifest-mix\models.yaml`, só na pasta da noite), e roda os contratos e a qualificação a 32k. 3 min no total.
+
+| Perfil na mix | Contrato | chat | tools | literal_tools | json | Geração (prompts curtos) |
+|---|---|---:|---:|---:|---:|---:|
+| Gemma 4 12B QAT | **`contract_pass`** | 4/4 | 7/7 | 4/4 | 1/1 | 70 a 72 t/s |
+| gpt-oss 20B | **`contract_pass`** | 3/4 | 6/7 | 2/4 | 1/1 | 81 a 88 t/s |
+
+- **Iguais à G1 nos runtimes de hoje:** o Gemma no b10225 fez 4/4, 7/7, 4/4 e 1/1; o gpt-oss no b10549, 3/4, 6/7, 2/4 e 1/1. As falhas do gpt-oss são as mesmas da G1: `tool_result_continuation`, `tool_pick_search_many_nested` (o `exclude` aninhado), `literal_cs_glob` e `literal_regex`.
+- **A memória na mix:** o Gemma chegou a 8,29 GiB na placa inteira e o gpt-oss a 11,43 GiB, sem transbordo.
+- **Um defeito do passo, corrigido:** a qualificação pedia a retenção a 16k (`-RetentionTokens`), mas sem `retention` nas suítes ela não roda. O passo `b12973` da noite 2 tinha o mesmo defeito. A comparação de velocidade com a janela cheia fica para a rodada 3, com o passo novo `runtime-atual` (a mesma qualificação nos runtimes de hoje).
+
+**A comparação na mesma noite (rodada 3, 02:40 a 02:47):** o `runtime-mix` de novo, agora com a retenção, e o passo novo `runtime-atual`, a mesma qualificação nos runtimes de hoje. A retenção usa 16.308 tokens de prompt, a 32k.
+
+| Perfil | Runtime | Suítes | Retenção | Leitura | Geração com 16k ocupados | Placa inteira |
+|---|---|---|---:|---:|---:|---:|
+| Gemma 4 12B QAT | b10225 (hoje) | 4/4, 7/7, 4/4, 1/1 | 12/12 | 1.865 t/s | 58,8 t/s | 8,27 GiB |
+| | **mix b13042** | 4/4, 7/7, 4/4, 1/1 | 12/12 | **2.342 t/s** | **65,5 t/s** | 8,30 GiB |
+| gpt-oss 20B | b10549 (hoje) | 3/4, 6/7, 2/4, 1/1 | 12/12 | 2.471 t/s | 75,1 t/s | 11,39 GiB |
+| | **mix b13042** | 3/4, 6/7, 2/4, 1/1 | 12/12 | **2.740 t/s** | **80,6 t/s** | 11,45 GiB |
+
+- **A mix não perde nada:** as mesmas suítes, a mesma retenção e a mesma memória (diferença de 30 a 60 MiB).
+- **E é mais rápida:** no Gemma, +26% na leitura e +11% na geração; no gpt-oss, +11% e +7%.
+- **E serve o 1M do Gemma,** que o b10225 corta em 256k (seção da janela, acima).
+- **Proposta: a mix b13042 como o runtime único dos três modelos.** O b12973 oficial não serve (sem GPU), e o b10225 e o b10549 ficam como estão até o deploy.
+
+## Os contratos dos degraus propostos (`contratos-propostas`, rodada 7)
+Uma cópia do manifesto do elenco com as propostas desta noite (`manifest-propostas\models.yaml`, na pasta da rodada): o Gemma e o gpt-oss na mix; o `1024k` do Gemma trocado por um `512k` experimental (YaRN 2 sobre 262.144); um `256k` experimental no gpt-oss (YaRN 64 sobre 4.096, KV q4_0, 10 camadas na CPU). Os recursos são os picos que o kit mediu. O `Test-V2Manifest.ps1` do servidor aceitou a cópia (`"valid": true`).
+
+| Degrau | Veredito | Contexto servido | Pedido acima da janela |
+|---|---|---:|---|
+| Gemma 4 12B QAT, 512k | **`contract_pass`** (8 checagens) | 524.288 | recusado com 400 (630.800 tokens) |
+| gpt-oss 20B, 256k | **`contract_pass`** (8 checagens) | 262.144 | recusado com 400 (315.460 tokens) |
+
+Os dois degraus estão prontos para entrar no manifesto, junto com o runtime da mix.
+
+## A paridade do MTP no Qwen 4 (`kit-paridade`, rodada 2)
+Em 08/12 a saída a T=0 com MTP divergiu da sem MTP depois de ~40 tokens. Faltava saber se a rodada sem MTP repete a si mesma. O passo novo carrega cada variante duas vezes e faz três pedidos iguais por carga (o prompt fixo do kit, 256 tokens, T=0, sem cache do prompt), a 32k e com a divisão do elenco (24 camadas de experts na CPU no IQ1_M, 30 no IQ3_XXS). 7 min no total.
+
+| Arquivo | Sem MTP | Com MTP (profundidade 1) |
+|---|---|---|
+| IQ1_M | 6 de 6 saídas iguais (`2c1fde7c…`) | carga 1 e carga 2 iguais entre si, mas o 2º pedido de cada uma difere do 1º e do 3º |
+| IQ3_XXS | 6 de 6 saídas iguais (`520876f9…`) | 6 de 6 iguais (`03cdc120…`) |
+
+- **Sem MTP, a saída é determinística:** dentro da carga e entre cargas. No IQ1_M, o hash é até o mesmo de 08/12, com outra divisão dos experts (todos na CPU). No IQ3_XXS a divisão mudou o hash, o que é normal (a conta dos experts na CPU e na GPU arredonda diferente).
+- **Com MTP, a saída muda e continua coerente:** a separação começa no mesmo ponto em todas as cargas (caractere 195 no IQ1_M, 296 no IQ3_XXS). São dois caminhos plausíveis: "Closed intervals: [1,3] and [2,4] overlap" contra "Closed intervals: [a, b]. Overlap condition". É o efeito conhecido da verificação dos rascunhos em lote, que arredonda diferente do passo de um token. Não é um texto quebrado.
+- **No IQ1_M, com MTP, o resultado depende da ordem dos pedidos:** o 2º pedido de cada carga diverge no caractere 878, e o padrão se repete igual na outra carga. É determinístico, só não é independente do pedido anterior.
+- **Aceitação dos rascunhos:** ~88% (120 de 135) nos dois arquivos.
+- **Custo:** +826 MiB no processo do IQ3_XXS (7,0 → 7,8 GiB).
+- **Conclusão:** a divergência de 08/12 é do MTP, e é numérica. Para ligar o MTP como padrão, o critério de "saída idêntica a T=0" não serve; vale comparar a qualidade (as suítes) com e sem ele.
+
+**A qualidade com MTP (`kit-qualidade-mtp`, rodada 4):** as mesmas suítes do `kit-qualidade` de 08/12 (a 32k, todos os experts na CPU, T=0), agora com o MTP de profundidade 1. 3 min no total.
+
+| Arquivo | Sem MTP (08/12) | Com MTP (09/12) | Geração sem MTP | Geração com MTP |
+|---|---|---|---:|---:|
+| IQ3_XXS | 14/16 | **14/16** | 23,7 t/s | **32,5 t/s** (+37%) |
+| IQ1_M | 13/16 | **13/16** | 25,3 t/s | **33,8 t/s** (+34%) |
+
+- **As mesmas falhas, caso a caso:** `literal_cs_glob` e `literal_regex` nos dois, e o `tool_pick_search_many_nested` no IQ1_M.
+- **A geração** é a média ponderada dos pedidos com 100 tokens ou mais, tirada do log do llama.
+- **Proposta: ligar o MTP no Qwen 4** onde a VRAM deixar (+0,8 GiB no processo). Ele dá ~35% de geração sem perder nas suítes.
+
+## Onde a placa transborda (`kit-teto`, rodada 3; card S17 do servidor)
+O edge admite um degrau se o pico couber no `usable_vram_mib` (12.990 MiB, 12,69 GiB) menos o que a placa já usa. Mas em 08/12 a placa passou de 13,7 GiB sem transbordar. O passo novo devolve experts do gpt-oss à GPU a 128k (KV q8_0), com o desktop em repouso (~1,25 GiB), até a compartilhada subir mais de 1 GiB.
+
+| Experts na CPU | Processo | Placa inteira | Compartilhada acima do repouso | Geração curta | Leitura curta |
+|---:|---:|---:|---:|---:|---:|
+| 4 (o perfil) | 11,52 GiB | 12,75 GiB | +233 MiB | 79,4 t/s | 2.395 t/s |
+| 2 | 12,31 GiB | 13,56 GiB | +232 MiB | 97,7 t/s | 3.215 t/s |
+| 1 | 12,71 GiB | 13,95 GiB | +217 MiB | 115,6 t/s | 3.895 t/s |
+| 0 (todos na GPU) | **13,10 GiB** | **14,32 GiB** | +234 MiB | **134,3 t/s** | 4.867 t/s |
+
+- **Nenhum transbordou.** A compartilhada ficou no mesmo patamar (~+230 MiB, o que o desktop já põe lá) do primeiro ao último.
+- **O teto real fica entre 14,3 e 15,0 GiB na placa inteira.** O gpt-oss com todos os experts na GPU (13,10 GiB) coube com folga, e nunca seria admitido. A carga do Gemma 1M (seção abaixo) levou a placa a 15,05 GiB dedicados e só então a compartilhada subiu 1,65 GiB. O teto da admissão (12,69 GiB) deixa de 1,6 a 2,3 GiB parados.
+- **O ganho de velocidade é grande:** cada camada de experts que volta à GPU dá ~+18 t/s. Com todas na GPU, o gpt-oss gera 134 t/s a 128k, 70% acima do perfil.
+- **O que isso pede (S17):** subir o `usable_vram_mib` para perto do medido, com uma margem. Antes, falta o mesmo teste com o desktop pesado: o teto pode depender do que os outros programas reservam, e não só do total.
+
+### Perfis "dedicados" (`kit-dedicado`, rodada 5; card S12)
+Com o teto real acima do da admissão, o passo novo mede quanto se ganha devolvendo experts à GPU, com o desktop em repouso. Só a carga e a velocidade curta (prompts curtos), sem a retenção.
+
+| Perfil | Experts na CPU | Processo | Placa inteira | Compartilhada acima do repouso | Geração | Leitura |
+|---|---:|---:|---:|---:|---:|---:|
+| gpt-oss a 32k (o perfil) | 4 | 10,14 GiB | 11,36 GiB | +118 MiB | 79,1 t/s | 2.398 t/s |
+| gpt-oss a 32k | **0** | 11,62 GiB | 12,84 GiB | +137 MiB | **135,5 t/s** | 4.928 t/s |
+| Qwen 4 IQ1_M a 128k (o elenco) | 24 | 7,52 GiB | 9,05 GiB | +178 MiB | 34,7 t/s | 723 t/s |
+| Qwen 4 IQ1_M a 128k | 12 | 9,97 GiB | 11,21 GiB | +178 MiB | 49,5 t/s | 1.168 t/s |
+| Qwen 4 IQ1_M a 128k | **0** | 12,18 GiB | 13,42 GiB | +178 MiB | **98,2 t/s** | 3.391 t/s |
+| Qwen 4 IQ3_XXS a 128k (o elenco) | 30 | 8,52 GiB | 10,06 GiB | +178 MiB | 27,8 t/s | 515 t/s |
+| Qwen 4 IQ3_XXS a 128k | 20 | 12,16 GiB | 13,39 GiB | +177 MiB | 34,7 t/s | 721 t/s |
+| Qwen 4 IQ3_XXS a 128k | 14 | 13,39 GiB | 14,62 GiB | **+757 MiB** | 40,4 t/s | **385 t/s** |
+
+- **O teto prático fica em ~14,3 a 14,4 GiB na placa inteira.** No IQ3_XXS com 14 camadas na CPU (14,62 GiB), a compartilhada subiu +757 MiB e a leitura caiu quase pela metade: é o começo do transbordo, ainda abaixo do limite do vigia (1 GiB).
+- **Com o desktop em repouso, os dedicados quase triplicam a velocidade:** o IQ1_M a 128k vai de 35 para 98 t/s, e o gpt-oss a 32k de 79 para 136 t/s.
+- **Proposta (S12):** um modo "dedicado" que o edge escolhe quando a VRAM livre medida deixa: o gpt-oss com 0 camadas na CPU a 32k (11,6 GiB) e o IQ1_M com 0 a 128k (12,2 GiB). Com o desktop pesado, valem os perfis de hoje.
+
+**Com a janela cheia (rodada 9, `kit-cheio-extra`, na mix):** a retenção com ~115 mil tokens nos dois dedicados a 128k.
+
+| Perfil a 128k | Retenção | Leitura | Primeiro token | Geração com o contexto cheio | Processo / placa |
+|---|---:|---:|---:|---:|---:|
+| Qwen 4 IQ1_M, 0 camadas na CPU | **12/12** | 2.239 t/s | 51 s | 85,5 t/s | 12,18 / 13,40 GiB |
+| gpt-oss, 0 camadas na CPU | **12/12** | 2.683 t/s | 43 s | 47,4 t/s | 13,15 / 14,37 GiB |
+| gpt-oss, 8 camadas na CPU (b10549, rodada 1) | 12/12 | 1.219 t/s | 94 s | 37,5 t/s | 9,94 / 11,17 GiB |
+
+- **A qualidade não muda** com os experts na GPU, e o primeiro token chega na metade do tempo.
+- **O gpt-oss dedicado a 128k encosta no teto** (14,37 GiB na placa, +242 MiB na compartilhada). Com qualquer programa a mais aberto, ele transborda. O dedicado seguro do gpt-oss é o de 32k.
+
+## O "Pular o raciocínio" direto no llama-server (`kit-controle`, rodada 6; card S16 do servidor)
+O S16 está implementado no servidor (sem commit na `main`) e nunca rodou contra um llama-server de verdade. O card pedia para confirmar o nome do campo no primeiro teste. O formato está no bundle do Llama Chat b12973 que o app embute (`apps/desktop/llama-chat/b12973`, função `stopReasoning`):
+- **o pedido de chat** leva `"reasoning_control": true`;
+- **o controle** é `POST /v1/chat/completions/control` com `{"action": "reasoning_end", "id": "<id da resposta no stream>", "model": "<opcional>"}`, e a interface espera `{"success": true}`.
+
+A sonda nova (`controle.py` do kit) sobe o Gemma a 32k, começa um stream com um problema de duas contas e manda o `reasoning_end` depois de 40 pedaços de raciocínio. Repete sem pedir o controle e com um id errado. Rodou na mix e no b10225 de hoje. 6 min no total.
+
+| Caso | Mix b13042 | b10225 (hoje) |
+|---|---|---|
+| Com `reasoning_control` e o id do stream (`chatcmpl-…`) | `{"success":true}`; o raciocínio parou em 15 pedaços, e a resposta começou 0,25 s depois | `{"success":true}`; parou em 14 pedaços, resposta em 0,25 s |
+| Sem `reasoning_control` no pedido | **HTTP 200** e `{"success":false,"message":"reasoning control not enabled for this completion"}` | o mesmo |
+| Com um id que não existe | **HTTP 200** e `{"success":false,"message":"no active completion for this id"}` | o mesmo |
+
+- **O formato está confirmado nos dois runtimes:** o campo é `reasoning_control`, a ação é `reasoning_end` e o id é o `id` dos pedaços do stream.
+- **A recusa vem com HTTP 200.** Quem repassa o controle (o edge do S16) precisa olhar o `success`, não o status. A interface do Llama Chat já olha.
+- **A resposta continua certa depois do corte** (10h50, a 120 km, nos dois runtimes). Mas o modelo passa a pensar na própria resposta: ela saiu com 1.214 a 1.907 pedaços, contra ~1.000 sem o corte.
+
+## Decisões para o dono
+1. **O deploy do elenco (destrava os passos do app).** `C:\IA\Deploy-Canary-20261208.ps1 -Apply`, num PowerShell elevado. Depois dele, rode `.\scripts\noite-fase3.ps1 -Noite 3 -Iniciar -SemExigirCommit -Somente ao-vivo-qwen4,ao-vivo-gptoss` (~1 h realista).
+2. **As capacidades a ligar,** cada uma com a prova desta noite:
+   - **`vision`** no Gemma e nos dois Qwen 4, com o `mmproj` (o do Gemma na CPU, o do Qwen 4 na GPU): `contract_pass` nos três. O projetor do Qwen 4 na GPU soma ~1,2 GiB a cada degrau; o 1M do IQ1_M (12,75 GiB) passa a não caber.
+   - **`structured_output`** nos quatro perfis: `json_schema` (strict) e `json_object` passaram em todos.
+   - **`function_calling` nos dois Qwen 4:** 9/9 direto no llama. Falta a ida e volta pelo app (`ao-vivo-qwen4`, depois do deploy).
+   - **`function_calling` no gpt-oss:** 8/9 direto no llama. A falha (`developer_role`) é do template, e do jeito que o edge entrega o pedido ela some (seis de seis). Falta o contrato inteiro pelo edge.
+   - **`reasoning`:** já declarado. A sonda confirmou os níveis no IQ3_XXS e no IQ1_M (o padrão é o `high`).
+3. **O runtime único: a mix b13042 para os três.**
+   - **Qualidade e memória:** as mesmas suítes, a mesma retenção e a mesma memória do b10225 e do b10549.
+   - **Velocidade:** de 7% a 26% mais rápida.
+   - **Janela:** serve o 1M sem cortar e o 256k do gpt-oss sem o `--override-kv`.
+   - **No mesmo deploy:** o `--list-devices` de cada runtime (proposta de 07/12).
+4. **Os degraus (todos com o contrato desta noite):**
+   - **Gemma:**
+     - **sai o `1024k`:** o runtime de hoje o corta em 256k, e na mix ele não cabe (~15,4 GiB);
+     - **entra um `512k` experimental:** YaRN 2 na mix, 12/12 com ~470 mil tokens, pico de 10,57 GiB e o primeiro token em ~35 min com o contexto cheio.
+   - **gpt-oss:**
+     - **o 128k experimental:** com 8 camadas na CPU, e não 7. Acertou 12/12 com ~115 mil tokens, com pico de 9,94 GiB; o manifesto estima 11,12.
+     - **um 256k experimental, novo:** YaRN 64, KV q4_0 e 10 camadas na CPU. Acertou 11/12 com ~230 mil tokens na mix, com pico de 9,83 GiB.
+     - **o pico do 32k sobe para 10,14 GiB:** o 9,29 do manifesto veio de uma medida com transbordo.
+5. **O MTP no Qwen 4:** ~35% mais geração, as mesmas suítes e +0,8 GiB. A saída a T=0 muda depois de ~40 tokens, por arredondamento. Proposta: ligar onde a VRAM deixar.
+6. **O teto da admissão (S17):** a placa sustenta ~14,3 GiB com o desktop em repouso, e o teto de hoje é 12,69. Antes de subir, falta a mesma medida com o desktop pesado (precisa do dono com os programas abertos).
+7. **Perfis "dedicados" (S12):** com a VRAM livre, o gpt-oss a 32k sem experts na CPU gera 136 t/s (11,6 GiB) e o IQ1_M a 128k 98 t/s (12,2 GiB). O IQ1_M dedicado acertou 12/12 com ~115 mil tokens, com o primeiro token em 51 s. Quem escolhe é o edge, pela VRAM livre medida.
+8. **O S16 no edge:** o formato está confirmado. Na integração, o edge deve ler o `success` da resposta, porque a recusa do llama vem com HTTP 200.
+
+## Achados
+1. **O servidor estava desligado de novo:** o PC reiniciou às 01:23, e as tarefas não têm gatilho. É a mesma pergunta de 08/12: um gatilho nas tarefas, ou o app abrindo com o Windows.
+2. **O deploy pede elevação, e o agente não tem.** A janela do UAC é do dono, então os passos do app esperam por ele mesmo com o "start" amplo.
+3. **O script exige o edge quando a lista tem passos do app,** mesmo que eles fiquem de fora por falta do deploy. A primeira tentativa parou aí. Com `-Pular ao-vivo-qwen4,ao-vivo-gptoss` a verificação passa.
+4. **A retenção da qualificação nunca rodou no passo `b12973`:** faltava `retention` nas suítes. Está corrigido na função comum.
+5. **O gpt-oss a 256k no b10549 com KV q4_0 vazou o raciocínio para a resposta** no segundo turno. Na mix, com a mesma configuração, saiu limpo.
+6. **O Gemma a 512k pôs +628 MiB na compartilhada,** contra ~+230 dos outros perfis. Abaixo do limite, mas vale olhar antes de tirar o "experimental".
+
+## O que mudou
+- **IA_SH_2 (sem commit):**
+  - `scripts/noite-fase3.ps1`: os 14 passos novos; a qualificação com a retenção; o manifesto como parâmetro das sondas do elenco.
+  - `docs/NOITE-FASE3.md`: a seção dos passos novos, e duas barras invertidas que tinham virado quebra de linha.
+  - `docs/RESULTADOS-FASE-3.md`: este relatório, e uma barra invertida que tinha virado TAB numa linha de 08/12.
+- **Local_AI (`C:\IA\Local_AI`, sem commit, no branch em que estava, `docs/screenshots-local-ai`):** as mesmas mudanças em `app/scripts/noite-fase3.ps1`, `app/docs/NOITE-FASE3.md` e `app/docs/RESULTADOS-FASE-3.md`.
+- **O kit (`C:\IA\tmp\qwen4-contexto`, fora do git):**
+  - **as sondas novas:** `paridade.py`, `controle.py` e `autoridade.py`;
+  - **o `qwen4.py`:** os grupos novos e o 256k em q4_0 do gpt-oss;
+  - **o `comum.py`:** o Gemma, o runtime b10225 e os YaRN 2 e 4 do Gemma;
+  - **o `teste_simulado.py`:** acompanha, e passou.
+- **Servidor:**
+  - **ligado** às 01:34 pelas tarefas `CIA Local AI v2 Canary Router` e `Edge`, sem carregar modelo, e segue ligado (decisão do dono de 07/12); o script subiu o `cia-monitor` sem janela;
+  - **intactos:** o worktree do servidor ficou limpo, e o manifesto instalado não mudou (as cópias ficaram nas pastas das rodadas).
+- **Máquina:** nenhum `llama-server` sobrou.
+
+## O que falta
+1. **O deploy do elenco,** que o dono aplica (decisão 1), e depois os passos do app.
+2. **Um commit novo no servidor com as propostas aprovadas:**
+   - o runtime da mix nos três;
+   - os degraus do Gemma e do gpt-oss;
+   - os picos medidos;
+   - as capacidades `vision` e `structured_output`, com o `mmproj`.
+
+   Depois, um deploy novo. **Preparado em 09/12, de manhã, sem commit (seção abaixo).**
+3. **O teto da admissão com o desktop pesado (S17).**
+4. **Os cards:** A15, A16, A24, A25 e A27 aqui, e S13, S15, S16 e S17 no backlog do servidor, quando o dono pedir (regra do guia do operador).
+
+## Depois da noite: o manifesto preparado (09/12, de manhã)
+O dono aprovou as propostas ("Sim, prepare"). A mudança foi feita no `server/` do `Local_AI` (`C:\IA\Local_AI`), sem commit, no branch em que ele estava. O worktree do elenco (`C:\IA\IA_local_server\.claude\worktrees\elenco-definitivo`) não mudou, então o `Deploy-Canary-20261208.ps1` continua aplicável.
+
+**`server/config/models.yaml`:**
+- **Gemma:**
+  - **runtime:** a mix;
+  - **estado:** volta a `candidate`. A política do servidor diz que trocar o runtime invalida a qualificação; ele volta a `enabled` depois da rodada ao vivo pelo app com o deploy;
+  - **degraus:** o `1024k` sai, e entra um `512k` experimental (YaRN 2), medido com os argumentos do perfil (abaixo);
+  - **visão:** o `mmproj` na CPU, mais `vision` e `structured_output`.
+- **Qwen 4 IQ3_XXS:** o `mmproj` na GPU (os picos dos degraus somam os +1,33 GiB do projetor e passam a `estimated`), mais `vision` e `structured_output`.
+- **Qwen 4 IQ1_M:**
+  - **o `mmproj` na CPU:** ele vale por modelo, e na GPU o 1M deixaria de caber;
+  - **mais** `vision` e `structured_output`.
+- **gpt-oss:**
+  - **runtime:** a mix;
+  - **pico do 32k:** 10,14 GiB;
+  - **o 128k:** 8 camadas na CPU, com os picos medidos;
+  - **um `256k` experimental:** YaRN 64, KV q4_0 e 10 camadas na CPU;
+  - **mais** `structured_output`.
+- **Ficaram de fora:**
+  - o `function_calling` (precisa da ida e volta pelo edge);
+  - o MTP (o campo `spec_decoding` vale por modelo, e o MTP não foi medido nos degraus longos);
+  - o teto da admissão.
+
+**Acompanham a mudança:**
+- **Os catálogos dos clientes:** regenerados pelo `New-V2ClientCatalogs.ps1` (a imagem nas entradas dos três modelos com `vision`).
+- **Os goldens do bloco `cia`** do Gemma e do gpt-oss: regenerados pelo próprio teste (`CIA_UPDATE_GOLDEN=1`).
+- **Três testes que dependiam do manifesto antigo:**
+  - `Test-V2Manifest.ps1`: o caso "visão sem projetor" agora tira o projetor antes;
+  - `Test-V2ConfigGeneration.ps1`: o projetor entra entre o YaRN e o `--jinja`, e o degrau experimental do Gemma é o `512k`;
+  - `tiers_manifest_test.go`: o mesmo degrau.
+- **O registro da mudança:** uma seção nova no `server/docs/MODEL_PROMOTION.md`.
+
+**Testes (sem GPU):** passaram o `Test-V2Manifest`, o `Test-V2ConfigGeneration`, o `Test-V2HarnessConfig`, o `Test-V2ScriptEntryPoints`, o `Test-V2RequestShaping`, o `Test-V2ArtifactStore`, o `Test-V2ReleaseTransaction`, o `Test-V2Telemetry`, o `Test-V2AgenticHarness` e o `go test ./...` (Go 1.26.11), com o `gofmt` e o `go vet` limpos.
+
+**O 512k do Gemma, medido com os argumentos do perfil:**
+- **Por que precisou:** o bloco `cia` só oferece um degrau experimental como usável se ele for `measured`. O `peak_ram_gib` do 512k tinha vindo do 256k, porque o kit roda sem o cache de prompt de 4 GiB.
+- **A medida:** a etapa `L-gemma-512k-q4-cpu0-yarn2-perfil` do `kit-gemma1m`, com os argumentos que o perfil acrescenta e o kit desliga: o `--cache-ram 4096`, o `--cache-idle-slots`, o `--context-shift` e o `--n-predict 20480`.
+  - **Uma primeira tentativa,** às 09:14, foi parada às 09:15 com o `parar.py`, porque a janela do dono acabava às 9 h.
+  - **Com o PC livre de novo,** e a pedido do dono, ela rodou das 09:39 às 10:16 (pasta `C:\IA\tmp\noite-fase3-20261209-093906`).
+- **O resultado:**
+  - **retenção:** de novo 12/12 com 469.951 tokens;
+  - **leitura:** 34,7 min;
+  - **geração:** 21,2 t/s com o contexto cheio;
+  - **segundo turno:** acertou, com o cache.
+- **A memória:**
+  - **VRAM do processo:** 10,57 GiB, a mesma da primeira medida;
+  - **commit:** 12,18 GiB;
+  - **working set:** 2,53 GiB;
+  - **bytes privados:** 8,15 GiB;
+  - **compartilhada:** +628 MiB, de novo.
+- **No manifesto,** o degrau passou a `measured`, com 10,57 GiB de VRAM, 12,18 de commit e 8,15 de RAM. Para a RAM entrou o maior número, que cobre também o working set com o cache de prompt cheio (~6,5 GiB).
+- **O golden do `cia`** agora diz `"admissible": true` para o 512k.
+- **Os testes:** a bateria inteira do servidor passou de novo.
