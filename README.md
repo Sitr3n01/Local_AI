@@ -19,7 +19,7 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%2011%20%7C%20AMD%20ROCm-0078D6?logo=windows)](#hardware-baseline)
 
 <p align="center">
-  <img src="docs/images/hero.png" width="880" alt="Local AI in agent mode, dark theme: the agent asks for permission to run cargo test --workspace, with Deny, Allow for this session and Allow once on the composer, and the server panel on the right shows the loaded model, RAM, commit, GPU, CPU, speed, temperature, power and disk">
+  <img src="docs/images/hero.png" width="880" alt="Local AI in agent mode, dark theme: the agent asks for permission to run cargo test --workspace, with Deny, Allow for this session and Allow once on the composer, and the server panel on the right shows the loaded model, VRAM, RAM, commit, GPU, CPU, speed, temperature, power, shared memory and disk, and a model refused for lack of physical RAM">
   <br>
   <sub>Agent mode, dark theme: the agent asks before it runs a command, and the server panel shows what the local model is using. Demo data; the UI is in Portuguese.</sub>
 </p>
@@ -195,7 +195,7 @@ candidate ──▶ qualified ──▶ enabled ──▶ retired
 <table>
   <tr>
     <td width="50%"><img src="app/docs/images/chat-llama-light.png" alt="Chat mode: Llama Chat inside the app, with a question, the collapsed reasoning and the answer"></td>
-    <td width="50%"><img src="app/docs/images/server-panel-light.png" alt="The server panel: idle state, the loaded model and context, RAM, commit, GPU, speed, power, temperature and CPU"></td>
+    <td width="50%"><img src="app/docs/images/server-panel-light.png" alt="The server panel: idle state, the loaded model and context, VRAM, RAM, commit, GPU, speed, power, temperature, CPU, disk and shared memory"></td>
   </tr>
   <tr>
     <td align="center"><sub>Chat: Llama Chat inside the app, here against the test mock.</sub></td>

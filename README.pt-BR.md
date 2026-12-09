@@ -19,7 +19,7 @@
 [![Plataforma](https://img.shields.io/badge/plataforma-Windows%2011%20%7C%20AMD%20ROCm-0078D6?logo=windows)](#hardware)
 
 <p align="center">
-  <img src="docs/images/hero.png" width="880" alt="O Local AI no modo agente, tema escuro: o agente pede permissão para rodar cargo test --workspace, com Negar, Permitir nesta sessão e Permitir uma vez no compositor, e o painel do servidor à direita mostra o modelo carregado, RAM, commit, GPU, CPU, velocidade, temperatura, energia e disco">
+  <img src="docs/images/hero.png" width="880" alt="O Local AI no modo agente, tema escuro: o agente pede permissão para rodar cargo test --workspace, com Negar, Permitir nesta sessão e Permitir uma vez no compositor, e o painel do servidor à direita mostra o modelo carregado, VRAM, RAM, commit, GPU, CPU, velocidade, temperatura, energia, memória compartilhada e disco, e um modelo recusado por falta de RAM física">
   <br>
   <sub>O modo agente, tema escuro: o agente pergunta antes de rodar um comando, e o painel do servidor mostra o que o modelo local está usando. Dados de demonstração.</sub>
 </p>
@@ -195,7 +195,7 @@ candidate ──▶ qualified ──▶ enabled ──▶ retired
 <table>
   <tr>
     <td width="50%"><img src="app/docs/images/chat-llama-light.png" alt="O modo chat: o Llama Chat dentro do app, com uma pergunta, o raciocínio recolhido e a resposta"></td>
-    <td width="50%"><img src="app/docs/images/server-panel-light.png" alt="O painel do servidor: estado ocioso, o modelo e o contexto carregados, RAM, commit, GPU, velocidade, energia, temperatura e CPU"></td>
+    <td width="50%"><img src="app/docs/images/server-panel-light.png" alt="O painel do servidor: estado ocioso, o modelo e o contexto carregados, VRAM, RAM, commit, GPU, velocidade, energia, temperatura, CPU, disco e memória compartilhada"></td>
   </tr>
   <tr>
     <td align="center"><sub>Chat: o Llama Chat dentro do app, aqui contra o mock de teste.</sub></td>
