@@ -6,7 +6,6 @@
 //! - Claude Agent: `CLAUDE_CONFIG_DIR` + `ANTHROPIC_BASE_URL` / `ANTHROPIC_AUTH_TOKEN` (o edge só
 //!   aceita `Authorization: Bearer`; a `ANTHROPIC_API_KEY` viraria `x-api-key` e um 401);
 //! - Codex: `CODEX_HOME` com um `config.toml` de provedor próprio (Responses API);
-//! - Hermes: `HERMES_HOME` com um `config.yaml` de provedor `custom`.
 
 use std::path::Path;
 
@@ -22,7 +21,7 @@ use crate::permission::PermissionMode;
 /// Para onde o motor manda as chamadas de modelo.
 #[derive(Clone, Debug, Default)]
 pub struct ModelEndpoint {
-    /// URL OpenAI-compatível terminada em `/v1` (OpenCode, Codex, Hermes).
+    /// URL OpenAI-compatível terminada em `/v1` (OpenCode, Codex).
     pub openai_base_url: String,
     /// URL raiz para o formato Anthropic (o SDK acrescenta `/v1/messages`).
     pub anthropic_base_url: String,
@@ -224,15 +223,6 @@ trust_level = "trusted"
     )
 }
 
-pub fn hermes_config_yaml(endpoint: &ModelEndpoint) -> String {
-    format!(
-        "model:\n  default: \"{model}\"\n  provider: \"custom\"\n  base_url: \"{base}\"\n  api_key: \"{key}\"\n",
-        model = endpoint.model_id,
-        base = endpoint.openai_base_url,
-        key = endpoint.api_key,
-    )
-}
-
 /// Monta o comando ACP do motor, já isolado em `home` e apontado para `endpoint`
 /// (Claude sem importar nada da configuração do usuário).
 pub fn isolated_command(
@@ -278,17 +268,14 @@ pub fn isolated_command_for(
     user: Option<&ClaudeUserConfig>,
     mode: PermissionMode,
 ) -> anyhow::Result<AcpCommand> {
-    if !kind.enabled() {
-        anyhow::bail!(
-            "motor {} desativado: {}; para reativar, defina {}=1",
-            kind.id(),
-            kind.disabled_reason().unwrap_or("sem motivo registrado"),
-            kind.enable_var()
-        );
-    }
     validate_headers(endpoint)?;
     let mut command = launch_command(kind, tools_dir)
-        .with_context(|| format!("motor {} não instalado", kind.id()))?;
+        .with_context(|| {
+            format!(
+                "O motor {} não está instalado. Instale os motores em Configurações → Modelos e agentes.",
+                kind.id()
+            )
+        })?;
     match kind {
         EngineKind::OpenCode => {
             let model = ProviderModel {
@@ -410,14 +397,6 @@ pub fn isolated_command_for(
             env.insert(CODEX_KEY_ENV.into(), endpoint.api_key.clone());
             env.insert("MODEL_PROVIDER".into(), CODEX_PROVIDER_ID.into());
             env.insert("NO_BROWSER".into(), "1".into());
-        }
-        EngineKind::Hermes => {
-            let dir = home.join("hermes");
-            std::fs::create_dir_all(&dir)?;
-            std::fs::write(dir.join("config.yaml"), hermes_config_yaml(endpoint))?;
-            command
-                .env
-                .insert("HERMES_HOME".into(), dir.to_string_lossy().into_owned());
         }
     }
     Ok(command)
@@ -542,7 +521,7 @@ mod tests {
     fn codex_isolado_grava_o_catalogo_e_a_config_aponta_para_ele() {
         let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.tools");
         if crate::catalog::launch_command(EngineKind::Codex, &tools).is_none() {
-            eprintln!("codex-acp não instalado: teste pulado");
+            crate::missing_engine("codex-acp");
             return;
         }
         let tmp = tempfile::tempdir().unwrap();
@@ -659,7 +638,7 @@ mod tests {
             effort: Some("medium".into()),
             ..profiled()
         }) else {
-            eprintln!("claude-agent-acp não instalado: teste pulado");
+            crate::missing_engine("claude-agent-acp");
             return;
         };
         assert_eq!(
@@ -676,7 +655,7 @@ mod tests {
     #[test]
     fn claude_env_sem_perfil_so_leva_o_rotulo() {
         let Some(env) = claude_env(&endpoint()) else {
-            eprintln!("claude-agent-acp não instalado: teste pulado");
+            crate::missing_engine("claude-agent-acp");
             return;
         };
         assert_eq!(env["ANTHROPIC_CUSTOM_HEADERS"], "X-CIA-Client: ia-sh");
@@ -713,7 +692,7 @@ mod tests {
         for kind in [EngineKind::Claude, EngineKind::Codex] {
             for mode in PermissionMode::ALL {
                 let Some(cmd) = command_in(kind, mode) else {
-                    eprintln!("{} não instalado: teste pulado", kind.id());
+                    crate::missing_engine(kind.id());
                     break;
                 };
                 assert_eq!(
@@ -743,7 +722,7 @@ mod tests {
     fn opencode_leva_as_permissoes_do_modo_na_configuracao() {
         for mode in PermissionMode::ALL {
             let Some(cmd) = command_in(EngineKind::OpenCode, mode) else {
-                eprintln!("opencode não instalado: teste pulado");
+                crate::missing_engine("opencode");
                 return;
             };
             assert_eq!(cmd.session_mode, None, "o OpenCode não usa modo de sessão");
@@ -755,12 +734,5 @@ mod tests {
                 "{mode:?}"
             );
         }
-    }
-
-    #[test]
-    fn hermes_yaml_usa_provedor_custom() {
-        let yaml = hermes_config_yaml(&endpoint());
-        assert!(yaml.contains("provider: \"custom\""));
-        assert!(yaml.contains("base_url: \"http://127.0.0.1:9/v1\""));
     }
 }

@@ -53,7 +53,8 @@
  *   MemoryNote  { id, projectId|null, title, body, tags, createdAt, updatedAt }   MemoryDraft  { id|null, projectId|null, title, body, tags }
  *   ProjectNote { id, name, summary, updatedAt }                                   ProjectDraft { id|null, name, summary }
  *   ProfileFact { key, value }
- *   DiagnosticItem { id, label, ok, detail, agentOnly, fix?: { kind: "command", command } | { kind: "pickWorkdir" } }
+ *   DiagnosticItem { id, label, ok, detail, agentOnly, fix?: { kind: "installEngines" } | { kind: "pickWorkdir" } }
+ *   (enginesInstall() instala os motores do agente nas versões presas; resolve quando o npm termina)
  *   StartupState   { withWindows (o app abre com o Windows, na bandeja), oldTray (a bandeja antiga do servidor também abre) }
  *   AuditItem   { id, at, subject, scope: "profile"|"projects"|"memories", action, query, resultIds: string[], decision }
  */
@@ -132,9 +133,10 @@
   const demoCancelled = new Set();
   let demoPermissionWait = null; // a rodada do agente espera a resposta do pedido de permissão
   const demoProjectFolders = new Map([[1, "C:\\Users\\você\\Documents\\Local_AI"]]); // pasta de cada projeto, só em RAM
-  /* O diagnóstico e a abertura com o Windows, de mentira: faltam os adaptadores, e a pasta padrão
-     vem das configurações (o "Escolher…" do diagnóstico a resolve). */
+  /* O diagnóstico e a abertura com o Windows, de mentira: faltam os motores (o "Instalar" finge
+     instalar), e a pasta padrão vem das configurações. */
   const demoStartup = { withWindows: false, oldTray: true };
+  let demoEnginesInstalled = false;
   async function demoDiagnostics() {
     const workdir = (await demoSettingsGet()).agentWorkdir;
     const item = (id, label, ok, detail, agentOnly, fix) => ({ id, label, ok, detail, agentOnly, ...(fix ? { fix } : {}) });
@@ -144,15 +146,15 @@
       item("monitor", "Monitor do servidor", true, "Respondendo; o painel do servidor lê dele.", false),
       item("keys", "Chaves do servidor", true, "Inferência e Claude no Gerenciador de Credenciais.", false),
       item("node", "Node.js", true, "Versão 22.14.0, no PATH.", true),
-      item("opencode", "OpenCode", true, "Encontrado em C:\\Users\\você\\AppData\\Roaming\\npm\\opencode.exe.", true),
-      item("adapters", "Adaptadores do Claude e do Codex", false,
-        "Faltam ou estão em outra versão na pasta .tools: claude-agent-acp 0.113.0; codex-acp 2.12.1. O comando instala as versões presas, baixando do npm.",
-        true, { kind: "command", command: "& \"C:\\Users\\você\\Local_AI\\app\\scripts\\instalar-ferramentas.ps1\"" }),
+      demoEnginesInstalled
+        ? item("engines", "Motores do agente", true, "OpenCode 1.18.4, Claude 0.113.0, Codex 2.12.1, nas versões presas.", true)
+        : item("engines", "Motores do agente", false,
+          "Faltam ou estão em outra versão: Claude 0.113.0; Codex 2.12.1. Instalar baixa as versões presas do npm.", true, { kind: "installEngines" }),
       item("bridge", "Ponte de memória", true, "central-mcp.exe ao lado do app.", true),
       workdir
         ? item("workdir", "Pasta de trabalho do agente", true, workdir + ".", true)
-        : item("workdir", "Pasta de trabalho do agente", false,
-          "Nenhuma escolhida. Sem ela, o agente só trabalha nos projetos que têm pasta.", true, { kind: "pickWorkdir" })
+        : item("workdir", "Pasta de trabalho do agente", true,
+          "Nenhuma pasta padrão: na primeira rodada fora de um projeto, o app pergunta onde o agente trabalha.", true)
     ];
   }
   const demoLoaded = {};
@@ -309,7 +311,7 @@
       machine: { cpu_name: "AMD Ryzen 7 7700X", cores: 8, threads: 16 },
       hardware: {
         gpu_processes: [
-          { pid: 4120, name: "llama-server.exe", tool: "IA Local", vram_dedicated_mib: hw.modelVramMiB || 0, gpu_util: hw.gpuUtil },
+          { pid: 4120, name: "llama-server.exe", tool: "Local AI", vram_dedicated_mib: hw.modelVramMiB || 0, gpu_util: hw.gpuUtil },
           { pid: 7712, name: "dwm.exe", vram_dedicated_mib: 1450, gpu_util: 3 },
           { pid: 9020, name: "obs64.exe", vram_dedicated_mib: 700, gpu_util: 2, video_util: 18 },
           { pid: 6604, name: "msedgewebview2.exe", vram_dedicated_mib: 380, gpu_util: 1 }
@@ -448,7 +450,7 @@
       onEvent({ type: "metrics", tokensPerSecond: nominal });
       demoLast = { model: req.model, promptTokens: prompt, cachedTokens: Math.max(0, prompt - 400), outputTokens: completion,
         tokensPerSecond: nominal };
-      demoRequests.push({ source_id: "edge", source_label: "IA Local", via: "edge", started_at: new Date(Date.now() - words.length * 35).toISOString(),
+      demoRequests.push({ source_id: "edge", source_label: "Local AI", via: "edge", started_at: new Date(Date.now() - words.length * 35).toISOString(),
         duration_ms: Math.round(words.length * 35 + 180), model: req.model, route: "chat", status: 200,
         prompt_tokens: prompt, cached_tokens: demoLast.cachedTokens, output_tokens: completion,
         prompt_tokens_per_second: 1450, decode_tokens_per_second: nominal, ttft_ms: 180 });
@@ -577,6 +579,10 @@
     workdirPick: async title => inTauri ? call("workdir_pick", { title: title || null }) : "C:\\Users\\você\\projeto-demo",
     /** O diagnóstico: DiagnosticItem[]. */
     diagnostics: async () => inTauri ? call("diagnostics_run") : demoDiagnostics(),
+    enginesInstall: async () => {
+      if (inTauri) return call("engines_install");
+      await sleep(1500); demoEnginesInstalled = true;
+    },
     /** A abertura com o Windows: StartupState. */
     startupGet: async () => inTauri ? call("startup_get") : { ...demoStartup },
     /** Liga ou desliga a abertura com o Windows e devolve como ficou. */

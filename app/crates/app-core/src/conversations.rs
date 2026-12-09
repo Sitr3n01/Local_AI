@@ -371,12 +371,6 @@ impl ConversationStore {
         crate::app_dirs::data_dir().map(|dir| dir.join("conversas.db"))
     }
 
-    /// Abre o banco no caminho padrão.
-    pub fn open_default() -> Result<Self> {
-        let path = Self::default_path().ok_or_else(|| anyhow!("APPDATA não está definido."))?;
-        Self::open(path)
-    }
-
     /// Abre (ou cria) o banco e aplica as migrações. Recusa um arquivo chamado `memoria.db`.
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref();

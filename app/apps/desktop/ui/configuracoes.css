@@ -98,4 +98,3 @@ textarea.settings-input:focus-visible { outline: 2px solid var(--ink); outline-o
 .diag-row[data-state="fix"] .diag-state { color: var(--ink); font-weight: 600; }
 .diag-row[data-state="fix"] .diag-state::before { opacity: 1; }
 .diag-fix { display: inline-flex; align-items: center; gap: var(--space-3); flex: none; }
-.diag-cmd { display: block; margin-top: var(--space-1); font-family: var(--font-mono); font-size: var(--text-body-sm); color: var(--ink); overflow-wrap: anywhere; }

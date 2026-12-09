@@ -991,6 +991,10 @@ impl Backend for RealBackend {
         Ok(self.inner.diagnostics().await)
     }
 
+    async fn engines_install(&self) -> Result<(), String> {
+        self.inner.install_engines().await
+    }
+
     async fn startup_get(&self) -> Result<StartupState, String> {
         Ok(self.inner.startup_state().await)
     }

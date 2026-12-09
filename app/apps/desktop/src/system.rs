@@ -12,6 +12,10 @@ use crate::server_control::{Installation, run_process};
 
 /// As versões presas dos adaptadores (`ferramentas/package.json`), conferidas no diagnóstico.
 const PINNED: &str = include_str!("../../../ferramentas/package.json");
+/// O lock das versões presas, com o hash de cada pacote: o `npm ci` instala exatamente isto.
+const PINNED_LOCK: &str = include_str!("../../../ferramentas/package-lock.json");
+/// Quanto a instalação dos motores pode levar (o download dos adaptadores passa de 1 GB).
+const INSTALL_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 /// O Node mais antigo que os adaptadores aceitam.
 pub const NODE_MIN_MAJOR: u32 = 22;
 /// O nome do app na chave `Run` do usuário.
@@ -21,6 +25,9 @@ const RUN_VALUE: &str = "Local AI";
 const LEGACY_RUN_VALUE: &str = "IA_SH_2";
 /// O argumento com que o Windows abre o app: direto na bandeja, sem a janela.
 pub const TRAY_ARG: &str = "--bandeja";
+/// O argumento com que o desinstalador chama o app (installer/ganchos.nsh): desliga a abertura
+/// com o Windows e devolve a bandeja antiga do servidor, e sai sem abrir janela.
+pub const UNINSTALL_ARG: &str = "--desinstalar";
 
 /// O que o diagnóstico leu do computador.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -64,6 +71,9 @@ pub trait System: Send + Sync {
     /// deixa de abrir sozinha, porque o app faz o papel dela; desligada, ela volta como estava.
     fn set_startup(&self, install: Option<&Installation>, on: bool)
     -> Result<StartupState, String>;
+    /// Instala os motores do agente nas versões presas, em `tools_dir`: grava o `package.json`
+    /// e o lock que o app leva e roda `npm ci` (baixa do npm).
+    fn install_engines(&self, tools_dir: &Path) -> Result<(), String>;
 }
 
 /// Os adaptadores presos: (pacote, versão).
@@ -134,7 +144,7 @@ impl System for WindowsSystem {
             server,
             tasks_missing,
             node,
-            opencode: engines::opencode::locate_opencode(),
+            opencode: engines::opencode::locate_opencode(tools_dir),
             adapters,
         }
     }
@@ -177,6 +187,44 @@ impl System for WindowsSystem {
             }
         }
         Ok(self.startup(install))
+    }
+
+    fn install_engines(&self, tools_dir: &Path) -> Result<(), String> {
+        std::fs::create_dir_all(tools_dir)
+            .map_err(|e| format!("Não foi possível criar {} ({e}).", tools_dir.display()))?;
+        for (name, content) in [("package.json", PINNED), ("package-lock.json", PINNED_LOCK)] {
+            std::fs::write(tools_dir.join(name), content).map_err(|e| {
+                format!(
+                    "Não foi possível gravar {name} em {} ({e}).",
+                    tools_dir.display()
+                )
+            })?;
+        }
+        let prefix = tools_dir.to_string_lossy().into_owned();
+        let out = run_process(
+            Path::new("npm.cmd"),
+            &[
+                "ci",
+                "--prefix",
+                &prefix,
+                "--no-audit",
+                "--no-fund",
+                "--loglevel=error",
+            ],
+            INSTALL_TIMEOUT,
+        )
+        .map_err(|e| format!("{e} O Node.js está instalado e no PATH?"))?;
+        if out.success {
+            return Ok(());
+        }
+        let detail = out
+            .stderr
+            .lines()
+            .map(str::trim)
+            .rfind(|l| !l.is_empty())
+            .unwrap_or("sem detalhe")
+            .to_owned();
+        Err(format!("A instalação dos motores falhou: {detail}"))
     }
 }
 
@@ -428,6 +476,11 @@ mod tests {
         assert!(
             names.contains(&"@agentclientprotocol/codex-acp"),
             "{names:?}"
+        );
+        assert!(names.contains(&"opencode-ai"), "{names:?}");
+        assert!(
+            PINNED_LOCK.contains("\"node_modules/opencode-ai\""),
+            "o lock leva o OpenCode"
         );
         assert!(pinned.iter().all(|(_, v)| !v.is_empty()));
     }

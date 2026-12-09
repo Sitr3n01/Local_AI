@@ -5,7 +5,7 @@ yet. Each one was measured on the reference machine (RX 9070 XT, 16 GB, quiet
 desktop) directly on `llama-server`, with the profile's own arguments, and each
 waits for a decision or a second measurement before it changes what the server
 serves. The full record, in Portuguese, is the app's
-[phase 3 results](../../../app/docs/RESULTADOS-FASE-3.md), section "Noite 3".
+[phase 3 results](../../../app/docs/historico/RESULTADOS-FASE-3.md), section "Noite 3".
 
 ## Multi-token prediction (MTP) for Qwen 4
 

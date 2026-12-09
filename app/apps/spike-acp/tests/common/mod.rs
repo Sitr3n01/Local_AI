@@ -67,12 +67,8 @@ pub async fn rig_in_mode(
     mode: PermissionMode,
     adjust: impl FnOnce(&mut ModelEndpoint),
 ) -> Option<Rig> {
-    if !kind.enabled() {
-        eprintln!("{} desativado: teste pulado", kind.id());
-        return None;
-    }
     if engines::launch_command(kind, &tools_dir()).is_none() {
-        eprintln!("{} não instalado: teste pulado", kind.id());
+        engines::missing_engine(kind.id());
         return None;
     }
     let tmp = tempfile::Builder::new()

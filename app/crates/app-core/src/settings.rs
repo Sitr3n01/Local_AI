@@ -56,7 +56,7 @@ pub struct Profile {
 pub struct Settings {
     /// Endereço do servidor local (edge).
     pub edge_base_url: String,
-    /// Id do motor do modo agente: opencode, claude, codex ou hermes.
+    /// Id do motor do modo agente: opencode, claude ou codex.
     pub engine: String,
     pub chat_model: Option<String>,
     pub agent_model: Option<String>,
@@ -109,18 +109,10 @@ impl Default for Settings {
 }
 
 impl Settings {
-    /// O motor escolhido, se existe e está ativo.
+    /// O motor escolhido, se existe.
     pub fn engine_kind(&self) -> Result<EngineKind> {
-        let kind = EngineKind::parse(&self.engine)
-            .ok_or_else(|| anyhow!("Motor desconhecido: \"{}\".", self.engine))?;
-        if !kind.enabled() {
-            bail!(
-                "O motor \"{}\" está desativado: {}.",
-                kind.id(),
-                kind.disabled_reason().unwrap_or("sem motivo registrado")
-            );
-        }
-        Ok(kind)
+        EngineKind::parse(&self.engine)
+            .ok_or_else(|| anyhow!("Motor desconhecido: \"{}\".", self.engine))
     }
 
     /// Confere se os valores podem ser salvos.
@@ -587,19 +579,14 @@ reduced_motion = true
     }
 
     #[test]
-    fn motor_desativado_da_o_motivo_do_catalogo() {
-        if EngineKind::Hermes.enabled() {
-            return; // IA_SH_ENABLE_HERMES=1 neste ambiente
-        }
+    fn motor_que_saiu_do_app_e_recusado() {
+        // o Hermes saiu em 09/12/2026: uma configuração antiga com ele não é gravada
         let s = Settings {
             engine: "hermes".into(),
             ..Settings::default()
         };
         let err = s.engine_kind().unwrap_err().to_string();
-        assert!(
-            err.contains(EngineKind::Hermes.disabled_reason().unwrap()),
-            "{err}"
-        );
+        assert!(err.contains("Motor desconhecido"), "{err}");
         let (_tmp, store) = store();
         assert!(store.save(&s).is_err());
         assert!(

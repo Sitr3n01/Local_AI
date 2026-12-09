@@ -36,6 +36,7 @@ const COMMANDS: &[&str] = &[
     "notices_take",
     "workdir_pick",
     "diagnostics_run",
+    "engines_install",
     "startup_get",
     "startup_set",
     "model_prefs_get",

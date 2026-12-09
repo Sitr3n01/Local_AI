@@ -38,6 +38,20 @@
   /** Onde o agente vai trabalhar com o projeto `id` (ou sem projeto). */
   const folderFor = id => (id != null && folders.get(id)) || defaultFolder();
 
+  /* Para o envio do modo agente (painel.js): onde o agente trabalha agora e, quando não há
+     pasta nenhuma, a pergunta. A pasta escolhida vira a padrão, como o botão de Modelos e agentes. */
+  window.Workspace = {
+    current: () => folderFor(currentProjectId()) || null,
+    async ask() {
+      const path = await Api.workdirPick("Onde o agente vai trabalhar?");
+      if (!path) return null; // cancelou: a mensagem fica na caixa de texto
+      document.querySelector("#agent-workdir").value = path;
+      await saveSettings();
+      document.dispatchEvent(new CustomEvent("ia:workspace"));
+      return path;
+    }
+  };
+
   function render() {
     const project = projectOf(currentProjectId());
     const where = folderFor(project && project.id);

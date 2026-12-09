@@ -358,6 +358,12 @@ pub async fn diagnostics_run(
     backend.diagnostics().await
 }
 
+/// Instala os motores do agente nas versões presas (o diagnóstico chama).
+#[tauri::command]
+pub async fn engines_install(backend: State<'_, SharedBackend>) -> Result<(), String> {
+    backend.engines_install().await
+}
+
 /// Como está a abertura com o Windows.
 #[tauri::command]
 pub async fn startup_get(
@@ -407,6 +413,7 @@ mod tests {
             "model_prefs_save",
             "model_prefs_reset",
             "diagnostics_run",
+            "engines_install",
             "startup_get",
             "startup_set",
         ] {

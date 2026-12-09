@@ -53,7 +53,6 @@ pub fn engine_label(kind: EngineKind) -> &'static str {
         EngineKind::OpenCode => "OpenCode",
         EngineKind::Claude => "Claude Agent",
         EngineKind::Codex => "Codex",
-        EngineKind::Hermes => "Hermes",
     }
 }
 

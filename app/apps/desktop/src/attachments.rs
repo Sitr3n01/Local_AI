@@ -37,7 +37,7 @@ const VIDEO_CAPTION: &str = "Vídeo \"";
 /// Tokens que uma imagem custa ao modelo, para o corte do histórico.
 ///
 /// Medido em 08/12/2026 com as imagens no tamanho que a interface manda
-/// (`docs/RESULTADOS-FASE-3.md`, "Visão"). O Qwen 4 cresce com a imagem: 795 tokens numa foto de
+/// (`docs/historico/RESULTADOS-FASE-3.md`, "Visão"). O Qwen 4 cresce com a imagem: 795 tokens numa foto de
 /// 1024 px, 1.755 numa de 1536 px e ~352 por quadro de 768 px. O Gemma 4 12B tem orçamento fixo:
 /// 292 por foto, de qualquer tamanho, e ~160 por quadro.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

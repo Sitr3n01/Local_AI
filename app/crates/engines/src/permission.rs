@@ -71,7 +71,7 @@ impl PermissionMode {
             (EngineKind::Codex, Self::Ask | Self::Plan) => Some("read-only"),
             (EngineKind::Codex, Self::Edits) => Some("workspace-write"),
             (EngineKind::Codex, Self::Full) => Some("agent-full-access"),
-            (EngineKind::OpenCode | EngineKind::Hermes, _) => None,
+            (EngineKind::OpenCode, _) => None,
         }
     }
 

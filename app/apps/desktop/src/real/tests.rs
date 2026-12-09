@@ -74,6 +74,8 @@ impl crate::server_control::ServerControl for RecordingControl {
 pub(super) struct FakeSystem {
     pub(super) facts: crate::system::Facts,
     pub(super) startup: Mutex<crate::system::StartupState>,
+    /// As pastas em que os motores foram "instalados" (nada roda de verdade).
+    pub(super) installs: Mutex<Vec<std::path::PathBuf>>,
 }
 
 impl crate::system::System for FakeSystem {
@@ -101,6 +103,11 @@ impl crate::system::System for FakeSystem {
         state.with_windows = on;
         state.old_tray = !on;
         Ok(*state)
+    }
+
+    fn install_engines(&self, tools_dir: &Path) -> Result<(), String> {
+        self.installs.lock().unwrap().push(tools_dir.to_path_buf());
+        Ok(())
     }
 }
 
@@ -549,7 +556,7 @@ async fn a_broken_user_catalog_warns_and_falls_back_to_the_shipped_one() {
     assert!(roles.role_of("qwen4-35b").allows_agent());
     assert!(!roles.role_of("qwen4-hauhaucs").allows_agent());
     assert!(!roles.role_of("id-desconhecido").allows_agent());
-    assert!(!roles.role_of("gemma4-12b-coding-monkey-x").allows_chat());
+    assert!(!roles.role_of("gemma4-12b-uncensored-x").allows_agent());
 }
 
 #[tokio::test]
@@ -902,7 +909,20 @@ async fn the_diagnostic_and_the_windows_startup_go_through_the_fake_system() {
     assert!(items.iter().all(|i| i.id != "tasks"));
     assert!(get("keys").ok, "as chaves de teste existem");
     assert!(!get("bridge").ok, "os testes não têm a ponte");
-    assert!(!get("workdir").ok);
+    assert!(
+        get("workdir").ok,
+        "sem pasta padrão nada falta: o app pergunta na primeira rodada"
+    );
+
+    // a instalação dos motores passa pelo sistema falso: nada roda o npm nos testes
+    let fake = Arc::new(FakeSystem::default());
+    let (mut deps, _) = deps(h.dir.path(), &h.gate);
+    let system: Arc<dyn crate::system::System> = fake.clone();
+    deps.system = Some(system);
+    let tools = deps.tools_dir.clone();
+    let backend = RealBackend::new(deps);
+    backend.engines_install().await.unwrap();
+    assert_eq!(*fake.installs.lock().unwrap(), vec![tools]);
 
     let on = h.backend.startup_set(true).await.unwrap();
     assert!(on.with_windows && !on.old_tray);
@@ -1076,7 +1096,7 @@ async fn agent_mode_refuses_to_start_without_a_workdir() {
 }
 
 #[tokio::test]
-async fn agent_mode_names_a_missing_workdir_and_a_disabled_engine() {
+async fn agent_mode_names_a_missing_workdir() {
     let h = harness(Scenario::Text, None).await;
     let work = h.dir.path().join("proj");
     std::fs::create_dir_all(&work).unwrap();
@@ -1091,19 +1111,6 @@ async fn agent_mode_names_a_missing_workdir_and_a_disabled_engine() {
         .await
         .unwrap();
     assert!(events.error().unwrap().contains("não existe"));
-
-    std::fs::create_dir_all(&work).unwrap();
-    let mut req = request("r2", RunMode::Agent, "x");
-    req.engine = Some("hermes".into());
-    let events = Events::default();
-    h.backend.chat_send(req, events.sink()).await.unwrap();
-    if !engines::EngineKind::Hermes.enabled() {
-        assert!(
-            events.error().unwrap().contains("desativado"),
-            "{:?}",
-            events.error()
-        );
-    }
 }
 
 /// Gera, para cada motor, um teste `<nome>::{opencode,claude,codex}` que chama `<nome>(kind)`.
@@ -1130,13 +1137,9 @@ macro_rules! per_engine {
 }
 
 pub(super) fn engine_available(kind: EngineKind) -> bool {
-    if !kind.enabled() {
-        eprintln!("{} desativado: teste do agente pulado", kind.id());
-        return false;
-    }
     let found = engines::launch_command(kind, &tools_dir()).is_some();
     if !found {
-        eprintln!("{} não instalado: teste do agente pulado", kind.id());
+        engines::missing_engine(kind.id());
     }
     found
 }

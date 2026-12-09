@@ -1,7 +1,7 @@
 //! Motores de agente do Local AI.
 //!
 //! Hoje: o executor ACP genérico ([`acp`]) e o lançador do OpenCode ([`opencode`]).
-//! Claude (`claude-agent-acp`), Codex (`codex-acp`) e Hermes entram pelo mesmo executor.
+//! Claude (`claude-agent-acp`), e Codex (`codex-acp`) entram pelo mesmo executor.
 
 pub mod acp;
 pub mod catalog;
@@ -16,7 +16,7 @@ pub use acp::{
     AcpCommand, EngineEvent, EventSink, PermissionPolicy, PermissionRecord, RunReport,
     probe_initialize, run_single_prompt,
 };
-pub use catalog::{EngineKind, launch_command};
+pub use catalog::{EngineKind, launch_command, missing_engine};
 pub use claude_user::{ClaudeUserConfig, ImportReport};
 pub use launch::{
     CLIENT_HEADER, CLIENT_LABEL, ModelEndpoint, isolated_command, isolated_command_for,

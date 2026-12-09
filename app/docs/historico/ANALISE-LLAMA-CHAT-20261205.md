@@ -17,11 +17,11 @@ backend (edge + llama-swap + llama-server) oferecem e dizer o que falta na inter
 o app real. Fontes:
 - o pacote embutido `apps/desktop/llama-chat/b12973` (módulo principal `TtCsTxBZ.js`): o esquema dos
   ajustes, as rotas que ele chama, as ferramentas e os textos da interface;
-- o que o app acrescenta: [`chat_ui.rs`](../apps/desktop/src/real/chat_ui.rs),
-  [`llama.js`](../apps/desktop/llama-chat/ia-sh/llama.js),
-  [`llama.css`](../apps/desktop/llama-chat/ia-sh/llama.css),
-  [`superficie.js`](../apps/desktop/ui/superficie.js), [`painel.html`](../apps/desktop/ui/painel.html),
-  [`profiles.rs`](../crates/app-core/src/profiles.rs);
+- o que o app acrescenta: [`chat_ui.rs`](../../apps/desktop/src/real/chat_ui.rs),
+  [`llama.js`](../../apps/desktop/llama-chat/ia-sh/llama.js),
+  [`llama.css`](../../apps/desktop/llama-chat/ia-sh/llama.css),
+  [`superficie.js`](../../apps/desktop/ui/superficie.js), [`painel.html`](../../apps/desktop/ui/painel.html),
+  [`profiles.rs`](../../crates/app-core/src/profiles.rs);
 - o servidor instalado: `C:\IA\local-ai-v2` (release `v2-canary-20261204.1`, commit `fc23428`), o
   `llama-swap.canary.yaml` (as flags do llama-server) e o `models.yaml` (as capacidades); o código do
   edge em `C:\IA\IA_local_server` nesse commit.
@@ -167,7 +167,7 @@ Legenda: ✅ funciona · ⚠️ funciona com ressalva · ❌ não funciona · �
 ### 4.1 Duas fontes de amostragem
 - O app: Configurações → Modelos e agentes → Ajustes por modelo (contexto, raciocínio, esforço e
   sete campos), enviados em `X-CIA-Sampling` com `apply=override`
-  ([`profiles.rs`](../crates/app-core/src/profiles.rs), `sampling_header`).
+  ([`profiles.rs`](../../crates/app-core/src/profiles.rs), `sampling_header`).
 - O Llama Chat: a aba Amostragem, enviada no corpo.
 - No edge (`sampling.go`, `fc23428`): com `override`, a ordem é cabeçalho > preset > corpo. Como todo
   modelo tem preset, os seis campos do corpo nunca valem. O `max_tokens` do corpo entra como um dos
@@ -175,7 +175,7 @@ Legenda: ✅ funciona · ⚠️ funciona com ressalva · ❌ não funciona · �
 
 ### 4.2 Pesquisa na web × capacidade do modelo
 O interruptor de Configurações → Chat não olha o modelo. A escolha de um modelo sem
-`function_calling` desliga a pesquisa em silêncio, em [`chat_ui.rs`](../apps/desktop/src/real/chat_ui.rs)
+`function_calling` desliga a pesquisa em silêncio, em [`chat_ui.rs`](../../apps/desktop/src/real/chat_ui.rs)
 (`shape_request`).
 
 ### 4.3 Grupos do Llama Chat × Projetos do app

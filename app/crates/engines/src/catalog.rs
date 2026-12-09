@@ -1,9 +1,8 @@
-//! Os quatro motores e como lançar cada um como agente ACP.
+//! Os três motores e como lançar cada um como agente ACP.
 //!
 //! - OpenCode: `opencode acp` (nativo).
 //! - Claude: `@agentclientprotocol/claude-agent-acp` (Node; traz o `claude.exe` do Agent SDK).
 //! - Codex: `@agentclientprotocol/codex-acp` (Node).
-//! - Hermes Agent (Nous Research): `hermes-acp` do venv dele.
 //!
 //! Os adaptadores Node ficam em `<repo>/.tools/node_modules` (fora do git).
 
@@ -17,46 +16,32 @@ pub enum EngineKind {
     OpenCode,
     Claude,
     Codex,
-    Hermes,
 }
 
 impl EngineKind {
-    pub const ALL: [EngineKind; 4] = [Self::OpenCode, Self::Claude, Self::Codex, Self::Hermes];
+    pub const ALL: [EngineKind; 3] = [Self::OpenCode, Self::Claude, Self::Codex];
 
     pub fn id(self) -> &'static str {
         match self {
             Self::OpenCode => "opencode",
             Self::Claude => "claude",
             Self::Codex => "codex",
-            Self::Hermes => "hermes",
         }
     }
 
     pub fn parse(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|k| k.id() == id)
     }
+}
 
-    /// Por que o motor está desativado por padrão, se estiver.
-    pub fn disabled_reason(self) -> Option<&'static str> {
-        match self {
-            Self::Hermes => Some(
-                "trava no Windows ao executar uma escrita aprovada \
-                 (docs/RESULTADOS-SPIKE-02.md, achado 4)",
-            ),
-            _ => None,
-        }
+/// Para os testes que precisam de um motor instalado: sem ele, o teste é pulado com um aviso.
+/// Com `IA_SH_REQUIRE_ENGINES=1` (o CI, que instala os motores presos), a falta é uma falha:
+/// assim um teste de motor nunca passa verde sem ter rodado.
+pub fn missing_engine(what: &str) {
+    if std::env::var_os("IA_SH_REQUIRE_ENGINES").is_some_and(|v| v == "1") {
+        panic!("{what} não instalado, e IA_SH_REQUIRE_ENGINES=1 exige os motores");
     }
-
-    /// Variável que reativa um motor desativado (`IA_SH_ENABLE_HERMES=1`).
-    pub fn enable_var(self) -> String {
-        format!("IA_SH_ENABLE_{}", self.id().to_uppercase())
-    }
-
-    /// O motor pode ser usado? Os desativados só voltam com a variável de [`Self::enable_var`].
-    pub fn enabled(self) -> bool {
-        self.disabled_reason().is_none()
-            || std::env::var_os(self.enable_var()).is_some_and(|v| v == "1")
-    }
+    eprintln!("{what} não instalado: teste pulado");
 }
 
 fn node_adapter(tools_dir: &Path, package: &str) -> Option<AcpCommand> {
@@ -73,35 +58,20 @@ fn node_adapter(tools_dir: &Path, package: &str) -> Option<AcpCommand> {
     })
 }
 
-fn hermes_acp() -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("IA_SH_HERMES_ACP").map(PathBuf::from)
-        && p.is_file()
-    {
-        return Some(p);
-    }
-    let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from)?;
-    let candidate = local.join(r"hermes\hermes-agent\venv\Scripts\hermes-acp.exe");
-    candidate.is_file().then_some(candidate)
-}
-
 /// Comando para lançar o motor, sem isolamento nem modelo configurado (serve para sondar).
 /// `None` quando o motor não está instalado.
 pub fn launch_command(kind: EngineKind, tools_dir: &Path) -> Option<AcpCommand> {
     match kind {
-        EngineKind::OpenCode => crate::opencode::locate_opencode().map(|binary| AcpCommand {
-            program: binary,
-            args: vec!["acp".into()],
-            env: BTreeMap::new(),
-            ..Default::default()
-        }),
+        EngineKind::OpenCode => {
+            crate::opencode::locate_opencode(tools_dir).map(|binary| AcpCommand {
+                program: binary,
+                args: vec!["acp".into()],
+                env: BTreeMap::new(),
+                ..Default::default()
+            })
+        }
         EngineKind::Claude => node_adapter(tools_dir, "@agentclientprotocol/claude-agent-acp"),
         EngineKind::Codex => node_adapter(tools_dir, "@agentclientprotocol/codex-acp"),
-        EngineKind::Hermes => hermes_acp().map(|program| AcpCommand {
-            program,
-            args: Vec::new(),
-            env: BTreeMap::new(),
-            ..Default::default()
-        }),
     }
 }
 
@@ -115,18 +85,6 @@ mod tests {
             assert_eq!(EngineKind::parse(kind.id()), Some(kind));
         }
         assert_eq!(EngineKind::parse("x"), None);
-    }
-
-    #[test]
-    fn hermes_desativado_por_padrao() {
-        assert!(EngineKind::Hermes.disabled_reason().is_some());
-        assert_eq!(EngineKind::Hermes.enable_var(), "IA_SH_ENABLE_HERMES");
-        for kind in [EngineKind::OpenCode, EngineKind::Claude, EngineKind::Codex] {
-            assert!(kind.enabled(), "{} deveria estar ativo", kind.id());
-        }
-        if std::env::var_os("IA_SH_ENABLE_HERMES").is_none() {
-            assert!(!EngineKind::Hermes.enabled());
-        }
     }
 
     #[test]

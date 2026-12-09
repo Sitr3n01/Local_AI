@@ -237,6 +237,12 @@
           "markdownDescription": "Enables the diagnostics_run command without any pre-configured scope."
         },
         {
+          "description": "Enables the engines_install command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-engines-install",
+          "markdownDescription": "Enables the engines_install command without any pre-configured scope."
+        },
+        {
           "description": "Enables the memory_delete command without any pre-configured scope.",
           "type": "string",
           "const": "allow-memory-delete",
@@ -481,6 +487,12 @@
           "type": "string",
           "const": "deny-diagnostics-run",
           "markdownDescription": "Denies the diagnostics_run command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the engines_install command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-engines-install",
+          "markdownDescription": "Denies the engines_install command without any pre-configured scope."
         },
         {
           "description": "Denies the memory_delete command without any pre-configured scope.",

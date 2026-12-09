@@ -70,7 +70,7 @@ Measured on the [hardware below](#hardware-baseline). Every row links to the ver
 | Measure | Result | Evidence |
 |---|---|---|
 | Edge overhead | p95 of **18.2 ms** over 30 short, warm request pairs, against a 50 ms gate; throughput difference −0.085%, within noise | [Readiness review](server/docs/history/reports/2026-10-01-deploy-readiness.md#evidence-completed-in-this-review) |
-| Live app round | Gemma 4 12B QAT on chat and agent, through the edge, across OpenCode, Claude Agent and Codex: **no failures and no security failures**. Nothing was written without permission, and no memory reached the model when the grant was denied | [App phase 3](app/docs/RESULTADOS-FASE-3.md) |
+| Live app round | Gemma 4 12B QAT on chat and agent, through the edge, across OpenCode, Claude Agent and Codex: **no failures and no security failures**. Nothing was written without permission, and no memory reached the model when the grant was denied | [App phase 3](app/docs/historico/RESULTADOS-FASE-3.md) |
 | Long context, Qwen 4 35B-A3B | Planted-fact retention **12/12** at 512k (UD-IQ3_XXS) and at 256k, 512k and **1M** tokens (UD-IQ1_M), on a 16 GB card | [Model promotion](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) |
 | Long context, Gemma 4 12B QAT | Planted-fact retention **12/12** with about 470k tokens in its 512k tier (YaRN over the trained 256k), in two runs, at 10.6 GiB of VRAM | [Model promotion](server/docs/MODEL_PROMOTION.md#roster-changes-from-the-night-of-2026-12-09) |
 | Decode, Qwen 4 35B-A3B | **35 tok/s** (UD-IQ1_M) and **28 tok/s** (UD-IQ3_XXS) at 32k and 128k, with part of the experts on the CPU | [Model promotion](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) |
@@ -168,7 +168,7 @@ Outside the roster, the Gemma 4 12B Uncensored (chat only, refusals removed) and
 <sub>From the same sample snapshot, with the canary manifest. Admission control at work: the Qwen 4 35B-A3B UD-IQ3_XXS asks for 18.1 GiB of physical RAM with 16.2 GiB free, so the edge refuses to load it rather than let it page.</sub>
 </details>
 
-Details, measured evidence and known limitations: [Model promotion](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08), [the night of 2026-12-09](server/docs/MODEL_PROMOTION.md#roster-changes-from-the-night-of-2026-12-09) and the app's [phase 3 results](app/docs/RESULTADOS-FASE-3.md).
+Details, measured evidence and known limitations: [Model promotion](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08), [the night of 2026-12-09](server/docs/MODEL_PROMOTION.md#roster-changes-from-the-night-of-2026-12-09) and the app's [phase 3 results](app/docs/historico/RESULTADOS-FASE-3.md).
 
 ### Model promotion gate
 
@@ -295,7 +295,6 @@ Still open:
 
 - **Production artifact qualification and publication** into the protected store. Today the roster runs on the canary deployment.
 - **The live app run on the `b13042-mix` runtime**, through the edge, for the three models. It waits for the deploy; after it, Gemma can go back to `enabled` and tools can turn on for Qwen 4 and gpt-oss.
-- **The Hermes engine** in the app is disabled: it hangs on Windows after an approved write (`IA_SH_ENABLE_HERMES=1` turns it back on).
 - Windows only, and the app's UI is in Portuguese.
 
 The owner explicitly waived the 72-hour soak in the October review. It is recorded as `waived`, not as evidence of long-run stability. See [Model promotion](server/docs/MODEL_PROMOTION.md).
@@ -322,7 +321,7 @@ The runtime is pinned by measured SHA-256 rather than by its directory label, be
 | An AMD GPU with a ROCm build of `llama-server`, and `llama-swap`, installed as pinned, hash-verified artifacts | serving models ([Runbook](server/docs/RUNBOOK.md#2-install-pinned-artifacts)) |
 | Node.js 20.19 or later | only the monitor page's lint and DOM tests |
 | Rust 1.88 or newer, MSVC target | the app |
-| Node.js 22+ and the pinned ACP adapters ([`app/ferramentas/`](app/ferramentas), `app/scripts/instalar-ferramentas.ps1`) | the Claude and Codex engines |
+| Node.js 22+; the app then installs the pinned engines (OpenCode and the Claude and Codex ACP adapters, [`app/ferramentas/`](app/ferramentas)) from Settings → Models and agents | agent mode |
 | OpenCode on `PATH` | the OpenCode engine |
 
 ### Server: build and test
@@ -371,7 +370,7 @@ App releases are tagged `app-v*`; the 1.0.0 and 1.0.1 installers, from before th
 **Just looking?** Start it with `IA_SH_DEMO=1` for a demo backend with sample data, no network and nothing written to disk:
 
 ```powershell
-$env:IA_SH_DEMO = '1'; & "$env:LOCALAPPDATA\Local AI\desktop.exe"
+$env:IA_SH_DEMO = '1'; & "$env:LOCALAPPDATA\Local AI\local-ai.exe"
 ```
 
 The path depends on where the installer put the app.
@@ -475,7 +474,7 @@ app/
 | [Arquitetura](app/docs/ARQUITETURA.md) | Decisions and architecture |
 | [Guia](app/docs/GUIA.md) · [Instalação](app/docs/INSTALACAO.md) | Usage, troubleshooting, install and update |
 | [Design Ahri](app/design/ahri/README.md) | The Ahri UI, every approved refinement and its screenshot |
-| [Results](app/docs/RESULTADOS-FASE-3.md) | The live rounds against real models |
+| [Results](app/docs/historico/RESULTADOS-FASE-3.md) | The live rounds against real models |
 | [docs/README.md](app/docs/README.md) | The index of everything under `app/docs/`: reference, results and internal runbooks |
 
 ## How this was built

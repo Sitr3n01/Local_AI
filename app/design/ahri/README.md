@@ -6,7 +6,7 @@ O dono aprovou esta versão do Ahri como design final em 07/12/2026.
 
 - As descrições usam peso 400, rótulos e nomes de ferramentas usam 500, e títulos de seção e avisos que exigem atenção usam 600. A conversa atual, a aba do Servidor e o modelo selecionado na gaveta ficam visíveis em repouso. O foco de teclado do cartão de ferramenta fica dentro do contorno.
 - **Abrir o diagnóstico** ganhou uma área de 28 px de altura. As etiquetas de projeto da Memória têm no mínimo 24 px.
-- As respostas do Agente exibem Markdown essencial durante a geração e no histórico. O negrito usa peso 700 no corpo da resposta. Copiar leva o texto original, incluindo a marcação. [Verificações e comparação](../../docs/RESULTADOS-TIPOGRAFIA-20261207.md).
+- As respostas do Agente exibem Markdown essencial durante a geração e no histórico. O negrito usa peso 700 no corpo da resposta. Copiar leva o texto original, incluindo a marcação. [Verificações e comparação](../../docs/historico/RESULTADOS-TIPOGRAFIA-20261207.md).
 
 ![Preferências com título, rótulo e descrição em pesos distintos](evidencias/tipografia-20261207/configuracoes-claro.jpg)
 
@@ -20,7 +20,7 @@ O dono aprovou esta versão do Ahri como design final em 07/12/2026.
 
 ![Busca com o cabeçalho também sombreado](evidencias/ux-20261206/nativa-busca-sombra-corrigida.jpg)
 
-Conferidos navegador com CSP e Tauri/WebView2 em demonstração, ligados ao `mock-llm`, nos temas claro/escuro. [Cobertura funcional, medições, testes e limites](../../docs/RESULTADOS-UX-20261206.md).
+Conferidos navegador com CSP e Tauri/WebView2 em demonstração, ligados ao `mock-llm`, nos temas claro/escuro. [Cobertura funcional, medições, testes e limites](../../docs/historico/RESULTADOS-UX-20261206.md).
 
 - Preferências → Ctrl + Enter passa a valer também no Llama Chat, sem desmontar o editor. A opção interna duplicada sai. Conferido no Windows: Enter mantém o rascunho; Ctrl + Enter envia.
 - Abrir o painel completo fecha a lateral e foca o título. A gaveta estreita usa o fundo forte do tema, para o texto da conversa não atravessar os dados.
@@ -569,7 +569,7 @@ Capturas históricas da primeira adaptação, anteriores à remoção de fundos 
 - Salvar ajustes relê os stores sem recarregar a conversa: o rascunho e a resposta em andamento não são desmontados. O salvamento de um formulário antigo também preserva a pesquisa na web alterada pelo app.
 - Os ajustes perdem o botão móvel de sidebar e o fundo interno opaco; os rótulos e descrições principais estão em português. Controles do roteador e do seletor de modelos interno ficam escondidos.
 - A aba acionada mantém o foco e a rolagem. Reduzir movimento alcança o chat e a cópia dos ajustes.
-- Conferidos no navegador com a CSP do app e na janela **Tauri/WebView2 em demonstração**, com o mock: sidebar, envio, streaming e cópia do texto ao banco. [Resultado e limites do QA](../../docs/RESULTADOS-LLAMA-CHAT-20261205.md).
+- Conferidos no navegador com a CSP do app e na janela **Tauri/WebView2 em demonstração**, com o mock: sidebar, envio, streaming e cópia do texto ao banco. [Resultado e limites do QA](../../docs/historico/RESULTADOS-LLAMA-CHAT-20261205.md).
 
 ![Conversa no Tauri em demonstração com a sidebar corrigida](evidencias/llama-qa-tauri-sidebar-20261205.png)
 
@@ -582,7 +582,7 @@ Pedido pelo dono após avaliar a integração. Substitui o posicionamento variá
 - O indicador do seletor desliza entre novos SVGs de conversa e terminal, ambos de 18 px, com traço de 1,75. Sem sombra no botão selecionado.
 - Na troca de modo, a coluna e os controles ficam parados. Só a lista entra 6 px em 200 ms, e a conversa 4 px em 180 ms. Abrir/recolher a coluna usa 220 ms, com o mesmo ritmo para a posição do título. Tudo respeita a redução de movimento.
 - Os compositores passam a usar a mesma sombra discreta, desfoque de 25 px e raio de 20 px; o foco realça a borda sem um segundo halo. As colunas fixas não projetam sombra larga sobre a conversa. Menus, gaveta sobreposta e diálogos mantêm a elevação necessária.
-- Trocas rápidas a partir do tema e da página Servidor foram corrigidas; o modo escolhido prevalece sobre uma navegação ainda animando. Conferidos tema claro/escuro, janela mínima, teclado, rascunho e resposta do mock. [Relatório](../../docs/RESULTADOS-LLAMA-CHAT-20261205.md#segundo-refino-controles-movimento-e-efeitos).
+- Trocas rápidas a partir do tema e da página Servidor foram corrigidas; o modo escolhido prevalece sobre uma navegação ainda animando. Conferidos tema claro/escuro, janela mínima, teclado, rascunho e resposta do mock. [Relatório](../../docs/historico/RESULTADOS-LLAMA-CHAT-20261205.md#segundo-refino-controles-movimento-e-efeitos).
 
 ![Chat aberto no Tauri em demonstração](evidencias/sidebar-refino-chat-aberta-20261205.png)
 
@@ -592,7 +592,7 @@ Pedido pelo dono após avaliar a integração. Substitui o posicionamento variá
 
 ## Refino: a linha de estado sobre o Llama Chat e o que não funciona fora da vista (05/12/2026)
 
-Pedido do dono depois da [análise de 05/12](../../docs/ANALISE-LLAMA-CHAT-20261205.md) (itens 1, 3, 5 e 6).
+Pedido do dono depois da [análise de 05/12](../../docs/historico/ANALISE-LLAMA-CHAT-20261205.md) (itens 1, 3, 5 e 6).
 
 - **Linha de estado no cabeçalho:** durante um pedido do Llama Chat, uma pílula discreta, à esquerda do botão do painel do servidor, diz o que ele espera: "Na fila: posição 2", "Carregando o modelo · 42% · 7 s", "Lendo o contexto", "Pensando". É o mesmo texto da linha do chat do app (decisão do dono, 04/12) e some no fim da resposta. Só aparece por cima do Llama Chat.
 - **Pesquisa na web:** em Configurações → Chat, o interruptor avisa quando o modelo de chat não usa ferramentas ("Indisponível com o Qwen 4 35B: ele não usa ferramentas. Funciona com: Gemma 12B QAT."). O aviso fica em tinta cheia, sem cor. Na conversa, um aviso único diz quando a pesquisa ficou de fora de uma resposta.

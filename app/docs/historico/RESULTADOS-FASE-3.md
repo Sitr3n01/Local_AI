@@ -967,8 +967,8 @@ A sonda nova (`controle.py` do kit) sobe o Gemma a 32k, começa um stream com um
 - **IA_SH_2 (sem commit):**
   - `scripts/noite-fase3.ps1`: os 14 passos novos; a qualificação com a retenção; o manifesto como parâmetro das sondas do elenco.
   - `docs/NOITE-FASE3.md`: a seção dos passos novos, e duas barras invertidas que tinham virado quebra de linha.
-  - `docs/RESULTADOS-FASE-3.md`: este relatório, e uma barra invertida que tinha virado TAB numa linha de 08/12.
-- **Local_AI (`C:\IA\Local_AI`, sem commit, no branch em que estava, `docs/screenshots-local-ai`):** as mesmas mudanças em `app/scripts/noite-fase3.ps1`, `app/docs/NOITE-FASE3.md` e `app/docs/RESULTADOS-FASE-3.md`.
+  - `docs/historico/RESULTADOS-FASE-3.md`: este relatório, e uma barra invertida que tinha virado TAB numa linha de 08/12.
+- **Local_AI (`C:\IA\Local_AI`, sem commit, no branch em que estava, `docs/screenshots-local-ai`):** as mesmas mudanças em `app/scripts/noite-fase3.ps1`, `app/docs/NOITE-FASE3.md` e `app/docs/historico/RESULTADOS-FASE-3.md`.
 - **O kit (`C:\IA\tmp\qwen4-contexto`, fora do git):**
   - **as sondas novas:** `paridade.py`, `controle.py` e `autoridade.py`;
   - **o `qwen4.py`:** os grupos novos e o 256k em q4_0 do gpt-oss;

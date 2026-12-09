@@ -84,10 +84,10 @@ pub struct DiagnosticItem {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum DiagnosticFix {
-    /// Um comando para o dono copiar e rodar no PowerShell.
-    Command { command: String },
     /// Escolher a pasta padrão do agente.
     PickWorkdir,
+    /// Instalar os motores do agente nas versões presas: o app roda o `npm ci`.
+    InstallEngines,
 }
 
 fn default_true() -> bool {
@@ -1267,6 +1267,9 @@ pub trait Backend: Send + Sync + 'static {
     async fn server_claude(&self) -> Result<crate::server_control::ClaudeView, String>;
     /// O diagnóstico: o que o app precisa no computador e o que falta, com o conserto.
     async fn diagnostics(&self) -> Result<Vec<DiagnosticItem>, String>;
+    /// Instala os motores do agente (o OpenCode e os adaptadores do Claude e do Codex) nas
+    /// versões presas, na pasta de ferramentas do app. Baixa do npm e pede o Node.js.
+    async fn engines_install(&self) -> Result<(), String>;
     /// Como está a abertura com o Windows.
     async fn startup_get(&self) -> Result<crate::system::StartupState, String>;
     /// Liga ou desliga a abertura do app com o Windows (na bandeja). Ligada, a bandeja antiga

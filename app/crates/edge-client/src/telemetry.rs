@@ -9,7 +9,7 @@ use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{EdgeError, Result, check, is_loopback, join, parse_url};
+use crate::{EdgeError, Result, check, join, loopback_url, parse_url};
 
 /// Uma requisição segurando a vaga agora (`live[]`).
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
@@ -80,11 +80,10 @@ const MONITOR_PORT_OFFSET: u16 = 5;
 impl MonitorClient {
     /// Cria o cliente com a raiz do monitor (ex.: `http://127.0.0.1:18095`).
     pub fn new(base_url: &str) -> Result<Self> {
-        let base_url = parse_url(base_url)?;
-        let mut builder = Client::builder().connect_timeout(Duration::from_millis(800));
-        if is_loopback(&base_url) {
-            builder = builder.no_proxy();
-        }
+        let base_url = loopback_url(base_url)?;
+        let builder = Client::builder()
+            .connect_timeout(Duration::from_millis(800))
+            .no_proxy();
         Ok(Self {
             http: builder.build()?,
             base_url,
