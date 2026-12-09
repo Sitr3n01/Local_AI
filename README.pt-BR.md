@@ -420,7 +420,7 @@ Os históricos completos estão no [`CHANGELOG.md`](CHANGELOG.md), no [`server/C
 |---|---|
 | [`server/`](server/) | O servidor de inferência, documentado em inglês (mapa abaixo) |
 | [`app/`](app/) | O app desktop, documentado em português (mapa abaixo) |
-| [`.github/`](.github/) | `server-ci`, `app-ci`, CodeQL, o release do servidor, Dependabot, modelos de issue e de pull request |
+| [`.github/`](.github/) | `server-ci`, `app-ci`, CodeQL, os releases do servidor e do app, Dependabot, modelos de issue e de pull request |
 | [`SECURITY.md`](SECURITY.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Política de segurança, como as mudanças são feitas, código de conduta |
 
 ```

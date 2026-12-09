@@ -1,0 +1,113 @@
+# The desktop app's installer. On an app-v* tag it checks the tag against the
+# app's version, builds the NSIS installer with the pinned tauri-cli, writes
+# SHA256SUMS, attests the build's provenance and opens a draft release, which is
+# reviewed and published by hand. Run by hand (workflow_dispatch), it only builds
+# and uploads the installer as an artifact. Server releases are release.yml.
+name: app-release
+
+on:
+  push:
+    tags: ['app-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  installer:
+    name: NSIS installer
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    defaults:
+      run:
+        working-directory: app
+        shell: pwsh
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: The tag names the app's version
+        if: startsWith(github.ref, 'refs/tags/app-v')
+        run: |
+          $version = (Get-Content apps/desktop/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ("app-v$version" -ne '${{ github.ref_name }}') {
+            throw "The tag ${{ github.ref_name }} does not match the app version $version (apps/desktop/tauri.conf.json)."
+          }
+
+      # The same toolchain as app-ci.
+      - name: Install Rust 1.99.1
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal
+          rustup default 1.99.1
+          rustc --version
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: app -> target
+          key: release
+
+      - name: Cache tauri-cli 2.13.0
+        id: tauri-cli
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.cargo/bin/cargo-tauri.exe
+          key: tauri-cli-2.13.0-${{ runner.os }}
+
+      - name: Install tauri-cli 2.13.0
+        if: steps.tauri-cli.outputs.cache-hit != 'true'
+        run: cargo install tauri-cli --version 2.13.0 --locked
+
+      # instalador.ps1 checks the prerequisites, copies the memory bridge next to the
+      # app and runs `cargo tauri build` with tauri.installer.conf.json; -BaixarNsis lets
+      # tauri-cli fetch its pinned NSIS when the runner has none.
+      - name: Build the installer
+        run: ./scripts/instalador.ps1 -BaixarNsis
+
+      - name: SHA256SUMS
+        id: sums
+        run: |
+          $dir = (Resolve-Path 'target/release/bundle/nsis').Path
+          $files = @(Get-ChildItem -LiteralPath $dir -Filter '*.exe')
+          if ($files.Count -ne 1) { throw "Expected one installer in $dir, found $($files.Count)." }
+          $files | ForEach-Object {
+            '{0}  {1}' -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name
+          } | Set-Content -Encoding ascii -LiteralPath (Join-Path $dir 'SHA256SUMS')
+          Get-Content -LiteralPath (Join-Path $dir 'SHA256SUMS')
+          "installer=$($files[0].FullName)" >> $env:GITHUB_OUTPUT
+          "dir=$dir" >> $env:GITHUB_OUTPUT
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ steps.sums.outputs.installer }}
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: local-ai-installer
+          path: |
+            ${{ steps.sums.outputs.dir }}/*.exe
+            ${{ steps.sums.outputs.dir }}/SHA256SUMS
+          if-no-files-found: error
+
+      # A draft: the release is checked and published by hand.
+      - name: Draft release
+        if: startsWith(github.ref, 'refs/tags/app-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = '${{ github.ref_name }}'.Substring('app-v'.Length)
+          $notes = "docs/releases/${{ github.ref_name }}.md"
+          $arguments = @('${{ github.ref_name }}', '${{ steps.sums.outputs.installer }}', '${{ steps.sums.outputs.dir }}/SHA256SUMS',
+                         '--draft', '--title', "Local AI $version")
+          if (Test-Path -LiteralPath $notes) { $arguments += @('--notes-file', $notes) } else { $arguments += '--generate-notes' }
+          gh release create @arguments

@@ -54,8 +54,55 @@ jobs:
       - name: Clippy
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
+      # The interface is plain JavaScript loaded by the window: a syntax error would
+      # only show up when the app opens.
+      - name: Interface scripts parse
+        shell: pwsh
+        run: |
+          foreach ($file in Get-ChildItem apps/desktop/ui/*.js) {
+            node --check $file.FullName
+            if ($LASTEXITCODE -ne 0) { throw "$($file.Name) does not parse" }
+          }
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/ferramentas/package-lock.json
+
+      # The same pinned lock the app installs from Settings -> Models and agents. With
+      # OpenCode and the Claude and Codex adapters in .tools, the engine and permission
+      # tests run against mock-llm instead of skipping.
+      - name: Install the pinned agent engines
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force .tools | Out-Null
+          Copy-Item ferramentas/package.json, ferramentas/package-lock.json .tools
+          npm ci --prefix .tools --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'npm ci of the pinned engines failed' }
+
       # No test touches a GPU or a real server: engines and memory run against mock-llm.
-      # The runner has no OpenCode and no ACP adapters (.tools), so the tests that need
-      # them skip with a warning; the live test stays #[ignore].
+      # IA_SH_REQUIRE_ENGINES=1 turns a missing engine into a failure, so an engine test
+      # never passes without running; the live test stays #[ignore].
       - name: Tests
+        env:
+          IA_SH_REQUIRE_ENGINES: "1"
         run: cargo test --locked --workspace
+
+  # RustSec advisories and licenses of every crate the Windows build pulls in
+  # (app/deny.toml). Linux, because the action runs in a container; the graph is
+  # still the Windows target's.
+  dependencies:
+    name: Rust dependencies (cargo-deny)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Advisories and licenses
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          manifest-path: app/Cargo.toml
+          command: check advisories licenses

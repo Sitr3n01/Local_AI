@@ -6,11 +6,15 @@ name: server-ci
 
 on:
   push:
-    branches: [master, main]
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
+
+concurrency:
+  group: server-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   validate:
@@ -22,13 +26,14 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Check out source
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Parse PowerShell and validate harness templates
         shell: pwsh
         run: |
           $errors = @()
-          Get-ChildItem scripts/v2/*.ps1, integrations/*/*.ps1 | ForEach-Object {
+          # every PowerShell script in the repository, the app's and the image generator's too
+          Get-ChildItem scripts/v2/*.ps1, integrations/*/*.ps1, ../app/scripts/*.ps1, ../docs/images/*.ps1 | ForEach-Object {
             $tokens = $null
             $parseErrors = $null
             [System.Management.Automation.Language.Parser]::ParseFile(
@@ -46,6 +51,21 @@ jobs:
           ./scripts/v2/Test-V2ConfigGeneration.ps1
           ./scripts/v2/Test-V2ScriptEntryPoints.ps1
           ./scripts/v2/Test-V2RequestShaping.ps1
+          ./scripts/v2/Test-V2McpInferenceIntegrations.ps1
+
+      # The operator runs these scripts in Windows PowerShell 5.1, the shell that ships
+      # with Windows; the steps above run them in pwsh. Both must pass.
+      - name: Self-tests under Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($suite in 'Test-V2HarnessConfig', 'Test-V2ConfigGeneration', 'Test-V2RequestShaping',
+                             'Test-V2ArtifactStore', 'Test-V2ReleaseTransaction', 'Test-V2Telemetry',
+                             'Test-V2Prerequisites', 'Test-V2McpInferenceIntegrations') {
+            & "./scripts/v2/$suite.ps1" | Out-Null
+            if (-not $?) { throw "$suite failed under Windows PowerShell 5.1" }
+            Write-Host "$suite ok"
+          }
 
       # Pure-Python, no server, no toolchain, sub-second. They guard the
       # qualification generation budget and the tool-argument contract -- the
@@ -65,6 +85,7 @@ jobs:
           python ./scripts/v2/eval/test_responses_contract.py
           python ./scripts/v2/eval/test_edge_overhead.py
           python ./scripts/v2/eval/test_cia_shaping.py
+          python ./scripts/v2/eval/test_gguf_probe.py
 
       - name: Production artifact store self-test
         shell: pwsh
@@ -86,16 +107,22 @@ jobs:
         shell: pwsh
         run: ./scripts/v2/Test-V2Prerequisites.ps1
 
+      # The whole repository, not only server/: an installer or a model must never
+      # be committed by the app either.
       - name: Reject tracked binary/model artifacts
         shell: pwsh
         run: |
-          $forbidden = @(git ls-files | Where-Object {
+          $forbidden = @(git ls-files --full-name ':/' | Where-Object {
             $_ -match '(?i)\.(gguf|safetensors|pt|pth|exe|dll|zip|7z|tar|gz)$'
           })
           if ($forbidden.Count -gt 0) {
             $forbidden | Write-Error
             throw 'Tracked binary/model artifacts are forbidden.'
           }
+
+      - name: Relative links and anchors in every Markdown file
+        shell: pwsh
+        run: python ../.github/scripts/check_links.py --anchors
 
   go:
     name: Go quality and tests
@@ -106,10 +133,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out source
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
@@ -133,6 +160,11 @@ jobs:
       - name: Unit and contract tests
         run: go test ./...
 
+      # The coding-task verifiers build and run Go, so they need the toolchain above.
+      - name: Coding-task verifier self-test
+        shell: pwsh
+        run: python ./scripts/v2/eval/test_verifiers.py
+
       - name: Vet
         run: go vet ./...
 
@@ -155,7 +187,7 @@ jobs:
           cyclonedx-gomod mod -json -output sbom.cdx.json
 
       - name: Upload SBOM
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: cia-local-ai-sbom
           path: server/sbom.cdx.json
@@ -170,10 +202,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Check out source
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
@@ -189,7 +221,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Check out full history
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -236,10 +268,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out source
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '24'
           cache: npm
