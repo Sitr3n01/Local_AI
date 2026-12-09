@@ -28,7 +28,14 @@ $programs = [System.Collections.Generic.List[string]]::new()
 Get-ChildItem -LiteralPath (Join-Path $resolvedRoot 'bin') -Filter '*.exe' -File | ForEach-Object {
     $programs.Add($_.FullName)
 }
-foreach ($runtime in @($manifest.runtimes)) {
+# Egress is blocked for the runtimes a deployment can start: those of the models
+# that belong to one. A runtime only retired models reference is never launched,
+# and need not exist on this machine (a fresh install has none of them), so it
+# gets no rule. A deployable model's runtime must exist: Resolve-Path fails closed.
+$deployedRuntimeIds = @($manifest.models | Where-Object {
+        [string]$_.state -ne 'retired' -and @($_.deployments).Count -gt 0
+    } | ForEach-Object { [string]$_.runtime } | Sort-Object -Unique)
+foreach ($runtime in @($manifest.runtimes | Where-Object { [string]$_.id -in $deployedRuntimeIds })) {
     $programs.Add((Resolve-Path -LiteralPath $runtime.artifact.path -ErrorAction Stop).Path)
 }
 $programs = @($programs | Sort-Object -Unique)

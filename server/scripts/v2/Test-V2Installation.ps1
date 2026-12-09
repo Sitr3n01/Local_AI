@@ -22,17 +22,21 @@ function Add-Check([string]$Name, [bool]$Pass, [string]$Detail) {
     $checks.Add([pscustomobject]@{ check = $Name; pass = $Pass; detail = $Detail })
 }
 
-foreach ($runtime in @($manifest.runtimes)) {
+# Retired entries remain in the manifest as provenance/history, but their bytes
+# are intentionally allowed to leave the machine. Every non-retired artifact
+# is still required here; deployed production artifacts receive the stronger
+# protected-tree check below as well. A runtime counts when a non-retired model
+# uses it: one that only retired models reference is history too, and a clean
+# installation never has it.
+$activeRuntimeIds = @($manifest.models | Where-Object { $_.state -ne 'retired' } |
+        ForEach-Object { [string]$_.runtime } | Sort-Object -Unique)
+foreach ($runtime in @($manifest.runtimes | Where-Object { [string]$_.id -in $activeRuntimeIds })) {
     try {
         Assert-V2Artifact -Artifact $runtime.artifact -Label "Runtime '$($runtime.id)'" -VerifyHash:$VerifyHashes
         Add-Check "runtime:$($runtime.id)" $true $(if ($VerifyHashes) { 'size and SHA-256 match' } else { 'path and size match' })
     }
     catch { Add-Check "runtime:$($runtime.id)" $false $_.Exception.Message }
 }
-# Retired entries remain in the manifest as provenance/history, but their bytes
-# are intentionally allowed to leave the machine. Every non-retired artifact
-# is still required here; deployed production artifacts receive the stronger
-# protected-tree check below as well.
 foreach ($model in @($manifest.models | Where-Object { $_.state -ne 'retired' })) {
     try {
         Assert-V2Artifact -Artifact $model.artifact -Label "Model '$($model.id)'" -VerifyHash:$VerifyHashes

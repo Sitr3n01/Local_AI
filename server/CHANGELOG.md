@@ -7,6 +7,21 @@ pre-releases (`2.0.0-canary.N`).
 
 ## [Unreleased]
 
+### Fixed
+
+- `Set-V2Firewall.ps1` resolved the path of every runtime in the manifest, the
+  retired ones included, and failed when one did not exist: the 2026-12-09
+  deployment of `2.0.0-canary.2` failed on the retired Unsloth runtime and
+  rolled back, and on a clean machine, which has none of the retired runtimes,
+  every first installation would have failed the same way. Egress rules now
+  cover the runtimes of the models that belong to a deployment, the only ones
+  the router can start; a missing one still fails closed. `Test-V2Firewall.ps1`
+  checks it in CI.
+- `Test-V2Installation.ps1`, the deployment's last check, required the file of
+  every runtime in the manifest, which would have failed the same deployment
+  next and every clean installation. Like the models, a runtime is required
+  when a non-retired model uses it.
+
 ## [2.0.0-canary.2] - 2026-12-09
 
 ### Changed

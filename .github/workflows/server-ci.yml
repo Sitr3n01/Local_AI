@@ -156,6 +156,10 @@ jobs:
         run: |
           go build -trimpath -o "$env:RUNNER_TEMP\cia-manifest.exe" ./cmd/cia-manifest
           ./scripts/v2/Test-V2Manifest.ps1 -SchemaValidatorPath "$env:RUNNER_TEMP\cia-manifest.exe"
+          # The firewall preview against the repository manifest: only a deployment's
+          # runtimes get an egress rule, and a retired one need not exist here.
+          ./scripts/v2/Test-V2Firewall.ps1 -SchemaValidatorPath "$env:RUNNER_TEMP\cia-manifest.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Test-V2Firewall failed' }
 
       - name: Unit and contract tests
         run: go test ./...
