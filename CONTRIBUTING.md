@@ -97,9 +97,11 @@ are in Portuguese, with a short subject and the same kind of body.
 
 ## Pull requests
 
-The pull request template asks for the evidence below. The server's six
+The pull request template asks for the evidence below. The server's five
 checks and the app's check must pass before a change merges into `main`; both
-workflows run on every pull request.
+workflows run on every pull request. The app's engine tests run against
+`mock-llm` with the pinned engines installed, and `IA_SH_REQUIRE_ENGINES=1`
+makes a missing engine a failure rather than a skip.
 
 - Intent and affected trust boundary.
 - Tests executed and sanitized result summary.
@@ -117,5 +119,9 @@ example `server-v2.0.0-canary.2`) runs [release.yml](.github/workflows/release.y
 builds the Windows binaries, and attaches them with an SBOM and `SHA256SUMS` to
 a GitHub release; its notes come from `server/docs/releases/<tag>.md` when that
 file exists. Move the changelog's `Unreleased` entries under the new version in
-the same change that adds the notes. App releases are tagged `app-v*`; their
-installer is built with `app/scripts/instalador.ps1`.
+the same change that adds the notes. App releases are tagged `app-v*` with the
+version in `app/apps/desktop/tauri.conf.json`: pushing the tag runs
+[app-release.yml](.github/workflows/app-release.yml), which builds the NSIS
+installer with `app/scripts/instalador.ps1` and the pinned `tauri-cli`, writes
+`SHA256SUMS`, attests the build's provenance and opens a draft release, whose
+notes come from `app/docs/releases/<tag>.md` when that file exists.

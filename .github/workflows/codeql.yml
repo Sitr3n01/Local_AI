@@ -50,7 +50,7 @@ jobs:
             build-mode: none
     steps:
       - name: Check out source
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Go
         if: matrix.language == 'go'
@@ -65,6 +65,14 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
+          # Not shipped and not run: the old design preview kept as history, the
+          # vendored Llama Chat build (its upstream is scanned there), and the
+          # benchmark index.
+          config: |
+            paths-ignore:
+              - app/design/historico
+              - app/apps/desktop/llama-chat
+              - server/benchmarks
 
       # The Go module lives in server/, so the build is explicit.
       - name: Build the Go module

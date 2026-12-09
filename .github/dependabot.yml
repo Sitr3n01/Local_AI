@@ -39,9 +39,29 @@ updates:
       prefix: chore
       include: scope
 
+  # The agent engines the app installs (OpenCode and the Claude and Codex ACP
+  # adapters). An update reaches users only through a new app version, and app-ci
+  # installs the new lock and runs the engine tests against mock-llm first.
+  - package-ecosystem: npm
+    directory: /app/ferramentas
+    schedule:
+      interval: monthly
+    groups:
+      agent-engines:
+        patterns: ["*"]
+    commit-message:
+      prefix: chore
+      include: scope
+
   # The desktop app. Cargo.lock pins every crate; updates still pass app-ci.
+  # A major version changes an API the code uses (rand, windows-sys, base64, png):
+  # that is a migration done on purpose, not a weekly bump. Security updates still
+  # come for any version.
   - package-ecosystem: cargo
     directory: /app
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     schedule:
       interval: weekly
       day: monday
