@@ -103,4 +103,7 @@ finally {
 }
 
 [pscustomobject]@{ passed = ($script:Failures.Count -eq 0); cases = $script:Passed; failures = @($script:Failures) } | ConvertTo-Json -Depth 3
+# Explicit: the last child process failed on purpose, and $LASTEXITCODE would
+# otherwise carry its code out of a passing run.
 if ($script:Failures.Count -gt 0) { exit 1 }
+exit 0
