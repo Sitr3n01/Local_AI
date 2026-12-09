@@ -85,9 +85,14 @@ jobs:
       # No test touches a GPU or a real server: engines and memory run against mock-llm.
       # IA_SH_REQUIRE_ENGINES=1 turns a missing engine into a failure, so an engine test
       # never passes without running; the live test stays #[ignore].
+      # The runner's %TEMP% is an 8.3 short path (C:\Users\RUNNER~1\...): the engines
+      # resolve it to the long name and take a test's work folder for one outside the
+      # project, so the tests get a temporary folder with no short names.
       - name: Tests
         env:
           IA_SH_REQUIRE_ENGINES: "1"
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: cargo test --locked --workspace
 
   # RustSec advisories and licenses of every crate the Windows build pulls in
