@@ -7,6 +7,8 @@ pre-releases (`2.0.0-canary.N`).
 
 ## [Unreleased]
 
+## [2.0.0-canary.2] - 2026-12-09
+
 ### Changed
 
 - The deployable roster runs on one runtime: the Gemma 12B Uncensored, the only
@@ -1407,5 +1409,6 @@ The detailed entries below are kept in the order they landed during the canary.
   launcher defaults to `local-coding` any more; pass `-Model` or rely on the
   defaults described under Changed.
 
-[Unreleased]: https://github.com/Sitr3n01/local-ai-provider/compare/v2.0.0-canary.1...HEAD
+[Unreleased]: https://github.com/Sitr3n01/Local_AI/compare/server-v2.0.0-canary.2...HEAD
+[2.0.0-canary.2]: https://github.com/Sitr3n01/Local_AI/releases/tag/server-v2.0.0-canary.2
 [2.0.0-canary.1]: https://github.com/Sitr3n01/local-ai-provider/releases/tag/v2.0.0-canary.1
