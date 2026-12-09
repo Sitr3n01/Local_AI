@@ -72,6 +72,7 @@ Measured on the [hardware below](#hardware-baseline). Every row links to the ver
 | Edge overhead | p95 of **18.2 ms** over 30 short, warm request pairs, against a 50 ms gate; throughput difference −0.085%, within noise | [Readiness review](server/docs/reports/2026-10-01-deploy-readiness.md#evidence-completed-in-this-review) |
 | Live app round | Gemma 4 12B QAT on chat and agent, through the edge, across OpenCode, Claude Agent and Codex: **no failures and no security failures**. Nothing was written without permission, and no memory reached the model when the grant was denied | [App phase 3](app/docs/RESULTADOS-FASE-3.md) |
 | Long context, Qwen 4 35B-A3B | Planted-fact retention **12/12** at 512k (UD-IQ3_XXS) and at 256k, 512k and **1M** tokens (UD-IQ1_M), on a 16 GB card | [Model promotion](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) |
+| Long context, Gemma 4 12B QAT | Planted-fact retention **12/12** with about 470k tokens in its 512k tier (YaRN over the trained 256k), in two runs, at 10.6 GiB of VRAM | [Model promotion](server/docs/MODEL_PROMOTION.md#roster-changes-from-the-night-of-2026-12-09) |
 | Decode, Qwen 4 35B-A3B | **35 tok/s** (UD-IQ1_M) and **28 tok/s** (UD-IQ3_XXS) at 32k and 128k, with part of the experts on the CPU | [Model promotion](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) |
 | Long-context recall, Gemma 4 12B | **59/60** planted-fact checks up to 240k tokens in its 256k window | [Final roster](server/docs/reports/FINAL-ROSTER-20260825.md#retention-up-the-ramp) |
 | Long context, Qwen3.6 35B-A3B (August roster, now retired) | **120/120** recall checks across ten fill levels up to 240k tokens; decode of **50.4 tok/s** at 120k and **32.9 tok/s** at 240k | [Final roster §C and §D](server/docs/reports/FINAL-ROSTER-20260825.md#c-retention) |
@@ -143,20 +144,20 @@ Full detail: [Architecture](server/docs/ARCHITECTURE.md) · [Threat model](serve
 
 ### Model roster
 
-The owner fixed the roster on 2026-12-08: three models, four profiles. A client picks one by model id; the edge picks the context tier that fits and refuses what does not fit in memory, and switching is a model swap in llama-swap, not a reconfiguration.
+The owner fixed the roster on 2026-12-08: three models, four profiles, on one runtime since the validation night of 2026-12-09. A client picks one by model id; the edge picks the context tier that fits and refuses what does not fit in memory, and switching is a model swap in llama-swap, not a reconfiguration.
 
 | Model id | Weights | Context tiers | Max output | Job | State |
 |---|---|---|---:|---|---|
-| **`gemma4-12b-qat-ud-q4xl-256k`** | Gemma 4 12B QAT UD-Q4_K_XL | 32k, 256k; 1M experimental | 8k | **Public model**, the default for chat and agent: Responses, tools and reasoning | `enabled` |
-| `qwen4-35b-a3b-iq3xxs-512k` | Qwen 4 35B-A3B UD-IQ3_XXS (MoE, 3B active) | 32k to 512k | 16k | Long context, quality | `candidate` |
-| `qwen4-35b-a3b-iq1m-512k` | Qwen 4 35B-A3B UD-IQ1_M (MoE, 3B active) | 32k to 512k; 1M experimental | 16k | Long context, faster; the only 1M tier | `candidate` |
-| `gptoss-20b-mxfp4-128k` | gpt-oss 20B MXFP4 (MoE, 3.6B active) | 32k; 128k experimental | 8k | Alternative for chat and agent, with reasoning | `candidate` |
+| **`gemma4-12b-qat-ud-q4xl-256k`** | Gemma 4 12B QAT UD-Q4_K_XL | 32k, 256k; 512k experimental | 8k | **Public model**, the default for chat and agent: Responses, tools, reasoning, images and JSON output | `candidate` |
+| `qwen4-35b-a3b-iq3xxs-512k` | Qwen 4 35B-A3B UD-IQ3_XXS (MoE, 3B active) | 32k to 512k | 16k | Long context, quality; images and JSON output | `candidate` |
+| `qwen4-35b-a3b-iq1m-512k` | Qwen 4 35B-A3B UD-IQ1_M (MoE, 3B active) | 32k to 512k; 1M experimental | 16k | Long context, faster; the only 1M tier; images and JSON output | `candidate` |
+| `gptoss-20b-mxfp4-128k` | gpt-oss 20B MXFP4 (MoE, 3.6B active) | 32k; 128k and 256k experimental | 8k | Alternative for chat and agent, with reasoning and JSON output | `candidate` |
 
-A capability is on only with recorded evidence. Gemma's Responses, tools and reasoning come from its contracts; the Qwen 4 files and gpt-oss declare reasoning only, so the edge refuses tools, structured output and the Responses route for them until each contract passes. Vision is wired end to end ([ADR 0029](server/docs/adr/0029-vision-projector-and-capability.md)), but no profile declares a projector yet.
+A capability is on only with recorded evidence. Gemma's Responses, tools and reasoning come from its contracts; images and JSON schema output come from the contracts of 2026-12-09, with the image check and the projector loaded. The Qwen 4 files and gpt-oss do not declare tools yet: the edge refuses them, and the Responses route, until the round trip through the edge passes on the deployed runtime. Vision ([ADR 0029](server/docs/adr/0029-vision-projector-and-capability.md)) loads each model's projector: on the GPU for the Qwen 4 UD-IQ3_XXS, in host memory for Gemma and for the UD-IQ1_M, whose 1M tier would not fit with it.
 
 The thinking models carry `reasoning_budget: 6144` under the server's output ceiling (`n_predict`). That is not decoration: without the budget, a thinking model can spend its whole allowance reasoning and return an empty answer, as measured on the hardest coding tasks. gpt-oss's `high` effort is experimental for the same reason: in the reasoning probe it spent its whole 8192-token budget and gave no answer.
 
-Qwen 4 runs on the Unsloth `b13042-mix` ROCm build, because the official b12973 zip ships without `hipblas.dll` and lists no GPU. At 32k and 128k part of its 40 expert layers stay on the CPU (24 for UD-IQ1_M, 30 for UD-IQ3_XXS), and from 256k all of them do.
+The three models run on the Unsloth `b13042-mix` ROCm build. The official b12973 zip ships without `hipblas.dll` and lists no GPU; on the same machine the mix matched the older runtimes of Gemma and gpt-oss in every suite and was faster (decode 58.8 → 65.5 tok/s for Gemma and 75.1 → 80.6 for gpt-oss). A runtime change invalidates qualification, so Gemma is `candidate` again until the live app run repeats on it. For Qwen 4, at 32k and 128k part of its 40 expert layers stay on the CPU (24 for UD-IQ1_M, 30 for UD-IQ3_XXS), and from 256k all of them do.
 
 Outside the roster, the Gemma 4 12B Uncensored (chat only, refusals removed) and the Gemma 4 12B Coding-Monkey (a coding LoRA) stay canary candidates. The earlier profiles (the October Qwen3.8 27B Deep and Agent, the Qwen3.6 35B-A3B Huge, and the candidates of 2026-11-28) are `retired`; their evidence stays in [the reports](server/docs/reports/).
 
@@ -168,7 +169,7 @@ Outside the roster, the Gemma 4 12B Uncensored (chat only, refusals removed) and
 <sub>From the same sample snapshot, with the canary manifest. Admission control at work: the Qwen 4 35B-A3B UD-IQ3_XXS asks for 18.1 GiB of physical RAM with 16.2 GiB free, so the edge refuses to load it rather than let it page.</sub>
 </details>
 
-Details, measured evidence and known limitations: [Model promotion](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) and the app's [phase 3 results](app/docs/RESULTADOS-FASE-3.md).
+Details, measured evidence and known limitations: [Model promotion](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08), [the night of 2026-12-09](server/docs/MODEL_PROMOTION.md#roster-changes-from-the-night-of-2026-12-09) and the app's [phase 3 results](app/docs/RESULTADOS-FASE-3.md).
 
 ### Model promotion gate
 
@@ -294,7 +295,7 @@ The full model, and how to report a problem privately: [SECURITY.md](SECURITY.md
 Still open:
 
 - **Production artifact qualification and publication** into the protected store. Today the roster runs on the canary deployment.
-- **The Qwen 4 agent run through the edge**, which waits for the deploy of its `b13042-mix` runtime.
+- **The live app run on the `b13042-mix` runtime**, through the edge, for the three models. It waits for the deploy; after it, Gemma can go back to `enabled` and tools can turn on for Qwen 4 and gpt-oss.
 - **The Hermes engine** in the app is disabled: it hangs on Windows after an approved write (`IA_SH_ENABLE_HERMES=1` turns it back on).
 - Windows only, and the app's UI is in Portuguese.
 
