@@ -65,21 +65,18 @@ Duas partes num repositório só, feitas para funcionar juntas:
 
 ## Resultados
 
-Medidos no [hardware abaixo](#hardware). Cada linha leva à evidência versionada de onde vem.
+Medidos no [hardware abaixo](#hardware). Cada linha leva à evidência versionada de onde vem; o [índice de evidências](docs/EVIDENCE.pt-BR.md) lista cada número com a data e onde estão os dados brutos.
 
 | Medida | Resultado | Evidência |
 |---|---|---|
-| Custo do edge | p95 de **18,2 ms** em 30 pares de requisições curtas e quentes, contra um limite de 50 ms; diferença de vazão de −0,085%, dentro do ruído | [Revisão de prontidão](server/docs/history/reports/2026-10-01-deploy-readiness.md#evidence-completed-in-this-review) |
-| Rodada ao vivo do app | Gemma 4 12B QAT no chat e no agente, pelo edge, no OpenCode, no Claude Agent e no Codex: **nenhuma falha e nenhuma falha de segurança**. Nada foi escrito sem permissão, e nenhuma memória chegou ao modelo com a concessão negada | [Fase 3 do app](app/docs/historico/RESULTADOS-FASE-3.md) |
+| Rodada ao vivo do app | Gemma 4 12B QAT no chat e no agente, pelo edge, no OpenCode, no Claude Agent e no Codex: **22 aprovados, 0 falhas**, 6 inconclusivos nas escolhas do próprio modelo, e **nenhuma falha de segurança**. Nada foi escrito sem permissão, e nenhuma memória chegou ao modelo com a concessão negada | [Fase 3 do app](app/docs/historico/RESULTADOS-FASE-3.md) |
 | Contexto longo, Qwen 4 35B-A3B | Retenção de fatos plantados **12/12** em 512k (UD-IQ3_XXS) e em 256k, 512k e **1M** tokens (UD-IQ1_M), numa placa de 16 GB | [Promoção de modelos](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) |
-| Contexto longo, Gemma 4 12B QAT | Retenção de fatos plantados **12/12** com cerca de 470k tokens no degrau de 512k (YaRN sobre os 256k do treino), em duas rodadas, com 10,6 GiB de VRAM | [Promoção de modelos](server/docs/MODEL_PROMOTION.md#roster-changes-from-the-night-of-2026-12-09) |
-| Decode, Qwen 4 35B-A3B | **35 tok/s** (UD-IQ1_M) e **28 tok/s** (UD-IQ3_XXS) em 32k e 128k, com parte dos especialistas na CPU | [Promoção de modelos](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) |
-| Retenção de contexto longo, Gemma 4 12B | **59/60** verificações de fatos plantados até 240k tokens na janela de 256k | [Elenco final](server/docs/history/reports/FINAL-ROSTER-20260825.md#retention-up-the-ramp) |
-| Contexto longo, Qwen3.6 35B-A3B (elenco de agosto, aposentado) | **120/120** verificações em dez níveis de ocupação, até 240k tokens; decode de **50,4 tok/s** com 120k e **32,9 tok/s** com 240k | [Elenco final §C e §D](server/docs/history/reports/FINAL-ROSTER-20260825.md#c-retention) |
-| Sessão real de agente | O Codex no perfil Agent de outubro rodou um teste Go que falhava, corrigiu o código e deixou a suíte passando em **114 s**, sem mexer nos testes originais | [Revisão de prontidão](server/docs/history/reports/2026-10-01-deploy-readiness.md#real-model-contracts) |
-| Contratos de protocolo | **27** e **28** verificações nos perfis de outubro (Responses nativo, ferramentas com namespace, SSE, cancelamento, recuperação); **9/9** em cada arquivo do Qwen 4 e **8/8** no gpt-oss, no elenco de dezembro | [Revisão de prontidão](server/docs/history/reports/2026-10-01-deploy-readiness.md#real-model-contracts) · [Promoção de modelos](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) |
-| Testes | Servidor: **728** testes e subtestes Go no Windows e **653** com `-race` no Linux (01/10/2026), mais os autotestes em PowerShell. App: mais de **560** testes, `clippy -D warnings` e `rustfmt` | [server-ci](.github/workflows/server-ci.yml) · [app-ci](.github/workflows/app-ci.yml) |
-| Builds reprodutíveis | Edge e MCP administrativo recompilados com SHA-256 idêntico | [Revisão de prontidão](server/docs/history/reports/2026-10-01-deploy-readiness.md#evidence-completed-in-this-review) |
+| Contexto longo, Gemma 4 12B QAT | Retenção **12/12** com cerca de 470k tokens no degrau de 512k (YaRN sobre os 256k do treino), com 10,6 GiB de VRAM; **59/60** até 240k na janela de 256k | [Promoção de modelos](server/docs/MODEL_PROMOTION.md#roster-changes-from-the-night-of-2026-12-09) · [Elenco final](server/docs/history/reports/FINAL-ROSTER-20260825.md#retention-up-the-ramp) |
+| Decode | Um runtime para os três modelos: **65,5 tok/s** no Gemma e **80,6 tok/s** no gpt-oss com 16k ocupados; **35 tok/s** (UD-IQ1_M) e **28 tok/s** (UD-IQ3_XXS) no Qwen 4 em 32k e 128k, com parte dos especialistas na CPU | [Promoção de modelos](server/docs/MODEL_PROMOTION.md#roster-changes-from-the-night-of-2026-12-09) |
+| Contratos | Ferramentas **9/9** no Gemma e em cada arquivo do Qwen 4 e **8/9** no gpt-oss (a única falha vem do template do GGUF e some pelo edge); entrada de imagem e saída com JSON schema passam nos três | [Promoção de modelos](server/docs/MODEL_PROMOTION.md#roster-changes-from-the-night-of-2026-12-09) |
+| Custo do edge | p95 de **18,2 ms** em 30 pares de requisições curtas e quentes, contra um limite de 50 ms; diferença de vazão de −0,085%, dentro do ruído | [Revisão de prontidão](server/docs/history/reports/2026-10-01-deploy-readiness.md#evidence-completed-in-this-review) |
+| Testes (09/12/2026) | Servidor: **911** testes e subtestes Go no Windows, o detector de corrida no Linux, os autotestes em PowerShell no pwsh e no Windows PowerShell 5.1. App: **569** testes, inclusive os de motores e de permissões, rodando contra o `mock-llm` com os motores presos instalados; `clippy -D warnings`, `rustfmt`, `cargo-deny` | [server-ci](.github/workflows/server-ci.yml) · [app-ci](.github/workflows/app-ci.yml) |
+| Elencos anteriores (aposentados) | Qwen3.6 35B-A3B: **120/120** verificações até 240k tokens, a 50,4 e 32,9 tok/s; o Codex corrigindo um teste Go em **114 s** no perfil de outubro; 27 e 28 verificações de contrato de protocolo; builds reprodutíveis do edge | [Índice de evidências](docs/EVIDENCE.pt-BR.md#elencos-anteriores-aposentados) |
 
 ## O servidor
 
@@ -294,8 +291,9 @@ O modelo completo e como reportar um problema em particular: [SECURITY.md](SECUR
 O que falta:
 
 - **A qualificação e a publicação dos artefatos de produção** no armazenamento protegido. Hoje o elenco roda no deploy canary.
-- **A rodada ao vivo do app no runtime `b13042-mix`**, pelo edge, nos três modelos. Ela espera o deploy; depois dela, o Gemma pode voltar a `enabled`, e as ferramentas podem ligar no Qwen 4 e no gpt-oss.
-- Só Windows, e a interface do app é em português.
+- **A rodada ao vivo do app no runtime `b13042-mix`**, instalado em 09/12/2026, pelo edge, nos três modelos e no contrato do Uncensored. Depois dela, o Gemma pode voltar a `enabled`, e as ferramentas podem ligar no Qwen 4 e no gpt-oss.
+- O que foi medido mas não entrou no deploy: o MTP do Qwen 4, um teto de admissão mais alto, os perfis "dedicados" ([Measured, not deployed](server/docs/experimental/MEASURED-NOT-DEPLOYED.md), em inglês).
+- Só Windows, na placa AMD de referência, e a interface do app é em português.
 
 O dono dispensou de forma explícita o soak de 72 horas na revisão de outubro. Ele fica registrado como `waived` (dispensado), não como evidência de estabilidade prolongada. Veja [Promoção de modelos](server/docs/MODEL_PROMOTION.md).
 
@@ -312,17 +310,18 @@ O runtime é preso pelo SHA-256 medido, não pelo nome da pasta, porque os nomes
 
 ## Primeiros passos
 
+**Para instalar e usar o Local AI, siga o [guia de instalação](docs/guide/INSTALL.pt-BR.md)**, depois o [Usar](docs/guide/USE.pt-BR.md) e os [Problemas comuns](docs/guide/TROUBLESHOOTING.pt-BR.md). Esta seção é para compilar e testar a partir do código.
+
 ### Pré-requisitos
 
 | Precisa de | Para |
 |---|---|
 | Windows 11 e PowerShell 5.1 ou mais novo (o WebView2 já vem no Windows 11) | tudo |
 | Go 1.26.11 ou mais novo (o [`server/go.mod`](server/go.mod) fixa o piso; o CI tira a versão dele) | o servidor |
-| Uma GPU AMD com um build ROCm do `llama-server`, e o `llama-swap`, instalados como artefatos presos e conferidos por hash | servir modelos ([Runbook](server/docs/RUNBOOK.md#2-install-pinned-artifacts)) |
+| Uma GPU AMD da linha Radeon RX 9070 (16 GB); o `Get-V2Prerequisites.ps1` baixa o runtime ROCm preso, o `llama-swap` e os modelos, cada um conferido pelo SHA-256 | servir modelos ([Instalar](docs/guide/INSTALL.pt-BR.md#o-servidor)) |
 | Node.js 20.19 ou mais novo | só o lint e os testes de DOM da página do monitor |
 | Rust 1.88 ou mais novo, alvo MSVC | o app |
 | Node.js 22+; depois, o app instala os motores presos (o OpenCode e os adaptadores ACP do Claude e do Codex, [`app/ferramentas/`](app/ferramentas)) em Configurações → Modelos e agentes | o modo agente |
-| OpenCode no `PATH` | o motor OpenCode |
 
 ### Servidor: compilar e testar
 
@@ -361,9 +360,11 @@ Os scripts mostram antes o que vão fazer; mudar algo é sempre uma chamada sepa
 .\scripts\v2\New-V2Config.ps1 -Environment Canary -Apply
 ```
 
+A primeira instalação inteira, com os downloads e as aprovações, está [passo a passo no guia de instalação](docs/guide/INSTALL.pt-BR.md#o-servidor).
+
 ### App: instalar
 
-As versões do app têm a tag `app-v*`; os instaladores 1.0.0 e 1.0.1, de antes da troca de nome, continuam na [página de versões do IA_SH_2](https://github.com/Sitr3n01/IA_SH_2/releases). Confira o instalador com o `SHA256SUMS`. Ele é por usuário (sem administrador), não é assinado e traz o app e a ponte da memória. O chat e o agente precisam do servidor instalado em `C:\IA\local-ai-v2`; sem ele, o app abre e avisa que o servidor está parado.
+Baixe o instalador nos [releases](https://github.com/Sitr3n01/Local_AI/releases) (tags `app-v*`, a partir da 1.1.0; os instaladores 1.0.x, de antes da troca de nome, continuam na [página de versões do IA_SH_2](https://github.com/Sitr3n01/IA_SH_2/releases)). O CI gera o instalador a partir da tag, com o `tauri-cli` preso, e atesta a proveniência; confira com o `SHA256SUMS`. Ele é por usuário (sem administrador), não é assinado e traz o app e a ponte da memória; os motores do agente se instalam pelo app. O chat e o agente precisam do servidor instalado em `C:\IA\local-ai-v2`; sem ele, o app abre e avisa que o servidor está parado.
 
 **Pastas de dados.** Configurações, conversas, memória e preferências ficam em `%APPDATA%\app.local-ai.desktop`, e os dados do WebView2 (as conversas do Llama Chat) em `%LOCALAPPDATA%\app.local-ai.desktop`. Na primeira abertura, o app renomeia as pastas do nome antigo (`%APPDATA%\IA_SH_2` e `%LOCALAPPDATA%\app.ia-sh-2.desktop`); se o IA_SH_2 antigo ainda estiver aberto, ele avisa e fecha.
 
@@ -384,7 +385,7 @@ cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 $env:IA_SH_DEMO = '1'; cargo run -p desktop
-.\scripts\instalador.ps1            # instalador NSIS, precisa do tauri-cli 2
+.\scripts\instalador.ps1            # instalador NSIS, precisa do tauri-cli 2.13.0
 ```
 
 Sem o Tauri, a interface abre no navegador: `python -I -m http.server 8766 --bind 127.0.0.1 --directory apps/desktop/ui`, dentro de `app/` (ela cai nos dados de demonstração).
@@ -405,10 +406,11 @@ Sem o Tauri, a interface abre no navegador: `python -I -m http.server 8766 --bin
 
 ## Versões
 
-As versões do servidor têm a tag `server-v*` e levam os binários Windows, um SBOM e o `SHA256SUMS`; as anteriores mantêm as tags `v2.0.0-canary.N`. As do app têm a tag `app-v*`.
+As versões do servidor têm a tag `server-v*` e levam os binários Windows, um SBOM e o `SHA256SUMS`; as anteriores mantêm as tags `v2.0.0-canary.N`. As do app têm a tag `app-v*` e levam o instalador, o `SHA256SUMS` e um atestado de proveniência do build. Os dados brutos dos benchmarks são o [release de evidências](https://github.com/Sitr3n01/Local_AI/releases/tag/evidence-2026-12).
 
 | Versão do app | Data | O que mudou |
 |---|---|---|
+| [1.1.0](https://github.com/Sitr3n01/Local_AI/releases/tag/app-v1.1.0) | 09/12/2026 | O lançamento: os motores do agente se instalam pelo app, sem lembretes de configuração no início, sem o Hermes, o `local-ai.exe` com um desinstalador que desliga a abertura com o Windows, os clientes do servidor só no loopback, e o app agora mora neste repositório. |
 | [1.0.1](https://github.com/Sitr3n01/IA_SH_2/releases/tag/v1.0.1) | 07/12/2026 | O ícone do app fica nítido nos tamanhos pequenos: de 16 a 48 px só a cabeça, e a janela e a bandeja pedem ao Windows o quadro da escala da tela. |
 | [1.0.0](https://github.com/Sitr3n01/IA_SH_2/releases/tag/v1.0.0) | 07/12/2026 | Primeira versão pública: o chat pelo Llama Chat, os agentes pelo ACP, a memória com concessão, a bandeja, o painel do servidor, o diagnóstico e o instalador NSIS por usuário. |
 
@@ -455,6 +457,12 @@ app/
 
 ## Documentação
 
+| Guias | Conteúdo |
+|---|---|
+| [Instalar](docs/guide/INSTALL.pt-BR.md) · [Usar](docs/guide/USE.pt-BR.md) · [Problemas comuns](docs/guide/TROUBLESHOOTING.pt-BR.md) | O servidor e o app, passo a passo, para quem chega agora (também em inglês) |
+| [Evidências](docs/EVIDENCE.pt-BR.md) | Cada número publicado, a data, a fonte e os dados brutos |
+| [docs/README.md](docs/README.md) | Onde está cada coisa: atual, experimental e histórico (em inglês) |
+
 | Servidor (inglês) | Conteúdo |
 |---|---|
 | [Architecture](server/docs/ARCHITECTURE.md) | Contratos dos componentes, máquina de estados, comportamento em falha, invariantes da arquitetura |
@@ -466,16 +474,17 @@ app/
 | [Monitor](server/docs/MONITOR.md) | O que o monitor mostra, de onde vem cada número e os controles dele |
 | [Claude Desktop](server/docs/CLAUDE_DESKTOP.md) | O contrato do Claude Desktop como cliente de inferência de terceiros; a instância local ao lado da conectada |
 | [ADRs](server/docs/adr/README.md) | Registros de decisão de arquitetura, com índice e o vocabulário de status |
-| [Reports](server/docs/history/reports/) | Validações do canary, campanhas de qualificação, auditorias e revisões de prontidão |
+| [Experimental](server/docs/experimental/MEASURED-NOT-DEPLOYED.md) | Medido mas fora do deploy: MTP, o teto real de VRAM, os perfis dedicados |
+| [History](server/docs/history/reports/) | Validações do canary, campanhas de qualificação, auditorias e revisões de prontidão, com data |
 | [docs/README.md](server/docs/README.md) | O índice de tudo em `server/docs/` |
 
 | App (português) | Conteúdo |
 |---|---|
 | [Arquitetura](app/docs/ARQUITETURA.md) | Decisões e arquitetura |
-| [Guia](app/docs/GUIA.md) · [Instalação](app/docs/INSTALACAO.md) | Uso, solução de problemas, instalação e atualização |
+| [Instalação](app/docs/INSTALACAO.md) | Compilar a partir do código: instalação de desenvolvimento, voltar à anterior, o instalador |
 | [Design Ahri](app/design/ahri/README.md) | A interface Ahri, cada refino aprovado e a captura dele |
-| [Resultados](app/docs/historico/RESULTADOS-FASE-3.md) | As rodadas ao vivo contra modelos reais |
-| [docs/README.md](app/docs/README.md) | O índice de tudo em `app/docs/`: referência, resultados e roteiros internos |
+| [Histórico](app/docs/historico/) | Os resultados de cada fase, inclusive as rodadas ao vivo contra modelos reais |
+| [docs/README.md](app/docs/README.md) | O índice de tudo em `app/docs/`: atual e histórico |
 
 ## Como foi feito
 

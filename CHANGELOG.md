@@ -7,6 +7,14 @@ Each part keeps its own changelog, with its own versions and tags:
 
 This file records what changes the repository as a whole.
 
+## 2026-12-09: the launch
+
+- Guides for someone new to the project, in English and Portuguese: [install](docs/guide/INSTALL.md) the server and the app, [use](docs/guide/USE.md) them, and [troubleshoot](docs/guide/TROUBLESHOOTING.md). The server's first installation is scripted end to end, downloads included (`Get-V2Prerequisites.ps1`).
+- [docs/EVIDENCE.md](docs/EVIDENCE.md) lists every published figure with its date, its source and its raw data, now the `evidence-2026-12` release archive. The README's results lead with the current roster.
+- The documentation of both parts is split into current, experimental and history, indexed in [docs/README.md](docs/README.md).
+- CI: the app's engine tests run with the pinned engines installed instead of skipping; the PowerShell self-tests also run under Windows PowerShell 5.1; a link and anchor check and the binary gate cover the whole repository; `cargo-deny`; an app release workflow with build provenance. The Cargo and npm dependency advisories are fixed.
+- The app 1.1.0 and the server's `2.0.0-canary.2`, each with its own changelog.
+
 ## 2026-12-09: what belongs to one machine leaves the repository
 
 - `AGENTS.md` and `CLAUDE.md` (root, `app/`, `server/`) and `.claude/launch.json` are no longer versioned: they are instructions and settings for one workstation, and the root `.gitignore` now keeps them, editor folders, local environment files, logs and local databases out. What a contributor needs from them is in `CONTRIBUTING.md`.

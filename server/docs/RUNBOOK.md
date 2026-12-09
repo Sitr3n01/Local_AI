@@ -1,6 +1,6 @@
 # Operations runbook
 
-All commands below assume PowerShell in `C:\IA\local-llama`. Scripts are non-destructive by default. `-Apply`, `-Run`, starting tasks, firewall changes, ACL changes, and log deletion are explicit operator actions. Preview firewall targets with `scripts\v2\Set-V2Firewall.ps1` and ACL targets with `scripts\v2\Set-V2Acl.ps1`; apply either only from an elevated PowerShell with `-Apply`.
+All commands below assume PowerShell in the repository's `server/` folder. A first installation, end to end, is the [installation guide](../../docs/guide/INSTALL.md); this runbook is the reference for each step and for updates. Scripts are non-destructive by default. `-Apply`, `-Run`, starting tasks, firewall changes, ACL changes, and log deletion are explicit operator actions. Preview firewall targets with `scripts\v2\Set-V2Firewall.ps1` and ACL targets with `scripts\v2\Set-V2Acl.ps1`; apply either only from an elevated PowerShell with `-Apply`.
 
 ## 1. Preflight
 
@@ -13,7 +13,6 @@ git status --short
 
 The installation check is expected to report missing v2 files before the first deployment. It must not report model/runtime hash mismatches or non-loopback listeners.
 
-Do not clean or reset the dirty v1 panel file. Preserve it independently before any later v1 archival.
 
 ## 2. Install pinned artifacts
 
@@ -208,7 +207,7 @@ invoke it only when the user explicitly asks to use or consult the local
 model.
 
 Close the harness applications that will be changed. Run preview and apply as
-the normal `Sitr3n` user, not from an elevated account: encrypted backups use
+your normal user, not from an elevated account: encrypted backups use
 DPAPI `CurrentUser`. With no `-Clients`, the script changes only detected
 clients. To require a specific subset, pass the same explicit list to both
 commands, choosing only installed clients:
@@ -351,8 +350,8 @@ preview the exact targets before any ACL mutation:
 
 The policy removes inherited access from every item under the exact
 `C:\IA\local-ai-v2` root, assigns ownership to the built-in Administrators
-group, grants `Sitr3n` read/execute access to the installation, and grants that
-user `Modify` only under `state` and `logs`. `Administrators` and `SYSTEM`
+group, grants the serving user (the account the serving tasks run as) read/execute
+access to the installation, and grants that user `Modify` only under `state` and `logs`. `Administrators` and `SYSTEM`
 retain `FullControl` for elevated recovery. Reparse points, relative paths,
 filesystem roots, and any root other than `C:\IA\local-ai-v2` are rejected.
 

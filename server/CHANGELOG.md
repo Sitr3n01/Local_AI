@@ -251,6 +251,12 @@ pre-releases (`2.0.0-canary.N`).
 
 ### Fixed
 
+- `Set-V2Acl.ps1` no longer names one user: the serving user it grants the
+  installation to is the account the serving tasks run as (the user who
+  registered them), or the current user before the tasks exist, and an explicit
+  `-ServingUser` must be that same account. On any machine but the original one,
+  the deployment would have tried to grant access to an account that does not
+  exist.
 - `TestRepositoryManifestExposesCanaryModels` listed four canary models while
   the manifest had five since the Eigent roster (dfa7668); it now lists the ten
   current ones in manifest order.

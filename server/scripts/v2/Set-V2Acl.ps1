@@ -1,7 +1,8 @@
 [CmdletBinding(DefaultParameterSetName = 'Preview')]
 param(
     [string]$InstallRoot = 'C:\IA\local-ai-v2',
-    [string]$ServingUser = "$env:COMPUTERNAME\Sitr3n",
+    # The account that serves: by default the one the serving tasks run as.
+    [string]$ServingUser = '',
 
     [Parameter(ParameterSetName = 'Audit')]
     [switch]$Audit,
@@ -325,11 +326,25 @@ foreach ($requiredName in $requiredDirectoryNames) {
     }
 }
 
+# The serving account is the one the serving tasks run as: Install-V2ScheduledTasks
+# registers them, limited and interactive, for the user who installs. Before they
+# exist, it is the current user. An explicit -ServingUser must be that same account,
+# so the ACL can never grant the installation to anyone the tasks do not run as.
+function Get-V2ServingAccount {
+    foreach ($taskName in 'CIA Local AI v2 Canary Edge', 'CIA Local AI v2 Final Edge') {
+        $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+        if ($null -ne $task -and -not [string]::IsNullOrWhiteSpace([string]$task.Principal.UserId)) {
+            return [string]$task.Principal.UserId
+        }
+    }
+    return "$env:USERDOMAIN\$env:USERNAME"
+}
+$expectedServingUser = Get-V2ServingAccount
+if ([string]::IsNullOrWhiteSpace($ServingUser)) { $ServingUser = $expectedServingUser }
 $servingUserSid = Resolve-PrincipalSid -Account $ServingUser
-$expectedServingUser = "$env:COMPUTERNAME\Sitr3n"
 $expectedServingUserSid = Resolve-PrincipalSid -Account $expectedServingUser
 if ($servingUserSid.Value -ne $expectedServingUserSid.Value) {
-    throw "ServingUser must resolve to the dedicated local account '$expectedServingUser'."
+    throw "ServingUser must resolve to the account the serving tasks run as, '$expectedServingUser'."
 }
 $administratorsSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
 $systemSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-18')
