@@ -133,7 +133,7 @@ The [runbook](../../server/docs/RUNBOOK.md) explains each step in depth, the upd
    The installer is not code-signed, so Windows SmartScreen may warn on first run ("More info" → "Run anyway"). Its build provenance is attested on GitHub.
 2. Install. It is per user (no administrator) and goes to `%LOCALAPPDATA%\Local AI`.
 3. Open **Local AI**. The interface is in Portuguese. With **Iniciar o servidor junto** (start the server with the app) on, the default, it starts the server's tasks; chat works as soon as the server answers.
-4. For agent mode, open **Configurações → Modelos e agentes** (Settings → Models and agents) and select **Instalar** (install) on **Motores do agente** (agent engines). The app installs the pinned OpenCode and the Claude and Codex adapters (about 1 GB from npm; Node.js 22 must be on `PATH`).
+4. For agent mode, open **Configurações → Modelos e agentes** (Settings → Models and agents) and select **Instalar** (install) on **Motores do agente** (agent engines). The app installs the pinned OpenCode and the Claude and Codex adapters (about 1.3 GB from npm; Node.js 22 must be on `PATH`).
 5. Optional: **Configurações → Preferências → Abrir o Local AI com o Windows** (open with Windows) puts the app in the tray at logon, in place of the server's own startup entry.
 
 Your conversations, memory and settings live in `%APPDATA%\app.local-ai.desktop`; uninstalling the app keeps them.

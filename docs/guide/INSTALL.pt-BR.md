@@ -133,7 +133,7 @@ O [runbook](../../server/docs/RUNBOOK.md) (em inglês) explica cada passo a fund
    O instalador não tem assinatura de código, então o SmartScreen do Windows pode avisar na primeira vez ("Mais informações" → "Executar assim mesmo"). A proveniência do build fica atestada no GitHub.
 2. Instale. É por usuário (sem administrador) e vai para `%LOCALAPPDATA%\Local AI`.
 3. Abra o **Local AI**. Com **Iniciar o servidor junto** ligado (o padrão), ele sobe as tarefas do servidor; o chat funciona assim que o servidor responde.
-4. Para o modo agente, abra **Configurações → Modelos e agentes** e toque em **Instalar** em **Motores do agente**. O app instala o OpenCode e os adaptadores do Claude e do Codex nas versões presas (cerca de 1 GB do npm; o Node.js 22 precisa estar no `PATH`).
+4. Para o modo agente, abra **Configurações → Modelos e agentes** e toque em **Instalar** em **Motores do agente**. O app instala o OpenCode e os adaptadores do Claude e do Codex nas versões presas (cerca de 1,3 GB do npm; o Node.js 22 precisa estar no `PATH`).
 5. Opcional: **Configurações → Preferências → Abrir o Local AI com o Windows** põe o app na bandeja no logon, no lugar da entrada de inicialização do próprio servidor.
 
 As conversas, a memória e as configurações ficam em `%APPDATA%\app.local-ai.desktop`; desinstalar o app não as apaga.
