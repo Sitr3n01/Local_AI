@@ -20,7 +20,7 @@ The validation night of the definitive roster (below) ran outside the edge, on
 `llama-server` directly with the router's own arguments, because the roster
 deployment needs an elevated shell. The project owner approved its proposals;
 this change applies them. Evidence: the app's
-[`RESULTADOS-FASE-3.md`](../../app/docs/RESULTADOS-FASE-3.md), section "Noite 3".
+[`RESULTADOS-FASE-3.md`](../../app/docs/historico/RESULTADOS-FASE-3.md), section "Noite 3".
 
 - **One runtime for the three models.** Gemma and gpt-oss move to
   `amd-rocm-b13042-mix`, where the Qwen 4 already runs. On the same night and
@@ -130,8 +130,8 @@ capabilities still record the evidence of each profile.
   roster (on 2026-12-09 Coding-Monkey was retired; see above).
 
 The measurements are in the app's
-[`RESULTADOS-FASE-3.md`](../../app/docs/RESULTADOS-FASE-3.md) and
-[`RESULTADOS-G1-20261203.md`](../../app/docs/RESULTADOS-G1-20261203.md).
+[`RESULTADOS-FASE-3.md`](../../app/docs/historico/RESULTADOS-FASE-3.md) and
+[`RESULTADOS-G1-20261203.md`](../../app/docs/historico/RESULTADOS-G1-20261203.md).
 
 ## Definitive roster and acceptance decision (2026-10-01)
 

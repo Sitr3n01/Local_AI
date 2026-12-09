@@ -54,7 +54,7 @@
   function requestList() {
     if (snap() && Array.isArray(snap().requests)) return snap().requests;
     const recent = (detail && detail.inference && detail.inference.recent) || [];
-    return recent.map(r => ({ ...r, via: "edge", source_label: "IA Local" }));
+    return recent.map(r => ({ ...r, via: "edge", source_label: "Local AI" }));
   }
   function lens() {
     const view = detail && detail.view;
@@ -166,7 +166,7 @@
     const row = r => el("tr", { "data-failed": String(isNum(r.status) && r.status >= 400) },
       el("td", { text: time(r.started_at) }),
       el("td", { class: "srv-col-model", title: r.model || "", text: r.model ? displayName(r.model) : "–" }),
-      el("td", { text: r.source_label || (r.via === "edge" ? "IA Local" : "–") }),
+      el("td", { text: r.source_label || (r.via === "edge" ? "Local AI" : "–") }),
       el("td", { text: isNum(r.status) ? String(r.status) : r.finish || "–" }),
       el("td", { class: "n", text: tokens(r.prompt_tokens) }),
       el("td", { class: "n", text: tokens(r.cached_tokens) }),
@@ -231,7 +231,7 @@
       ...view.advisories.map(a => el("li", null, el("strong", { text: a.title }), a.detail ? el("span", { text: a.detail }) : null)))));
 
     const sources = (snap() && snap().sources) || [];
-    if (sources.length) blocks.push(section("Outras ferramentas com modelo", hint("fora do IA Local"), el("ul", { class: "srv-rows" }, ...sources.map(source => {
+    if (sources.length) blocks.push(section("Outras ferramentas com modelo", hint("fora do Local AI"), el("ul", { class: "srv-rows" }, ...sources.map(source => {
       const models = [...(source.models || []).map(m => m.id + " (carregado)"), ...(source.library || []).map(m => m.id)];
       return el("li", { class: "mem-item" }, el("div", { class: "mem-item__main" },
         el("span", { class: "mem-item__title", text: source.label || source.kind || "Ferramenta" }),
@@ -288,7 +288,7 @@
     const view = detail.view;
     if (!view.online) { panels.models.replaceChildren(empty("O servidor está desligado: os modelos aparecem quando ele voltar.")); return; }
     const focus = picked && viewModel(picked) ? picked : (lens() || {}).id;
-    const list = el("ul", { class: "srv-model-list", "aria-label": "Modelos do IA Local" }, ...view.models.map(model => {
+    const list = el("ul", { class: "srv-model-list", "aria-label": "Modelos do servidor" }, ...view.models.map(model => {
       const verdict = fit(model);
       const button = el("button", { type: "button", class: "server-model srv-model", "aria-pressed": String(model.id === focus), "data-key": "model-" + model.id },
         el("span", { class: "server-model__top" }, el("span", { class: "server-model__name", text: displayName(model.id) }), tag(verdict)),
@@ -329,7 +329,7 @@
       ["Cache", tokens(sum("cached_tokens"))], ["Saída", tokens(sum("output_tokens"))],
       ["Leitura média", isNum(mean("prompt_tokens_per_second")) ? whole(mean("prompt_tokens_per_second")) + " tok/s" : "–"],
       ["Geração média", isNum(mean("decode_tokens_per_second")) ? one(mean("decode_tokens_per_second")) + " tok/s" : "–"]];
-    const filters = [["all", "Todas"], ["edge", "IA Local"], ["external", "Externas"], ["failed", "Falhas"]];
+    const filters = [["all", "Todas"], ["edge", "Local AI"], ["external", "Externas"], ["failed", "Falhas"]];
     const chips = el("div", { class: "mem-tabs srv-filters", role: "group", "aria-label": "Filtrar requisições" }, ...filters.map(([key, label]) => {
       const chip = el("button", { type: "button", class: "pg-chip mem-tab", "aria-pressed": String(filter === key), "data-key": "filter-" + key, text: label });
       chip.addEventListener("click", () => { filter = key; render(); });

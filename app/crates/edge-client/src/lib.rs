@@ -288,7 +288,7 @@ impl EdgeClient {
     /// Em endereços de loopback o proxy do sistema é ignorado. O status é lido na
     /// porta seguinte à da API; use [`with_status_url`](Self::with_status_url) para mudar.
     pub fn new(base_url: &str, api_key: Option<String>) -> Result<Self> {
-        let base_url = parse_url(base_url)?;
+        let base_url = loopback_url(base_url)?;
         let mut status_url = base_url.clone();
         if let Some(port) = base_url.port_or_known_default() {
             let _ = status_url.set_port(Some(port.saturating_add(1)));
@@ -298,23 +298,17 @@ impl EdgeClient {
             "x-cia-client",
             reqwest::header::HeaderValue::from_static(CLIENT_LABEL),
         );
-        let mut builder = Client::builder()
+        // só loopback (veja `loopback_url`): nada de proxy entre o app e o servidor
+        let builder = Client::builder()
             .connect_timeout(Duration::from_secs(3))
-            .default_headers(headers);
-        if is_loopback(&base_url) {
-            builder = builder.no_proxy();
-        }
+            .default_headers(headers)
+            .no_proxy();
         Ok(Self {
             http: builder.build()?,
             base_url,
             status_url,
             api_key: api_key.filter(|k| !k.is_empty()),
         })
-    }
-
-    /// Cria o cliente buscando a chave numa [`CredentialSource`].
-    pub fn with_credentials(base_url: &str, source: &dyn CredentialSource) -> Result<Self> {
-        Self::new(base_url, source.api_key()?)
     }
 
     /// Raiz do plano de controle (status e telemetria), sem a barra final.
@@ -329,7 +323,7 @@ impl EdgeClient {
 
     /// Define a raiz do plano de controle, de onde sai `/api/v1/status`.
     pub fn with_status_url(mut self, status_url: &str) -> Result<Self> {
-        self.status_url = parse_url(status_url)?;
+        self.status_url = loopback_url(status_url)?;
         Ok(self)
     }
 
@@ -584,6 +578,19 @@ fn context_event(resp: &Response) -> Option<ChatEvent> {
     })
 }
 
+/// Um endereço do servidor local: o app só fala com o edge e o monitor no loopback
+/// (127.0.0.0/8, `::1` ou `localhost`). Qualquer outro host é recusado antes de abrir conexão,
+/// para a chave do edge nunca sair da máquina.
+fn loopback_url(raw: &str) -> Result<Url> {
+    let url = parse_url(raw)?;
+    if !is_loopback(&url) {
+        return Err(EdgeError::Protocol(
+            "o servidor local só é aceito no loopback (127.0.0.1, ::1 ou localhost)".into(),
+        ));
+    }
+    Ok(url)
+}
+
 fn is_loopback(url: &Url) -> bool {
     match url.host_str() {
         Some("localhost") => true,
@@ -764,6 +771,36 @@ fn events(resp: Response) -> impl Stream<Item = Result<ChatEvent>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn so_o_loopback_e_aceito_como_servidor_local() {
+        for ok in [
+            "http://127.0.0.1:18090",
+            "http://127.0.0.2:18090/",
+            "http://localhost:18090",
+            "http://[::1]:18090",
+        ] {
+            assert!(EdgeClient::new(ok, Some("k".into())).is_ok(), "{ok}");
+            assert!(telemetry::MonitorClient::new(ok).is_ok(), "{ok}");
+        }
+        for bad in [
+            "http://192.168.0.10:18090",
+            "https://example.com",
+            "http://10.0.0.1:18090",
+            "http://0.0.0.0:18090",
+        ] {
+            let err = EdgeClient::new(bad, Some("k".into()))
+                .err()
+                .map(|e| e.to_string());
+            assert!(
+                err.as_deref().is_some_and(|e| e.contains("loopback")),
+                "{bad}: {err:?}"
+            );
+            assert!(telemetry::MonitorClient::new(bad).is_err(), "{bad}");
+            let client = EdgeClient::new("http://127.0.0.1:18090", None).unwrap();
+            assert!(client.with_status_url(bad).is_err(), "{bad}");
+        }
+    }
 
     #[test]
     fn modelo_do_servidor_novo_traz_nome_contexto_e_capacidades() {

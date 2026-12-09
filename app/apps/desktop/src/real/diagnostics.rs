@@ -20,7 +20,6 @@ pub(super) struct Inputs<'a> {
     pub keys: [bool; 2],
     pub central_mcp: Option<&'a Path>,
     pub workdir: Option<&'a Path>,
-    pub tools_dir: &'a Path,
 }
 
 fn item(id: &str, label: &str, ok: bool, detail: String, agent_only: bool) -> DiagnosticItem {
@@ -34,21 +33,16 @@ fn item(id: &str, label: &str, ok: bool, detail: String, agent_only: bool) -> Di
     }
 }
 
-/// O comando que instala os adaptadores presos: o script do repositório, quando a pasta
-/// `.tools` mora nele.
-/// Fora do repositório (o app instalado procura em `tools`, na pasta de dados), o comando roda na
-/// pasta do repositório e instala onde o app procura.
-fn tools_command(tools_dir: &Path) -> String {
-    match tools_dir
-        .parent()
-        .map(|repo| repo.join(r"scripts\instalar-ferramentas.ps1"))
-        .filter(|s| s.is_file())
-    {
-        Some(script) => format!("& \"{}\"", script.display()),
-        None => format!(
-            ".\\scripts\\instalar-ferramentas.ps1 -Destino \"{}\"",
-            tools_dir.display()
-        ),
+/// O pacote do OpenCode em `ferramentas/package.json`.
+const OPENCODE_PACKAGE: &str = "opencode-ai";
+
+/// O nome do motor de um pacote preso, para o diagnóstico.
+fn engine_name(package: &str) -> &str {
+    match package {
+        OPENCODE_PACKAGE => "OpenCode",
+        "@agentclientprotocol/claude-agent-acp" => "Claude",
+        "@agentclientprotocol/codex-acp" => "Codex",
+        other => other.rsplit('/').next().unwrap_or(other),
     }
 }
 
@@ -105,7 +99,7 @@ pub(super) fn items(input: &Inputs<'_>) -> Vec<DiagnosticItem> {
             "Servidor de IA",
             false,
             format!(
-                "Não encontrado em {}. Instale o IA Local para usar o app.",
+                "Não encontrado em {}. O guia de instalação do Local AI mostra como instalar o servidor.",
                 Installation::DEFAULT_ROOT
             ),
             false,
@@ -155,55 +149,54 @@ pub(super) fn items(input: &Inputs<'_>) -> Vec<DiagnosticItem> {
         },
         true,
     ));
-    let mut opencode = item(
-        "opencode",
-        "OpenCode",
-        facts.opencode.is_some(),
-        match &facts.opencode {
-            Some(path) => format!("Encontrado em {}.", path.display()),
-            None => "Não encontrado no PATH nem no npm global.".into(),
-        },
-        true,
-    );
-    if facts.opencode.is_none() {
-        opencode.fix = Some(DiagnosticFix::Command {
-            command: "npm install -g opencode-ai".into(),
-        });
-    }
-    out.push(opencode);
+    // O OpenCode vale de onde vier (a versão presa, o PATH ou o npm global); os adaptadores do
+    // Claude e do Codex, só na pasta de ferramentas e na versão presa.
     let off: Vec<String> = facts
         .adapters
         .iter()
-        .filter(|a| a.found.as_deref() != Some(a.pinned.as_str()))
+        .filter(|a| {
+            if a.package == OPENCODE_PACKAGE {
+                facts.opencode.is_none()
+            } else {
+                a.found.as_deref() != Some(a.pinned.as_str())
+            }
+        })
         .map(|a| {
-            let name = a.package.rsplit('/').next().unwrap_or(&a.package);
+            let name = engine_name(&a.package);
             match &a.found {
                 Some(found) => format!("{name} {found} (a presa é {})", a.pinned),
                 None => format!("{name} {}", a.pinned),
             }
         })
         .collect();
-    let mut adapters = item(
-        "adapters",
-        "Adaptadores do Claude e do Codex",
+    let mut engines = item(
+        "engines",
+        "Motores do agente",
         off.is_empty() && !facts.adapters.is_empty(),
         if off.is_empty() {
-            let versions: Vec<String> = facts.adapters.iter().map(|a| a.pinned.clone()).collect();
-            format!("Nas versões presas ({}).", versions.join(" e "))
+            let versions: Vec<String> = facts
+                .adapters
+                .iter()
+                .map(|a| format!("{} {}", engine_name(&a.package), a.pinned))
+                .collect();
+            format!("{}, nas versões presas.", versions.join(", "))
+        } else if node_ok {
+            format!(
+                "Faltam ou estão em outra versão: {}. Instalar baixa as versões presas do npm.",
+                off.join("; ")
+            )
         } else {
             format!(
-                "Faltam ou estão em outra versão na pasta .tools: {}. O comando, rodado na pasta app do repositório do Local AI, instala as versões presas, baixando do npm.",
+                "Faltam: {}. Instale o Node.js primeiro; depois, os motores se instalam por aqui.",
                 off.join("; ")
             )
         },
         true,
     );
-    if !adapters.ok {
-        adapters.fix = Some(DiagnosticFix::Command {
-            command: tools_command(input.tools_dir),
-        });
+    if !engines.ok && node_ok {
+        engines.fix = Some(DiagnosticFix::InstallEngines);
     }
-    out.push(adapters);
+    out.push(engines);
     out.push(item(
         "bridge",
         "Ponte de memória",
@@ -220,7 +213,9 @@ pub(super) fn items(input: &Inputs<'_>) -> Vec<DiagnosticItem> {
         },
         true,
     ));
-    let workdir_ok = input.workdir.is_some_and(Path::is_dir);
+    // Sem pasta padrão nada falta: na primeira rodada sem projeto, o app pergunta onde trabalhar.
+    // Só uma pasta escolhida que sumiu precisa de conserto.
+    let workdir_ok = input.workdir.is_none_or(Path::is_dir);
     let mut workdir = item(
         "workdir",
         "Pasta de trabalho do agente",
@@ -228,7 +223,7 @@ pub(super) fn items(input: &Inputs<'_>) -> Vec<DiagnosticItem> {
         match input.workdir {
             Some(path) if workdir_ok => format!("{}.", path.display()),
             Some(path) => format!("{} não existe mais. Escolha outra.", path.display()),
-            None => "Nenhuma escolhida. Sem ela, o agente só trabalha nos projetos que têm pasta."
+            None => "Nenhuma pasta padrão: na primeira rodada fora de um projeto, o app pergunta onde o agente trabalha."
                 .into(),
         },
         true,
@@ -270,8 +265,16 @@ impl Inner {
             keys: [has(&self.inference_key), has(&self.claude_key)],
             central_mcp: self.central_mcp.as_deref(),
             workdir: settings.agent_workdir.as_deref(),
-            tools_dir: &self.tools_dir,
         })
+    }
+
+    /// Instala os motores do agente na pasta de ferramentas (veja [`crate::system::System`]).
+    pub(super) async fn install_engines(&self) -> Result<(), String> {
+        let system = Arc::clone(&self.system);
+        let tools = self.tools_dir.clone();
+        tokio::task::spawn_blocking(move || system.install_engines(&tools))
+            .await
+            .map_err(|_| "A instalação dos motores não terminou.".to_owned())?
     }
 
     pub(super) async fn startup_state(&self) -> StartupState {
@@ -329,6 +332,11 @@ mod tests {
                     pinned: "2.12.1".into(),
                     found: None,
                 },
+                Adapter {
+                    package: "opencode-ai".into(),
+                    pinned: "1.18.4".into(),
+                    found: None,
+                },
             ],
         }
     }
@@ -343,7 +351,6 @@ mod tests {
 
     #[test]
     fn each_missing_piece_says_what_is_wrong_and_how_to_fix_it() {
-        let dir = tempfile::tempdir().unwrap();
         let facts = facts();
         let view = online(true);
         let list = items(&Inputs {
@@ -351,35 +358,63 @@ mod tests {
             view: &view,
             keys: [true, false],
             central_mcp: Some(Path::new(r"C:\app\central-mcp.exe")),
-            workdir: None,
-            tools_dir: dir.path(),
+            workdir: Some(Path::new(r"C:\nao\existe\mais")),
         });
         let ids: Vec<_> = list.iter().map(|i| i.id.as_str()).collect();
         assert_eq!(
             ids,
             [
-                "server", "tasks", "monitor", "keys", "node", "opencode", "adapters", "bridge",
-                "workdir"
+                "server", "tasks", "monitor", "keys", "node", "engines", "bridge", "workdir"
             ]
         );
         let get = |id: &str| list.iter().find(|i| i.id == id).unwrap();
         assert!(get("server").ok && get("server").detail.contains("respondendo"));
         assert!(!get("keys").ok && get("keys").detail.contains("a do Claude"));
         assert!(!get("keys").agent_only, "sem chave, nem o chat funciona");
-        let adapters = get("adapters");
-        assert!(!adapters.ok && adapters.agent_only);
+        let engines = get("engines");
+        assert!(!engines.ok && engines.agent_only);
         assert!(
-            adapters.detail.contains("codex-acp 2.12.1"),
+            engines.detail.contains("Codex 2.12.1"),
             "{}",
-            adapters.detail
+            engines.detail
         );
-        assert!(matches!(
-            &adapters.fix,
-            Some(DiagnosticFix::Command { command }) if command.contains("instalar-ferramentas.ps1")
-        ));
+        assert!(
+            !engines.detail.contains("OpenCode"),
+            "o OpenCode do npm global vale: {}",
+            engines.detail
+        );
+        assert_eq!(engines.fix, Some(DiagnosticFix::InstallEngines));
+        assert!(!get("workdir").ok, "a pasta escolhida sumiu");
         assert_eq!(get("workdir").fix, Some(DiagnosticFix::PickWorkdir));
         assert!(get("node").ok && get("node").detail.contains("22.14.0"));
-        assert!(get("opencode").fix.is_none());
+    }
+
+    #[test]
+    fn no_default_folder_is_not_a_missing_piece() {
+        let mut facts = facts();
+        for adapter in &mut facts.adapters {
+            adapter.found = Some(adapter.pinned.clone());
+        }
+        let view = online(true);
+        let list = items(&Inputs {
+            facts: &facts,
+            view: &view,
+            keys: [true, true],
+            central_mcp: Some(Path::new(r"C:\app\central-mcp.exe")),
+            workdir: None,
+        });
+        assert!(
+            list.iter().all(|i| i.ok),
+            "uma instalação completa e sem pasta padrão está pronta: {list:?}"
+        );
+        let workdir = list.iter().find(|i| i.id == "workdir").unwrap();
+        assert!(workdir.fix.is_none() && workdir.detail.contains("pergunta"));
+        let engines = list.iter().find(|i| i.id == "engines").unwrap();
+        assert!(
+            engines.detail.contains("OpenCode 1.18.4") && engines.fix.is_none(),
+            "{}",
+            engines.detail
+        );
     }
 
     #[test]
@@ -396,10 +431,14 @@ mod tests {
             keys: [true, true],
             central_mcp: None,
             workdir: Some(dir.path()),
-            tools_dir: dir.path(),
         });
         let server = list.iter().find(|i| i.id == "server").unwrap();
         assert!(!server.ok && server.detail.contains(Installation::DEFAULT_ROOT));
+        assert!(
+            server.detail.contains("guia de instalação"),
+            "{}",
+            server.detail
+        );
         assert!(
             list.iter().all(|i| i.id != "tasks"),
             "sem instalação, não há tarefas a conferir"
@@ -407,10 +446,11 @@ mod tests {
         let node = list.iter().find(|i| i.id == "node").unwrap();
         assert!(!node.ok && node.detail.contains("20.11.0"));
         assert!(list.iter().find(|i| i.id == "workdir").unwrap().ok);
-        assert!(matches!(
-            list.iter().find(|i| i.id == "opencode").unwrap().fix,
-            Some(DiagnosticFix::Command { .. })
-        ));
+        let engines = list.iter().find(|i| i.id == "engines").unwrap();
+        assert!(
+            !engines.ok && engines.fix.is_none(),
+            "sem o Node, instalar falharia: {engines:?}"
+        );
     }
 
     #[test]

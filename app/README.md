@@ -77,7 +77,7 @@ This is the developer guide for `app/`. The overview, the results and the securi
 No test touches the GPU or the real server. Every engine and memory test runs against `mock-llm`, and every memory test uses its own pipe name.
 
 - **Automated:** about 560 tests across the workspace, plus `clippy -D warnings` and `rustfmt`. [app-ci](../.github/workflows/app-ci.yml) runs all three on Windows on every push to `main` and on pull requests. Tests that need `opencode.exe`, the ACP adapters or `central-mcp.exe` skip with a warning when the binary is missing.
-- **Against real models:** a live test (`apps/desktop/src/real/tests_live.rs`, ignored by default, run only by me) drives the real app against the installed server. The latest round, with Gemma 4 12B QAT on chat and agent across all three engines, had **no failures and no security failures**: nothing was written without permission, and no memory reached the model when the grant was denied. Details in [`docs/RESULTADOS-FASE-3.md`](docs/RESULTADOS-FASE-3.md).
+- **Against real models:** a live test (`apps/desktop/src/real/tests_live.rs`, ignored by default, run only by me) drives the real app against the installed server. The latest round, with Gemma 4 12B QAT on chat and agent across all three engines, had **no failures and no security failures**: nothing was written without permission, and no memory reached the model when the grant was denied. Details in [`docs/historico/RESULTADOS-FASE-3.md`](docs/historico/RESULTADOS-FASE-3.md).
 
 ## Install
 
@@ -89,13 +89,13 @@ App releases are tagged `app-v*` on [Local_AI releases](https://github.com/Sitr3
 |---|---|
 | Windows 11 (WebView2 ships with it) | everything |
 | The server ([`../server`](../server)) installed at `C:\IA\local-ai-v2` | chat and agent; without it the app opens and says the server is stopped |
-| Node.js 22+ and the pinned ACP adapters ([`ferramentas/`](ferramentas), `scripts/instalar-ferramentas.ps1`) | the Claude and Codex engines |
+| Node.js 22+; the app then installs the pinned engines (OpenCode and the Claude and Codex ACP adapters, [`ferramentas/`](ferramentas)) from Settings → Models and agents; in the repository, `scripts/instalar-ferramentas.ps1` | agent mode |
 | OpenCode on `PATH` | the OpenCode engine |
 
 **Just looking?** Start it with `IA_SH_DEMO=1` for a demo backend with sample data, no network and nothing written to disk:
 
 ```powershell
-$env:IA_SH_DEMO = '1'; & "$env:LOCALAPPDATA\Local AI\desktop.exe"
+$env:IA_SH_DEMO = '1'; & "$env:LOCALAPPDATA\Local AI\local-ai.exe"
 ```
 
 The path depends on where the installer put the app.

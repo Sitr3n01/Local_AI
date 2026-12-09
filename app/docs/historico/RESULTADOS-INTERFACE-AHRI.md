@@ -18,7 +18,7 @@ A revisão da área de conversa foi salva primeiro no commit local `1b30a6b`, a 
 
 No navegador, os três menus abriram normalmente. Os botões apresentaram fundo e borda transparentes e raio de 0px. Escape devolveu o foco ao seletor; o contorno de foco de teclado permaneceu visível. Os temas claro e escuro foram conferidos e a preferência clara original foi restaurada. `git diff --check` passou. Este ajuste de seletores continua sem novo commit para revisão.
 
-Captura: [seletor aberto sem cápsula](../design/ahri/evidencias/seletores-sem-capsula-claro.jpg). As seções seguintes registram revisões anteriores.
+Captura: [seletor aberto sem cápsula](../../design/ahri/evidencias/seletores-sem-capsula-claro.jpg). As seções seguintes registram revisões anteriores.
 
 ## Revisão atual — conversa sem avatares e resposta sem cartão
 
@@ -30,7 +30,7 @@ O botão de copiar ficou em 28px abaixo da resposta. O marcador Hoje e o aviso r
 
 Conferidos no navegador: resposta com fundo transparente, borda de 0px, sombra e blur ausentes; nenhuma foto ou avatar nas mensagens; envio demonstrativo concluído em streaming; conversa alternativa e página de agente sem falhas. Temas claro/escuro inspecionados e preferência clara restaurada. Console, `node --check apps/desktop/ui/painel.js` e `git diff --check` passaram. Nenhum servidor de IA ou motor real foi chamado. Sem novo commit após a base `1dece1b`.
 
-Capturas: [claro](../design/ahri/evidencias/chat-resposta-livre-claro.jpg) e [escuro](../design/ahri/evidencias/chat-resposta-livre-escuro.jpg). As seções seguintes registram revisões anteriores.
+Capturas: [claro](../../design/ahri/evidencias/chat-resposta-livre-claro.jpg) e [escuro](../../design/ahri/evidencias/chat-resposta-livre-escuro.jpg). As seções seguintes registram revisões anteriores.
 
 ## Versionamento aprovado — 28/11/2026
 
@@ -42,7 +42,7 @@ O dono esclareceu que monocromático descreve a paleta e os destaques do tema, s
 
 Imagem colorida conferida visualmente nos temas claro e escuro; avatar e ancestrais com filtro computado `none`. Menu de modelo aberto apresentou fundo e borda neutros de destaque. Console e `git diff --check` passaram; preferência clara restaurada. A versão corrigida ficou em uma nova aba, preservando a conversa demonstrativa do dono na anterior. Sem novo commit.
 
-Capturas: [claro com imagem colorida](../design/ahri/evidencias/tema-neutro-imagens-coloridas-claro.jpg) e [escuro com menu aberto](../design/ahri/evidencias/tema-neutro-imagens-coloridas-escuro.jpg). As seções seguintes registram revisões anteriores, inclusive a dessaturação que foi desfeita.
+Capturas: [claro com imagem colorida](../../design/ahri/evidencias/tema-neutro-imagens-coloridas-claro.jpg) e [escuro com menu aberto](../../design/ahri/evidencias/tema-neutro-imagens-coloridas-escuro.jpg). As seções seguintes registram revisões anteriores, inclusive a dessaturação que foi desfeita.
 
 ## Revisão atual — temas monocromáticos
 
@@ -52,7 +52,7 @@ Mensagens do usuário usam uma superfície cinza uniforme, substituindo o degrad
 
 No navegador, conversa e menu de modelo não apresentaram cores computadas com canais RGB diferentes em texto, fundo, bordas ou sombras. Temas claro/escuro foram inspecionados visualmente; configurações abriram com superfícies e item ativo neutros. Console e `git diff --check` passaram. A preferência clara original foi restaurada. A revisão altera apenas a apresentação da prévia, sem novo commit nem acesso ao servidor de IA.
 
-Capturas: [tema claro](../design/ahri/evidencias/tema-monocromatico-claro.jpg) e [tema escuro](../design/ahri/evidencias/tema-monocromatico-escuro.jpg). As seções seguintes registram revisões anteriores.
+Capturas: [tema claro](../../design/ahri/evidencias/tema-monocromatico-claro.jpg) e [tema escuro](../../design/ahri/evidencias/tema-monocromatico-escuro.jpg). As seções seguintes registram revisões anteriores.
 
 ## Revisão atual — sidebar estática e uniforme
 
@@ -62,7 +62,7 @@ No topo, apenas o apelido do usuário substitui nome do projeto, logo e frase. E
 
 Conferidos no navegador: medidas idênticas de todos os itens visíveis, nenhum elemento da sidebar com animação ou transição ativa, destaque sem imagem de fundo nem sombra e hover sem transformação. Recolher/reabrir, expandir projeto, navegar para conversa e atualizar/restaurar o apelido passaram. Temas claro e escuro inspecionados; preferência clara original restaurada. Console e `git diff --check` sem erros. Apenas a prévia foi alterada, sem novo commit ou acesso ao servidor de IA.
 
-Capturas: [sidebar clara](../design/ahri/evidencias/sidebar-uniforme.jpg) e [sidebar escura](../design/ahri/evidencias/sidebar-uniforme-escura.jpg). As seções seguintes registram revisões anteriores.
+Capturas: [sidebar clara](../../design/ahri/evidencias/sidebar-uniforme.jpg) e [sidebar escura](../../design/ahri/evidencias/sidebar-uniforme-escura.jpg). As seções seguintes registram revisões anteriores.
 
 ## Revisão atual — menu do usuário e sidebar simplificada
 
@@ -72,7 +72,7 @@ Os atalhos Conversar, Trabalhar com agente e Minha memória foram removidos da s
 
 Em aba de teste, o perfil abriu o menu sem abrir configurações. Conta, Preferências e Sobre abriram as categorias corretas e o fechamento devolveu o foco ao usuário. Memória abriu a página existente. ArrowRight abriu aparência, ArrowLeft retornou ao menu e Escape devolveu o foco ao botão. Tema e rótulos foram sincronizados; a preferência clara original foi restaurada. Inspeção visual dos temas claro/escuro, console, sintaxe JavaScript e `git diff --check` passaram. Sem novo commit e sem acesso ao servidor de IA.
 
-Capturas: [menu do usuário](../design/ahri/evidencias/menu-usuario.jpg) e [sidebar sem atalhos](../design/ahri/evidencias/sidebar-projetos-fixados.jpg). As seções seguintes registram as revisões anteriores.
+Capturas: [menu do usuário](../../design/ahri/evidencias/menu-usuario.jpg) e [sidebar sem atalhos](../../design/ahri/evidencias/sidebar-projetos-fixados.jpg). As seções seguintes registram as revisões anteriores.
 
 ## Revisão atual — rodapé compacto da sidebar
 
@@ -80,7 +80,7 @@ Perfil, configurações e tema passaram a uma única linha no rodapé da sidebar
 
 O perfil continua abrindo Conta. O botão separado de configurações abre Preferências. O controle de tema saiu do cabeçalho e mantém o comportamento e salvamento existentes. Em aba de teste, os dois acessos abriram as categorias previstas; o tema escuro permaneceu após recarregar e a preferência original clara foi restaurada. Medidas conferidas no DOM e console sem erros. `git diff --check` passou. Sem novo commit.
 
-Capturas: [claro](../design/ahri/evidencias/sidebar-rodape.jpg), [escuro](../design/ahri/evidencias/sidebar-rodape-escuro.jpg) e [interface](../design/ahri/evidencias/sidebar-compacta.jpg). As seções seguintes registram as revisões anteriores.
+Capturas: [claro](../../design/ahri/evidencias/sidebar-rodape.jpg), [escuro](../../design/ahri/evidencias/sidebar-rodape-escuro.jpg) e [interface](../../design/ahri/evidencias/sidebar-compacta.jpg). As seções seguintes registram as revisões anteriores.
 
 ## Revisão atual — seletor de motor junto ao modelo
 
@@ -90,7 +90,7 @@ O menu altera o campo existente `#engine-select` e dispara seu evento de mudanç
 
 Em aba de teste, escolher Claude Agent atualizou os botões e a configuração; recarregar a página preservou a escolha no armazenamento demonstrativo. Trocar para Codex nas configurações atualizou os botões. O motor original OpenCode foi restaurado. Na conversa de agente, o motor permaneceu antes do modelo e os estilos computados dos dois botões coincidiram. Abertura por teclado e fechamento por Escape passaram; console sem erros. `node --check apps/desktop/ui/painel.js` e `git diff --check` passaram. Nenhum motor foi executado.
 
-Capturas: [detalhe](../design/ahri/evidencias/seletor-motor-detalhe.jpg), [interface](../design/ahri/evidencias/seletor-motor.jpg) e [menu](../design/ahri/evidencias/seletor-motor-menu.jpg). Sem novo commit; as seções seguintes registram revisões anteriores.
+Capturas: [detalhe](../../design/ahri/evidencias/seletor-motor-detalhe.jpg), [interface](../../design/ahri/evidencias/seletor-motor.jpg) e [menu](../../design/ahri/evidencias/seletor-motor-menu.jpg). Sem novo commit; as seções seguintes registram revisões anteriores.
 
 ## Revisão atual — barra compacta junto à base
 
@@ -100,7 +100,7 @@ O aviso de memória saiu da área inicial e passou ao rodapé compartilhado, na 
 
 A conferência foi feita em uma aba de teste separada. Na abertura e na conversa, o + ficou antes do campo e a altura inicial foi de aproximadamente 54px. Três linhas ampliaram a caixa para aproximadamente 98px. Uma mensagem recebeu a resposta demonstrativa em streaming e a barra da conversa voltou à altura compacta. O rodapé mediu 22px, com uma única linha de conteúdo e sem quebra. Console e `git diff --check` sem erros.
 
-Capturas: [barra compacta](../design/ahri/evidencias/barra-compacta.jpg) e [detalhe](../design/ahri/evidencias/barra-compacta-detalhe.jpg). Esta revisão permanece sem commit; as seções seguintes descrevem as comparações anteriores.
+Capturas: [barra compacta](../../design/ahri/evidencias/barra-compacta.jpg) e [detalhe](../../design/ahri/evidencias/barra-compacta-detalhe.jpg). Esta revisão permanece sem commit; as seções seguintes descrevem as comparações anteriores.
 
 ## Revisão atual — seletor de modo igual ao de modelo
 
@@ -110,7 +110,7 @@ O menu usa o mesmo componente `composer-menu`: opções com descrição, check d
 
 No navegador, clique e teclado selecionaram os modos, Escape devolveu o foco e o rascunho continuou intacto. Foram conferidos os estilos dos dois botões em repouso e a largura de 296px dos dois menus. Não há mais slider no DOM. Em 390×844, o menu ficou inteiro dentro da tela e não houve overflow horizontal. Console sem erros. Sintaxe de `painel.js` e `ligacao.js` e `git diff --check` passaram.
 
-Capturas: [seletor-modo.jpg](../design/ahri/evidencias/seletor-modo.jpg) e [versão estreita](../design/ahri/evidencias/seletor-modo-mobile.jpg). Esta variação está sem commit para revisão; as seções seguintes registram as revisões anteriores.
+Capturas: [seletor-modo.jpg](../../design/ahri/evidencias/seletor-modo.jpg) e [versão estreita](../../design/ahri/evidencias/seletor-modo-mobile.jpg). Esta variação está sem commit para revisão; as seções seguintes registram as revisões anteriores.
 
 ## Revisão atual — painel alinhado e caixa mais fina
 
@@ -118,7 +118,7 @@ O painel de recursos usa a largura e a borda esquerda do compositor que abriu o 
 
 A altura inicial da caixa caiu de aproximadamente 134 para 110px, com menos altura mínima no texto, menos espaçamento e cantos de 22px. O campo continua crescendo ao digitar. Chat/Agente e modelo permanecem abaixo.
 
-No navegador, abertura e conversa apresentaram painel e caixa com 800px de largura, bordas alinhadas e sem sobreposição. Em 390×844, ambos tiveram aproximadamente 362px, com o painel inteiro dentro da tela. Escape fechou o menu. Console sem erros; `node --check apps/desktop/ui/painel.js` e `git diff --check` passaram. Evidências: [recursos-alinhados.jpg](../design/ahri/evidencias/recursos-alinhados.jpg) e [versão estreita](../design/ahri/evidencias/recursos-alinhados-mobile.jpg).
+No navegador, abertura e conversa apresentaram painel e caixa com 800px de largura, bordas alinhadas e sem sobreposição. Em 390×844, ambos tiveram aproximadamente 362px, com o painel inteiro dentro da tela. Escape fechou o menu. Console sem erros; `node --check apps/desktop/ui/painel.js` e `git diff --check` passaram. Evidências: [recursos-alinhados.jpg](../../design/ahri/evidencias/recursos-alinhados.jpg) e [versão estreita](../../design/ahri/evidencias/recursos-alinhados-mobile.jpg).
 
 As alterações continuam na worktree para revisão, sem novo commit. As seções seguintes registram as comparações anteriores.
 
@@ -126,7 +126,7 @@ As alterações continuam na worktree para revisão, sem novo commit. As seçõe
 
 Por novo pedido do dono, Chat/Agente e modelo ficam abaixo e fora do vidro da caixa de mensagem. O + e os botões de envio e cancelamento permanecem dentro. A mesma estrutura atende abertura e conversas. A variação continua sem commit; a base versionada é `51fb164`.
 
-Conferidos a troca de modo, o menu de modelo e o posicionamento externo. Em 390×844, a faixa ficou abaixo da caixa e dentro da largura disponível, sem overflow horizontal. Console e `git diff --check` sem erros. Capturas: [barra-abaixo.jpg](../design/ahri/evidencias/barra-abaixo.jpg) e [largura estreita](../design/ahri/evidencias/barra-abaixo-mobile.jpg).
+Conferidos a troca de modo, o menu de modelo e o posicionamento externo. Em 390×844, a faixa ficou abaixo da caixa e dentro da largura disponível, sem overflow horizontal. Console e `git diff --check` sem erros. Capturas: [barra-abaixo.jpg](../../design/ahri/evidencias/barra-abaixo.jpg) e [largura estreita](../../design/ahri/evidencias/barra-abaixo-mobile.jpg).
 
 As seções seguintes descrevem as disposições anteriores.
 
@@ -138,7 +138,7 @@ Na variação atual, a área de texto ocupa a parte superior da caixa. Adicionar
 
 A troca de modo preservou o rascunho; a seleção de Inkling 2 Mini foi refletida no botão e uma mensagem recebeu a resposta demonstrativa em streaming. O modelo Qwen 3.8 foi restaurado ao terminar a conferência. Em 390×844, todos os controles permaneceram dentro da caixa, sem overflow horizontal. O console não apresentou erros. `git diff --check` passou.
 
-Capturas atuais: [barra interna](../design/ahri/evidencias/barra-interna.jpg), [abertura](../design/ahri/evidencias/inicio-barra-interna.jpg) e [largura estreita](../design/ahri/evidencias/barra-interna-mobile.jpg).
+Capturas atuais: [barra interna](../../design/ahri/evidencias/barra-interna.jpg), [abertura](../../design/ahri/evidencias/inicio-barra-interna.jpg) e [largura estreita](../../design/ahri/evidencias/barra-interna-mobile.jpg).
 
 ## Base versionada
 
@@ -148,4 +148,4 @@ O controle de modo foco deixou de ser exibido, pois não há fundo ou partícula
 
 No navegador, o clique em Novo abriu a rota inicial. A inspeção confirmou ausência das camadas decorativas, fundo sem imagem, borda zero no botão e vidro preservado no compositor. Console sem erros. `node --check apps/desktop/ui/ahri.js` e `git diff --check` passaram.
 
-Captura atual: [inicio-neutro.jpg](../design/ahri/evidencias/inicio-neutro.jpg). Esta revisão não altera o backend nem comprova o comportamento do executável Tauri.
+Captura atual: [inicio-neutro.jpg](../../design/ahri/evidencias/inicio-neutro.jpg). Esta revisão não altera o backend nem comprova o comportamento do executável Tauri.

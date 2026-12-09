@@ -1,7 +1,7 @@
 //! Servidor de LLM falso, com roteiro fixo, para testar motores de agente sem GPU.
 //!
 //! Fala três formatos:
-//! - OpenAI Chat Completions: `POST /v1/chat/completions` (OpenCode, Hermes);
+//! - OpenAI Chat Completions: `POST /v1/chat/completions` (OpenCode);
 //! - Anthropic Messages: `POST /v1/messages` e `/v1/messages/count_tokens` (Claude Agent);
 //! - OpenAI Responses: `POST /v1/responses` (Codex).
 //!
@@ -149,7 +149,7 @@ pub struct MockServer {
 }
 
 impl MockServer {
-    /// URL base terminada em `/v1` (OpenAI, Codex, Hermes).
+    /// URL base terminada em `/v1` (OpenAI, Codex).
     pub fn base_url(&self) -> String {
         format!("http://{}/v1", self.addr)
     }

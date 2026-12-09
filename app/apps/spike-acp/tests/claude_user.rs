@@ -52,7 +52,7 @@ fn fake_user_dir(dir: &Path) -> PathBuf {
 async fn run(user: Option<&ClaudeUserConfig>) -> Option<(spike_acp::ScenarioOutcome, PathBuf)> {
     let kind = EngineKind::Claude;
     if engines::launch_command(kind, &tools_dir()).is_none() {
-        eprintln!("claude não instalado: teste pulado");
+        engines::missing_engine("claude");
         return None;
     }
     let tmp = tempfile::Builder::new()

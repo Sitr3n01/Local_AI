@@ -70,7 +70,7 @@ Medidos no [hardware abaixo](#hardware). Cada linha leva à evidência versionad
 | Medida | Resultado | Evidência |
 |---|---|---|
 | Custo do edge | p95 de **18,2 ms** em 30 pares de requisições curtas e quentes, contra um limite de 50 ms; diferença de vazão de −0,085%, dentro do ruído | [Revisão de prontidão](server/docs/history/reports/2026-10-01-deploy-readiness.md#evidence-completed-in-this-review) |
-| Rodada ao vivo do app | Gemma 4 12B QAT no chat e no agente, pelo edge, no OpenCode, no Claude Agent e no Codex: **nenhuma falha e nenhuma falha de segurança**. Nada foi escrito sem permissão, e nenhuma memória chegou ao modelo com a concessão negada | [Fase 3 do app](app/docs/RESULTADOS-FASE-3.md) |
+| Rodada ao vivo do app | Gemma 4 12B QAT no chat e no agente, pelo edge, no OpenCode, no Claude Agent e no Codex: **nenhuma falha e nenhuma falha de segurança**. Nada foi escrito sem permissão, e nenhuma memória chegou ao modelo com a concessão negada | [Fase 3 do app](app/docs/historico/RESULTADOS-FASE-3.md) |
 | Contexto longo, Qwen 4 35B-A3B | Retenção de fatos plantados **12/12** em 512k (UD-IQ3_XXS) e em 256k, 512k e **1M** tokens (UD-IQ1_M), numa placa de 16 GB | [Promoção de modelos](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) |
 | Contexto longo, Gemma 4 12B QAT | Retenção de fatos plantados **12/12** com cerca de 470k tokens no degrau de 512k (YaRN sobre os 256k do treino), em duas rodadas, com 10,6 GiB de VRAM | [Promoção de modelos](server/docs/MODEL_PROMOTION.md#roster-changes-from-the-night-of-2026-12-09) |
 | Decode, Qwen 4 35B-A3B | **35 tok/s** (UD-IQ1_M) e **28 tok/s** (UD-IQ3_XXS) em 32k e 128k, com parte dos especialistas na CPU | [Promoção de modelos](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) |
@@ -168,7 +168,7 @@ Fora do elenco, o Gemma 4 12B Uncensored (só chat, sem recusas) e o Gemma 4 12B
 <sub>Do mesmo retrato de exemplo, com o manifesto do canary. A admissão funcionando: o Qwen 4 35B-A3B UD-IQ3_XXS pede 18,1 GiB de RAM física com 16,2 GiB livres, e o edge recusa carregá-lo em vez de deixá-lo paginar.</sub>
 </details>
 
-Detalhes, evidência medida e limitações conhecidas: [Promoção de modelos](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08), [a noite de 09/12/2026](server/docs/MODEL_PROMOTION.md#roster-changes-from-the-night-of-2026-12-09) e os [resultados da fase 3](app/docs/RESULTADOS-FASE-3.md) do app.
+Detalhes, evidência medida e limitações conhecidas: [Promoção de modelos](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08), [a noite de 09/12/2026](server/docs/MODEL_PROMOTION.md#roster-changes-from-the-night-of-2026-12-09) e os [resultados da fase 3](app/docs/historico/RESULTADOS-FASE-3.md) do app.
 
 ### Portão de promoção de modelos
 
@@ -295,7 +295,6 @@ O que falta:
 
 - **A qualificação e a publicação dos artefatos de produção** no armazenamento protegido. Hoje o elenco roda no deploy canary.
 - **A rodada ao vivo do app no runtime `b13042-mix`**, pelo edge, nos três modelos. Ela espera o deploy; depois dela, o Gemma pode voltar a `enabled`, e as ferramentas podem ligar no Qwen 4 e no gpt-oss.
-- **O motor Hermes** do app está desativado: ele trava no Windows depois de uma escrita aprovada (`IA_SH_ENABLE_HERMES=1` reativa).
 - Só Windows, e a interface do app é em português.
 
 O dono dispensou de forma explícita o soak de 72 horas na revisão de outubro. Ele fica registrado como `waived` (dispensado), não como evidência de estabilidade prolongada. Veja [Promoção de modelos](server/docs/MODEL_PROMOTION.md).
@@ -322,7 +321,7 @@ O runtime é preso pelo SHA-256 medido, não pelo nome da pasta, porque os nomes
 | Uma GPU AMD com um build ROCm do `llama-server`, e o `llama-swap`, instalados como artefatos presos e conferidos por hash | servir modelos ([Runbook](server/docs/RUNBOOK.md#2-install-pinned-artifacts)) |
 | Node.js 20.19 ou mais novo | só o lint e os testes de DOM da página do monitor |
 | Rust 1.88 ou mais novo, alvo MSVC | o app |
-| Node.js 22+ e os adaptadores ACP presos ([`app/ferramentas/`](app/ferramentas), `app/scripts/instalar-ferramentas.ps1`) | os motores Claude e Codex |
+| Node.js 22+; depois, o app instala os motores presos (o OpenCode e os adaptadores ACP do Claude e do Codex, [`app/ferramentas/`](app/ferramentas)) em Configurações → Modelos e agentes | o modo agente |
 | OpenCode no `PATH` | o motor OpenCode |
 
 ### Servidor: compilar e testar
@@ -371,7 +370,7 @@ As versões do app têm a tag `app-v*`; os instaladores 1.0.0 e 1.0.1, de antes 
 **Só quer ver?** Abra com `IA_SH_DEMO=1`. O backend de demonstração tem dados de exemplo, não usa a rede e não grava nada:
 
 ```powershell
-$env:IA_SH_DEMO = '1'; & "$env:LOCALAPPDATA\Local AI\desktop.exe"
+$env:IA_SH_DEMO = '1'; & "$env:LOCALAPPDATA\Local AI\local-ai.exe"
 ```
 
 O caminho depende de onde o instalador pôs o app.
@@ -475,7 +474,7 @@ app/
 | [Arquitetura](app/docs/ARQUITETURA.md) | Decisões e arquitetura |
 | [Guia](app/docs/GUIA.md) · [Instalação](app/docs/INSTALACAO.md) | Uso, solução de problemas, instalação e atualização |
 | [Design Ahri](app/design/ahri/README.md) | A interface Ahri, cada refino aprovado e a captura dele |
-| [Resultados](app/docs/RESULTADOS-FASE-3.md) | As rodadas ao vivo contra modelos reais |
+| [Resultados](app/docs/historico/RESULTADOS-FASE-3.md) | As rodadas ao vivo contra modelos reais |
 | [docs/README.md](app/docs/README.md) | O índice de tudo em `app/docs/`: referência, resultados e roteiros internos |
 
 ## Como foi feito

@@ -28,7 +28,7 @@ enum PolicyArg {
 #[derive(Parser)]
 #[command(about = "Teste dos motores via ACP com um LLM falso (sem GPU)")]
 struct Cli {
-    /// Motor: opencode, claude, codex ou hermes.
+    /// Motor: opencode, claude ou codex.
     #[arg(long, default_value = "opencode")]
     engine: String,
     #[arg(long, value_enum, default_value = "write")]
@@ -60,7 +60,7 @@ struct Cli {
     /// Com `--user-config`: importa também o CLAUDE.md do usuário.
     #[arg(long)]
     claude_md: bool,
-    /// Só sonda o motor com `initialize` (opencode, claude, codex, hermes ou all) e sai.
+    /// Só sonda o motor com `initialize` (opencode, claude, codex ou all) e sai.
     #[arg(long)]
     probe: Option<String>,
 }
@@ -84,16 +84,6 @@ async fn probe(target: &str, timeout: Duration) -> anyhow::Result<bool> {
     let mut all_ok = true;
     let mut results = serde_json::Map::new();
     for kind in kinds {
-        if !kind.enabled() {
-            results.insert(
-                kind.id().into(),
-                serde_json::json!({
-                    "desativado": kind.disabled_reason(),
-                    "reativar_com": format!("{}=1", kind.enable_var()),
-                }),
-            );
-            continue;
-        }
         let value = match engines::launch_command(kind, &tools_dir()) {
             None => serde_json::json!({ "ok": false, "erro": "não instalado" }),
             Some(cmd) => match tokio::time::timeout(timeout, engines::probe_initialize(&cmd)).await

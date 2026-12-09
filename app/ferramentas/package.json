@@ -1,9 +1,13 @@
 {
-  "name": "ia-sh-2-ferramentas",
+  "name": "local-ai-ferramentas",
   "private": true,
-  "description": "Adaptadores ACP dos motores Claude e Codex, com a versão presa. Instale com scripts/instalar-ferramentas.ps1.",
+  "description": "Os motores do modo agente com a versão presa: os adaptadores ACP do Claude e do Codex e o OpenCode. O app instala com npm ci (Configurações, Modelos e agentes); no repositório, scripts/instalar-ferramentas.ps1.",
   "dependencies": {
     "@agentclientprotocol/claude-agent-acp": "0.113.0",
-    "@agentclientprotocol/codex-acp": "2.12.1"
+    "@agentclientprotocol/codex-acp": "2.12.1",
+    "opencode-ai": "1.18.4"
+  },
+  "allowScripts": {
+    "opencode-ai@1.18.4": true
   }
 }

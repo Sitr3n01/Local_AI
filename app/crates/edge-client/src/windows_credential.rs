@@ -69,8 +69,12 @@ impl CredentialSource for WindowsCredential {
                 Err(EdgeError::CredentialStore { code })
             };
         }
-        // SAFETY: `CredReadW` teve sucesso, então `raw` aponta para uma CREDENTIALW válida cujo
-        // blob tem `CredentialBlobSize` bytes; o buffer é liberado com `CredFree` logo abaixo.
+        if raw.is_null() {
+            return Ok(None);
+        }
+        // SAFETY: `CredReadW` teve sucesso e `raw` não é nulo, então aponta para uma CREDENTIALW
+        // válida cujo blob tem `CredentialBlobSize` bytes. O segredo é copiado dentro deste bloco;
+        // nenhuma referência ao buffer sai dele.
         let secret = unsafe {
             let cred = &*raw;
             let bytes = if cred.CredentialBlob.is_null() || cred.CredentialBlobSize == 0 {
@@ -78,10 +82,10 @@ impl CredentialSource for WindowsCredential {
             } else {
                 std::slice::from_raw_parts(cred.CredentialBlob, cred.CredentialBlobSize as usize)
             };
-            let text = String::from_utf8_lossy(bytes).trim().to_owned();
-            CredFree(raw.cast());
-            text
+            String::from_utf8_lossy(bytes).trim().to_owned()
         };
+        // SAFETY: `raw` veio do `CredReadW` e não é mais lido depois daqui.
+        unsafe { CredFree(raw.cast()) };
         Ok((!secret.is_empty()).then_some(secret))
     }
 }

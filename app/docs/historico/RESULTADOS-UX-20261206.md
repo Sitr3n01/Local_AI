@@ -16,7 +16,7 @@ O Llama Chat agora informa a presença de seus diálogos ao app. O cabeçalho re
 
 Conferido no Tauri/WebView2 em demonstração: busca aberta com e sem o painel do servidor; cabeçalho sombreado, controles externos ausentes da árvore acessível enquanto bloqueados e presentes de novo após Escape. Sem servidor/GPU reais. Os 26 testes do chat passaram novamente (1 prévia manual ignorada), assim como build, sintaxe JS e `diff --check`.
 
-![Busca com o cabeçalho também sombreado](../design/ahri/evidencias/ux-20261206/nativa-busca-sombra-corrigida.jpg)
+![Busca com o cabeçalho também sombreado](../../design/ahri/evidencias/ux-20261206/nativa-busca-sombra-corrigida.jpg)
 
 ### Revisão inicial
 
@@ -81,4 +81,4 @@ Esta revisão não qualifica modelos reais, visão em produção, Exa/MCP extern
 
 Não foram executados registro Run, login no Windows, InstalledControl, tarefas agendadas ou comandos administrativos reais. Posicionamento físico e ciclo completo do ícone da bandeja, seleção nativa de pastas, instalador e retorno pela instância única não foram conferidos nesta rodada pela interface; parte tem testes Rust com dependências falsas. A integração externa continua pendente do dono, conforme o AGENTS.md.
 
-Capturas nativas: [busca antes](../design/ahri/evidencias/ux-20261206/nativa-busca-antes.jpg), [busca corrigida](../design/ahri/evidencias/ux-20261206/nativa-busca-corrigida.jpg), [Enter mantendo o rascunho](../design/ahri/evidencias/ux-20261206/nativa-enter-nao-envia.jpg), [resposta ao Ctrl + Enter](../design/ahri/evidencias/ux-20261206/nativa-chat-envio-corrigido.jpg), [painel completo](../design/ahri/evidencias/ux-20261206/nativa-servidor-completo.jpg) e [Agente escuro](../design/ahri/evidencias/ux-20261206/nativa-agente-escuro.jpg).
+Capturas nativas: [busca antes](../../design/ahri/evidencias/ux-20261206/nativa-busca-antes.jpg), [busca corrigida](../../design/ahri/evidencias/ux-20261206/nativa-busca-corrigida.jpg), [Enter mantendo o rascunho](../../design/ahri/evidencias/ux-20261206/nativa-enter-nao-envia.jpg), [resposta ao Ctrl + Enter](../../design/ahri/evidencias/ux-20261206/nativa-chat-envio-corrigido.jpg), [painel completo](../../design/ahri/evidencias/ux-20261206/nativa-servidor-completo.jpg) e [Agente escuro](../../design/ahri/evidencias/ux-20261206/nativa-agente-escuro.jpg).

@@ -8,7 +8,7 @@
   O instalador sai em <target>\release\bundle\nsis\.
 
   Pre-requisitos (o script NAO baixa nada; se faltar algo, para e diz o que baixar):
-    1. tauri-cli (cargo install tauri-cli --version "^2" --locked)
+    1. tauri-cli 2.13.0 (cargo install tauri-cli --version 2.13.0 --locked)
     2. NSIS 3 (makensis.exe)
     3. central-mcp compilado, copiado como apps\desktop\binaries\central-mcp-<alvo>.exe
        (o script faz a copia sozinho a partir do release; a pasta binaries\ e temporaria)
@@ -65,8 +65,15 @@ if (-not $cargo) {
     $faltas.Add('cargo nao esta no PATH (instale o Rust pelo rustup).')
 } else {
     $tauri = Get-Command cargo-tauri -ErrorAction SilentlyContinue
+    if ($tauri) {
+        # a versão presa: outra versão do tauri-cli pode montar um instalador diferente
+        $tauriVersion = ((& cargo tauri --version) -join ' ').Trim()
+        if ($tauriVersion -notmatch '\b2\.13\.0\b') {
+            $faltas.Add("tauri-cli na versao errada ($tauriVersion); a presa e a 2.13.0: cargo install tauri-cli --version 2.13.0 --locked")
+        }
+    }
     if (-not $tauri) {
-        $faltas.Add("tauri-cli (cargo-tauri) NAO instalado.`n      Baixar: pacote 'tauri-cli' 2.x do crates.io (https://crates.io/crates/tauri-cli), com: cargo install tauri-cli --version `"^2`" --locked`n      Tamanho: compila ~400 crates (~10 a 20 min); o cargo-tauri.exe final tem ~15 MB.")
+        $faltas.Add("tauri-cli (cargo-tauri) NAO instalado.`n      Baixar: pacote 'tauri-cli' 2.x do crates.io (https://crates.io/crates/tauri-cli), com: cargo install tauri-cli --version 2.13.0 --locked`n      Tamanho: compila ~400 crates (~10 a 20 min); o cargo-tauri.exe final tem ~15 MB.")
     }
 }
 

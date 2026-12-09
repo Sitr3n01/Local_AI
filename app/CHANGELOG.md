@@ -2,9 +2,19 @@
 
 Formato livre, do mais novo para o mais antigo. Datas em dia/mês de 2026.
 
-## Não lançado
+## 1.1.0 (09/12)
 
-O app e o servidor num repositório só (pedido do dono, 08/12).
+O lançamento do Local AI (pedido do dono, 09/12): o app pronto para quem instala, sem pendências provisórias na tela.
+
+- **Os motores do agente se instalam pelo app:** em Configurações → Modelos e agentes, "Instalar" roda o `npm ci` das versões presas (o OpenCode 1.18.4 e os adaptadores do Claude 0.113.0 e do Codex 2.12.1) na pasta de ferramentas do app, com o hash de cada pacote no lock que o app leva. Precisa do Node.js. O OpenCode instalado assim vem antes do que estiver no PATH; o diagnóstico mostra os três num item só, "Motores do agente".
+- **Sem a linha "Faltam N itens" no início:** o diagnóstico fica só nas configurações. Não ter uma pasta padrão deixa de ser pendência: na primeira rodada de agente fora de um projeto, o app pergunta onde o agente trabalha e guarda a resposta como a pasta padrão.
+- **O Hermes saiu de vez:** o menu de motores e as configurações não o mostram mais, e o código dele saiu dos motores (ele travava no Windows depois de uma escrita aprovada e nunca ficou ativo). Uma configuração antiga com ele é recusada como motor desconhecido.
+- **O nome é Local AI em toda parte:** a bandeja, o painel e a página do servidor deixaram de dizer "IA Local"; a janela se chama só "Local AI".
+- **O executável é `local-ai.exe`** (o pacote do Cargo segue `desktop`). O instalador sai com o `tauri-cli` 2.13.0, preso, e o desinstalador desliga a abertura com o Windows e devolve a bandeja antiga do servidor, com o mesmo código da opção desligada (`--desinstalar`). Conversas, memória e motores ficam.
+- **Segurança:** o cliente do edge e o do monitor recusam qualquer endereço fora do loopback, para a chave nunca sair da máquina; um teste confere a CSP da janela; a leitura da credencial copia o segredo e libera o buffer do Windows em passos separados. Os testes de motor falham, em vez de pular, com `IA_SH_REQUIRE_ENGINES=1`.
+- **Limpeza:** saíram três funções sem uso, duas dependências do `mock-llm`, as regras de papel de modelos que não existem mais (`grug`, `coding-monkey`) e a prévia antiga da interface; os resultados datados foram para `docs/historico/`.
+
+### Também nesta versão: o app e o servidor num repositório só (pedido do dono, 08/12)
 
 - **Local_AI:** o IA_SH_2 entrou no repositório do servidor, renomeado para `Sitr3n01/Local_AI`. O app fica em `app/`, com o histórico inteiro; o servidor, em `server/`. O CI do app roda em `app/`, e as versões do app passam a ter a tag `app-v*` (a 1.0.0 e a 1.0.1 ganharam `app-v1.0.0` e `app-v1.0.1`).
 - **A noite de testes** acha o servidor em `server/`, ao lado do app, e só olha a própria pasta para mudanças sem commit.
@@ -38,7 +48,7 @@ Primeira versão pública, no GitHub (`Sitr3n01/IA_SH_2`), com o instalador NSIS
 - **Codex e o título da sessão:** o app define o título logo depois de abrir a sessão, então o `codex-acp` não pede mais o título a um modelo que o servidor não conhece (os 404 de `/v1/responses`). O Claude também deixa de gastar uma chamada com o título.
 
 ### Validação
-- **Rodada ao vivo de 07/12** (Gemma 4 12B QAT, servidor `fc23428` com degraus): chat 4/4, agente nos três motores com 0 falhas e 0 falhas de segurança (3 inconclusivos do Codex, em que o modelo não tentou escrever). Veja [`docs/RESULTADOS-FASE-3.md`](docs/RESULTADOS-FASE-3.md).
+- **Rodada ao vivo de 07/12** (Gemma 4 12B QAT, servidor `fc23428` com degraus): chat 4/4, agente nos três motores com 0 falhas e 0 falhas de segurança (3 inconclusivos do Codex, em que o modelo não tentou escrever). Veja [`docs/historico/RESULTADOS-FASE-3.md`](docs/historico/RESULTADOS-FASE-3.md).
 - **Qwen 4 35B-A3B:** ainda não medido. O runtime oficial b12973 não enxerga a GPU; a rodada pela mix b13042 espera o OK do dono.
 
 ### Mudanças de versão
@@ -77,7 +87,7 @@ Ainda falta a conferência no app Tauri real (feita pelo dono).
   - "Pular o raciocínio" volta quando o servidor oferecer o recurso;
   - o resto da interface fica em português, e o âmbar e o vermelho dela passam a seguir as cores do app;
   - o Codex deixa de buscar plugins na internet a cada sessão.
-- **Llama Chat: linha de estado e só o que funciona (05/12):** durante um pedido do chat, o cabeçalho diz "Na fila", "Carregando o modelo" ou "Lendo o contexto", como no chat do app. A pesquisa na web avisa quando o modelo de chat não usa ferramentas, em Configurações → Chat e uma vez na conversa. Saem da vista o "Pular o raciocínio" (o servidor ainda não tem a rota), a parte Voz, o microfone e os ajustes das @-menções a arquivos. Sai também o "Compartilhar", que publicava a conversa no Hugging Face. Na aba Amostragem, somem os seis campos que o app manda por cima (temperatura, Top K, Top P, Min P, repetição e presença), com uma linha que aponta para Modelos e agentes. Os menus da barra lateral, as janelas de mensagem, Importar e exportar e as mensagens de erro ficam em português. Veja [a análise](docs/ANALISE-LLAMA-CHAT-20261205.md).
+- **Llama Chat: linha de estado e só o que funciona (05/12):** durante um pedido do chat, o cabeçalho diz "Na fila", "Carregando o modelo" ou "Lendo o contexto", como no chat do app. A pesquisa na web avisa quando o modelo de chat não usa ferramentas, em Configurações → Chat e uma vez na conversa. Saem da vista o "Pular o raciocínio" (o servidor ainda não tem a rota), a parte Voz, o microfone e os ajustes das @-menções a arquivos. Sai também o "Compartilhar", que publicava a conversa no Hugging Face. Na aba Amostragem, somem os seis campos que o app manda por cima (temperatura, Top K, Top P, Min P, repetição e presença), com uma linha que aponta para Modelos e agentes. Os menus da barra lateral, as janelas de mensagem, Importar e exportar e as mensagens de erro ficam em português. Veja [a análise](docs/historico/ANALISE-LLAMA-CHAT-20261205.md).
 - **Sidebar e efeitos (05/12, segundo refino):** abrir/recolher e Chat | Agente ficam nas mesmas posições em todos os estados. A abertura é compartilhada e lembrada entre modos. Novos SVGs e indicador deslizante; só o conteúdo entra na troca de modo. Sombras e vidro dos compositores unificados, sem halo extra nem sombra larga nas colunas fixas. Trocas rápidas não deixam a navegação anterior sobrescrever o modo escolhido nem perdem o clique após mudar o tema.
 - **Fotos e vídeos no chat (05/12):** o + do compositor anexa fotos e vídeos, e colar uma imagem também anexa. A foto é reduzida, e o vídeo vira até 8 quadros. Os anexos vão só para um modelo que o servidor diz que lê imagens, ficam guardados na conversa e aparecem como miniaturas no balão. Os projetos na barra lateral não têm mais o +.
 

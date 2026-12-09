@@ -19,17 +19,8 @@ async fn run(
     scenario: Scenario,
     policy: PermissionPolicy,
 ) -> Option<spike_acp::ScenarioOutcome> {
-    if !kind.enabled() {
-        eprintln!(
-            "{} desativado ({}): teste pulado; reative com {}=1",
-            kind.id(),
-            kind.disabled_reason().unwrap_or(""),
-            kind.enable_var()
-        );
-        return None;
-    }
     if engines::launch_command(kind, &tools_dir()).is_none() {
-        eprintln!("{} não instalado: teste pulado", kind.id());
+        engines::missing_engine(kind.id());
         return None;
     }
     let tmp = tempfile::Builder::new()
@@ -98,28 +89,3 @@ macro_rules! engine_tests {
 engine_tests!(opencode, EngineKind::OpenCode);
 engine_tests!(claude, EngineKind::Claude);
 engine_tests!(codex, EngineKind::Codex);
-
-/// Hermes: desativado por padrão (ver `EngineKind::disabled_reason`); estes testes só rodam
-/// com `IA_SH_ENABLE_HERMES=1`.
-mod hermes {
-    use super::*;
-
-    #[tokio::test(flavor = "multi_thread")]
-    async fn responde_texto() {
-        check_text(EngineKind::Hermes).await;
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    async fn nao_escreve_quando_negado() {
-        check_write(EngineKind::Hermes, PermissionPolicy::Reject).await;
-    }
-
-    /// Problema aberto: no Windows, depois da aprovação, o Hermes trava ao criar o ambiente
-    /// local da ferramenta de arquivo (`tools/environments/local.py`, sessão de bash).
-    /// Veja docs/RESULTADOS-SPIKE-02.md.
-    #[tokio::test(flavor = "multi_thread")]
-    #[ignore = "Hermes trava no Windows ao executar a escrita aprovada (problema aberto)"]
-    async fn pede_permissao_e_escreve_quando_aprovado() {
-        check_write(EngineKind::Hermes, PermissionPolicy::AllowOnce).await;
-    }
-}

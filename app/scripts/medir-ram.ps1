@@ -1,4 +1,4 @@
-# Mede a RAM do desktop.exe e dos processos filhos (WebView2) ao longo do tempo.
+# Mede a RAM do local-ai.exe e dos processos filhos (WebView2) ao longo do tempo.
 # Uso: medir-ram.ps1 -Exe <caminho> -Out <csv> -Minutos 10
 param(
     [Parameter(Mandatory)] [string]$Exe,
@@ -6,7 +6,7 @@ param(
     [int]$Minutos = 10
 )
 $ErrorActionPreference = 'Stop'
-$base = Join-Path $env:TEMP ("ia_sh_2-ram-" + [guid]::NewGuid().ToString('N'))
+$base = Join-Path $env:TEMP ("local-ai-ram-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path (Join-Path $base 'roaming'), (Join-Path $base 'local') | Out-Null
 
 $psi = New-Object System.Diagnostics.ProcessStartInfo

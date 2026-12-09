@@ -82,6 +82,13 @@ fn build_backend() -> SharedBackend {
 }
 
 fn main() {
+    // O desinstalador: só desfaz a abertura com o Windows, com o mesmo código da opção desligada.
+    if std::env::args().any(|arg| arg == system::UNINSTALL_ARG) {
+        use system::System;
+        let install = server_control::Installation::for_control_url("http://127.0.0.1:18091");
+        let _ = system::WindowsSystem.set_startup(install.as_ref(), false);
+        return;
+    }
     migrate_dirs(demo_mode());
     let backend = build_backend();
     let on_exit = Arc::clone(&backend);
@@ -168,6 +175,7 @@ fn main() {
             commands::chat_ui,
             commands::workdir_pick,
             commands::diagnostics_run,
+            commands::engines_install,
             commands::startup_get,
             commands::startup_set,
             commands::model_prefs_get,
@@ -202,5 +210,57 @@ mod tests {
         assert_eq!(conf["identifier"], app_core::app_dirs::APP_ID);
         assert_eq!(conf["productName"], "Local AI");
         assert_eq!(conf["app"]["windows"][0]["title"], "Local AI");
+    }
+
+    /// O desinstalador chama o app com o argumento que desliga a abertura com o Windows.
+    #[test]
+    fn the_uninstaller_turns_off_the_windows_startup() {
+        let hooks = include_str!("../installer/ganchos.nsh");
+        assert!(hooks.contains("NSIS_HOOK_PREUNINSTALL"), "{hooks}");
+        assert!(hooks.contains(crate::system::UNINSTALL_ARG), "{hooks}");
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.installer.conf.json")).unwrap();
+        assert_eq!(
+            conf["bundle"]["windows"]["nsis"]["installerHooks"],
+            "installer/ganchos.nsh"
+        );
+    }
+
+    /// A CSP é a defesa da interface contra script injetado: só os arquivos do app rodam, nada
+    /// de inline nem eval, e os quadros só podem vir do loopback (o Llama Chat).
+    #[test]
+    fn the_content_security_policy_stays_strict() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let csp = conf["app"]["security"]["csp"].as_str().unwrap();
+        let directives: std::collections::HashMap<&str, Vec<&str>> = csp
+            .split(';')
+            .filter_map(|d| {
+                let mut parts = d.split_whitespace();
+                Some((parts.next()?, parts.collect()))
+            })
+            .collect();
+        for (name, only) in [
+            ("default-src", "'self'"),
+            ("script-src", "'self'"),
+            ("style-src", "'self'"),
+            ("object-src", "'none'"),
+            ("base-uri", "'none'"),
+            ("frame-ancestors", "'none'"),
+        ] {
+            assert_eq!(directives.get(name), Some(&vec![only]), "{name}: {csp}");
+        }
+        assert!(!csp.contains("unsafe-"), "{csp}");
+        assert!(
+            directives["frame-src"]
+                .iter()
+                .all(|s| s.starts_with("http://127.0.0.1:")),
+            "{csp}"
+        );
+        assert_eq!(
+            directives["connect-src"],
+            vec!["ipc:", "http://ipc.localhost"],
+            "{csp}"
+        );
     }
 }

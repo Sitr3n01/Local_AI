@@ -98,14 +98,17 @@ if ([string]::IsNullOrWhiteSpace($PastaAtalhos)) {
 function Get-Versao([string]$pasta) {
     $f = Join-Path $pasta 'versao.txt'
     if (Test-Path -LiteralPath $f -PathType Leaf) { return ((Get-Content -LiteralPath $f -TotalCount 1)).Trim() }
-    if (Test-Path -LiteralPath (Join-Path $pasta 'desktop.exe') -PathType Leaf) { return '(sem versao.txt)' }
+    # local-ai.exe desde a 1.1.0; desktop.exe nas instalacoes anteriores
+    foreach ($exe in 'local-ai.exe', 'desktop.exe') {
+        if (Test-Path -LiteralPath (Join-Path $pasta $exe) -PathType Leaf) { return '(sem versao.txt)' }
+    }
     return $null
 }
 
 # O app instalado fica na bandeja. Se estiver aberto, o script para: sair e do dono.
 function Test-AppAberto {
-    $alvos = @((Join-Path $Destino 'desktop.exe'), (Join-Path $Destino 'central-mcp.exe'))
-    foreach ($p in (Get-Process -Name 'desktop', 'central-mcp' -ErrorAction SilentlyContinue)) {
+    $alvos = @((Join-Path $Destino 'local-ai.exe'), (Join-Path $Destino 'desktop.exe'), (Join-Path $Destino 'central-mcp.exe'))
+    foreach ($p in (Get-Process -Name 'local-ai', 'desktop', 'central-mcp' -ErrorAction SilentlyContinue)) {
         $caminho = $null
         try { $caminho = $p.Path } catch { }
         if ($caminho) {
@@ -205,7 +208,7 @@ $movido = $false
 try {
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Destino) | Out-Null
     if (Test-Path -LiteralPath $Destino) {
-        if (-not $versaoAtual) { Fail "$Destino existe mas nao parece uma instalacao do Local AI (sem desktop.exe). Nao vou mexer nela." }
+        if (-not $versaoAtual) { Fail "$Destino existe mas nao parece uma instalacao do Local AI (sem local-ai.exe nem desktop.exe). Nao vou mexer nela." }
         if (Test-Path -LiteralPath $anterior) { Remove-Item -LiteralPath $anterior -Recurse -Force }
         Move-Item -LiteralPath $Destino -Destination $anterior
         $movido = $true
@@ -243,7 +246,7 @@ if ($Atalho) {
     $lnk = Join-Path $PastaAtalhos 'Local AI.lnk'
     $sh = New-Object -ComObject WScript.Shell
     $s = $sh.CreateShortcut($lnk)
-    $s.TargetPath = Join-Path $Destino 'desktop.exe'
+    $s.TargetPath = Join-Path $Destino 'local-ai.exe'
     $s.WorkingDirectory = $Destino
     $s.Description = 'Local AI'
     $s.Save()

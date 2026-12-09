@@ -8,6 +8,11 @@ publish.workspace = true
 rust-version.workspace = true
 build = "build.rs"
 
+# O executável instalado: local-ai.exe (o pacote segue "desktop": cargo run -p desktop).
+[[bin]]
+name = "local-ai"
+path = "src/main.rs"
+
 [dependencies]
 anyhow = { workspace = true }
 app-core = { path = "../../crates/app-core" }

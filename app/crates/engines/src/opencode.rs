@@ -16,13 +16,24 @@ use crate::permission::PermissionMode;
 
 pub const PROVIDER_ID: &str = "ia-sh-2";
 
-/// Onde procurar o executável nativo: a variável `IA_SH_OPENCODE`, o PATH (`opencode.exe`) e
-/// o pacote global do npm (`%APPDATA%\npm\node_modules\opencode-ai\bin\opencode.exe`).
-pub fn locate_opencode() -> Option<PathBuf> {
+/// Onde procurar o executável nativo, nesta ordem: a variável `IA_SH_OPENCODE`, a versão presa
+/// na pasta de ferramentas do app (`tools_dir\node_modules\opencode-ai\bin\opencode.exe`), o
+/// PATH (`opencode.exe`) e o pacote global do npm
+/// (`%APPDATA%\npm\node_modules\opencode-ai\bin\opencode.exe`).
+pub fn locate_opencode(tools_dir: &Path) -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("IA_SH_OPENCODE").map(PathBuf::from)
         && p.is_file()
     {
         return Some(p);
+    }
+    // a versão presa que o app instala (ferramentas/package.json), antes de qualquer outra
+    let pinned = tools_dir.join(if cfg!(windows) {
+        r"node_modules\opencode-ai\bin\opencode.exe"
+    } else {
+        "node_modules/opencode-ai/bin/opencode"
+    });
+    if pinned.is_file() {
+        return Some(pinned);
     }
     let exe = if cfg!(windows) {
         "opencode.exe"

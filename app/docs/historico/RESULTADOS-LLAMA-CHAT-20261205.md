@@ -36,7 +36,7 @@ Continuação da integração A28, após o trabalho do Claude. Conferência por 
 
 Na conferência do SQLite, a conversa `llama-d0673aba-f897-4b83-8e00-0604edc5fbb6` continha a mensagem sintética **“Teste end to end no Tauri com o mock.”** e a resposta **“Resposta do mock-llm, pelo Llama Chat do app.”**. O banco era o temporário do harness, não o do dono.
 
-![Envio e sidebar na janela Tauri com o mock](../design/ahri/evidencias/llama-qa-tauri-sidebar-20261205.png)
+![Envio e sidebar na janela Tauri com o mock](../../design/ahri/evidencias/llama-qa-tauri-sidebar-20261205.png)
 
 ## Verificação do código
 
@@ -100,11 +100,11 @@ Os dois compositores usam os mesmos tokens de sombra e brilho interno, desfoque 
 
 “Reduzir movimento” foi acionado pela interface: o indicador ficou com transição de 0 s; a sidebar do app e a do iframe ficaram com animação/transição de 0 s, com `data-reduce-motion=true` nos dois documentos. A preferência do sistema também é respeitada pelo CSS e pela guarda de animação.
 
-![Chat aberto](../design/ahri/evidencias/sidebar-refino-chat-aberta-20261205.png)
+![Chat aberto](../../design/ahri/evidencias/sidebar-refino-chat-aberta-20261205.png)
 
-![Chat recolhido](../design/ahri/evidencias/sidebar-refino-chat-recolhida-20261205.png)
+![Chat recolhido](../../design/ahri/evidencias/sidebar-refino-chat-recolhida-20261205.png)
 
-![Agente aberto](../design/ahri/evidencias/sidebar-refino-agente-aberta-20261205.png)
+![Agente aberto](../../design/ahri/evidencias/sidebar-refino-agente-aberta-20261205.png)
 
 ### Regressão do segundo refino
 

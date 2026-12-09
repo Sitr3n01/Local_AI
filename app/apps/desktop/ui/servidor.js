@@ -206,7 +206,7 @@ const serverPanel = (function () {
     const snapshot = view; // a frase vale para o painel e para a página completa
     const nameOf = id => nameOfView(id, view);
     if (!snapshot) return ["Sem resposta", "O app não conseguiu ler o estado do servidor."];
-    if (!snapshot.online) return ["Servidor desligado", "Inicie o IA Local pela bandeja para conversar."];
+    if (!snapshot.online) return ["Servidor desligado", "Inicie o servidor pela bandeja para conversar."];
     const live = snapshot.live;
     const active = snapshot.activeModel ? nameOf(snapshot.activeModel) + (snapshot.loadedTier ? " · contexto " + tierLabel(snapshot.loadedTier) : "") : null;
     switch (snapshot.phase) {

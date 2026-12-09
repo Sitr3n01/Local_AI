@@ -14,7 +14,7 @@ O refino aprovado em 07/12 ajusta a hierarquia da interface do IA_SH_2 e a leitu
 | Abrir o diagnóstico | Cerca de 17 px de altura clicável | 28 px de altura clicável |
 | Etiqueta de projeto na Memória | Algumas etiquetas mediam 19 px | 24 px de altura mínima para a etiqueta que abre o projeto |
 
-[Configurações antes](../design/ahri/evidencias/tipografia-20261207/configuracoes-antes.jpg) · [Configurações depois](../design/ahri/evidencias/tipografia-20261207/configuracoes-claro.jpg) · [Servidor no WebView2](../design/ahri/evidencias/tipografia-20261207/servidor-claro.jpg) · [Bandeja simulada](../design/ahri/evidencias/tipografia-20261207/bandeja-simulada.jpg)
+[Configurações antes](../../design/ahri/evidencias/tipografia-20261207/configuracoes-antes.jpg) · [Configurações depois](../../design/ahri/evidencias/tipografia-20261207/configuracoes-claro.jpg) · [Servidor no WebView2](../../design/ahri/evidencias/tipografia-20261207/servidor-claro.jpg) · [Bandeja simulada](../../design/ahri/evidencias/tipografia-20261207/bandeja-simulada.jpg)
 
 ## Respostas
 
@@ -22,7 +22,7 @@ O mesmo renderizador atende o stream e a reabertura de conversas do Agente. Ele 
 
 O botão Copiar usa o Markdown original, incluindo listas, espaços e código. O corpo da resposta usa elementos DOM criados pelo app. Tags HTML recebidas ficam visíveis como texto. O lexer vem do pacote npm do Marked 18.3.0, de licença MIT. A cópia em `apps/desktop/ui/vendor/` carrega como recurso local e teve a referência ao mapa de código removida. [Versão do Marked](https://github.com/markedjs/marked/releases/tag/v18.3.0)
 
-[Resposta do Agente no WebView2](../design/ahri/evidencias/tipografia-20261207/agente-escuro.jpg)
+[Resposta do Agente no WebView2](../../design/ahri/evidencias/tipografia-20261207/agente-escuro.jpg)
 
 ## Verificação
 

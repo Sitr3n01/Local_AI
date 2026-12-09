@@ -302,6 +302,12 @@ document.querySelectorAll(".pg-composer").forEach(form => form.addEventListener(
     if (reason) { toast(reason); return; }
     if (Attachments.busy(form)) { toast("Espere os anexos ficarem prontos."); return; }
   }
+  // modo agente sem pasta (nem a do projeto, nem a padrão): pergunta antes e envia depois
+  const agentMode = activeRoute === "inicio" ? mode === "Agente" : Boolean(routes[activeRoute] && routes[activeRoute].mode === "agent");
+  if (agentMode && window.Workspace && !window.Workspace.current()) {
+    window.Workspace.ask().then(path => { if (path) form.requestSubmit(); }).catch(failure);
+    return;
+  }
   const sent = sendFromComposer(text, attached ? Attachments.take(form) : []);
   if (!sent) return;
   input.value = ""; if (attached) Attachments.clear(form); updateForms();

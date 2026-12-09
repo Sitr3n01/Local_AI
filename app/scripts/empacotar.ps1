@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   1. Compila em release `desktop` e `central-mcp` (respeita CARGO_TARGET_DIR, se definido).
-  2. Copia desktop.exe, central-mcp.exe e modelos.toml para dist\Local_AI\.
+  2. Copia local-ai.exe, central-mcp.exe e modelos.toml para dist\Local_AI\.
   3. Copia .tools\ para dist\Local_AI\.tools\ (o app procura ali; ~1 GB, o claude.exe tem ~400 MB).
 
   Nao baixa nada e so escreve dentro de dist\. Sai com codigo diferente de zero se algo faltar.
@@ -62,7 +62,7 @@ if (-not $SkipBuild) {
 }
 
 $files = @(
-    @{ Src = (Join-Path $release 'desktop.exe');     Dst = 'desktop.exe' },
+    @{ Src = (Join-Path $release 'local-ai.exe');    Dst = 'local-ai.exe' },
     @{ Src = (Join-Path $release 'central-mcp.exe'); Dst = 'central-mcp.exe' },
     @{ Src = (Join-Path $root 'apps\desktop\modelos.toml'); Dst = 'modelos.toml' }
 )

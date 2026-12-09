@@ -382,6 +382,8 @@ pub struct DemoBackend {
     project_folders: Mutex<HashMap<i64, String>>,
     /// A abertura com o Windows, só em memória.
     startup: Mutex<crate::system::StartupState>,
+    /// Os motores do agente já foram "instalados" (a demonstração só finge).
+    engines_installed: std::sync::atomic::AtomicBool,
 }
 
 impl DemoBackend {
@@ -471,6 +473,7 @@ impl DemoBackend {
             conversations: Mutex::new(demo_conversations()),
             prefs: Mutex::new(ModelPrefsData::default()),
             project_folders: Mutex::new(HashMap::new()),
+            engines_installed: std::sync::atomic::AtomicBool::new(false),
             startup: Mutex::new(crate::system::StartupState {
                 with_windows: false,
                 old_tray: true,
@@ -941,22 +944,35 @@ impl Backend for DemoBackend {
             .map_err(|e| e.to_string())?
             .agent_workdir
             .clone();
-        let mut adapters = item(
-            "adapters",
-            "Adaptadores do Claude e do Codex",
-            false,
-            "Faltam na pasta .tools. O comando instala as versões presas, baixando do npm.",
-            true,
-        );
-        adapters.fix = Some(DiagnosticFix::Command {
-            command: r#"& ".\scripts\instalar-ferramentas.ps1""#.into(),
-        });
-        let mut folder = if workdir.trim().is_empty() {
+        let installed = self
+            .engines_installed
+            .load(std::sync::atomic::Ordering::Relaxed);
+        let mut engines = if installed {
+            item(
+                "engines",
+                "Motores do agente",
+                true,
+                "OpenCode 1.18.4, Claude 0.113.0, Codex 2.12.1, nas versões presas.",
+                true,
+            )
+        } else {
+            item(
+                "engines",
+                "Motores do agente",
+                false,
+                "Faltam ou estão em outra versão: Claude 0.113.0; Codex 2.12.1. Instalar baixa as versões presas do npm.",
+                true,
+            )
+        };
+        if !installed {
+            engines.fix = Some(DiagnosticFix::InstallEngines);
+        }
+        let folder = if workdir.trim().is_empty() {
             item(
                 "workdir",
                 "Pasta de trabalho do agente",
-                false,
-                "Nenhuma escolhida. Sem ela, o agente só trabalha nos projetos que têm pasta.",
+                true,
+                "Nenhuma pasta padrão: na primeira rodada fora de um projeto, o app pergunta onde o agente trabalha.",
                 true,
             )
         } else {
@@ -968,9 +984,6 @@ impl Backend for DemoBackend {
                 true,
             )
         };
-        if !folder.ok {
-            folder.fix = Some(DiagnosticFix::PickWorkdir);
-        }
         Ok(vec![
             item(
                 "server",
@@ -1001,14 +1014,7 @@ impl Backend for DemoBackend {
                 false,
             ),
             item("node", "Node.js", true, "Versão 22.14.0, no PATH.", true),
-            item(
-                "opencode",
-                "OpenCode",
-                true,
-                "Encontrado no npm global.",
-                true,
-            ),
-            adapters,
+            engines,
             item(
                 "bridge",
                 "Ponte de memória",
@@ -1018,6 +1024,14 @@ impl Backend for DemoBackend {
             ),
             folder,
         ])
+    }
+
+    async fn engines_install(&self) -> Result<(), String> {
+        // a demonstração não baixa nada: só espera um pouco, como uma instalação curta
+        tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+        self.engines_installed
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        Ok(())
     }
 
     async fn startup_get(&self) -> Result<crate::system::StartupState, String> {

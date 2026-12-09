@@ -11,9 +11,7 @@ use std::time::Instant;
 
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::ConnectionTo;
-use agent_client_protocol::v1::schema::{
-    InitializeRequest, PermissionOptionKind, RequestPermissionRequest,
-};
+use agent_client_protocol::v1::schema::InitializeRequest;
 use agent_client_protocol::{AcpAgent, AcpAgentConfig, Agent, LineDirection};
 use serde_json::Value;
 
@@ -34,8 +32,8 @@ pub struct AcpCommand {
     pub session_mode: Option<String>,
 }
 
-/// Resposta automática aos pedidos de permissão. A interface definitiva troca isso por
-/// uma pergunta ao usuário.
+/// Resposta automática aos pedidos de permissão, para os testes e a CLI `spike-acp`. O app
+/// pergunta ao usuário (veja `session::AgentSession`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PermissionPolicy {
     /// Escolhe a opção `allow_once` (nunca `allow_always`).
@@ -148,22 +146,6 @@ pub(crate) fn redact(line: &str) -> std::borrow::Cow<'_, str> {
 }
 
 pub type EventSink = Arc<dyn Fn(&EngineEvent) + Send + Sync>;
-
-/// Escolhe a opção de permissão pelo `kind`, nunca pela posição ou pelo nome.
-pub fn choose_option(
-    request: &RequestPermissionRequest,
-    policy: PermissionPolicy,
-) -> Option<String> {
-    let wanted = match policy {
-        PermissionPolicy::AllowOnce => PermissionOptionKind::AllowOnce,
-        PermissionPolicy::Reject => PermissionOptionKind::RejectOnce,
-    };
-    request
-        .options
-        .iter()
-        .find(|o| o.kind == wanted)
-        .map(|o| o.option_id.to_string())
-}
 
 /// Decisor que aplica uma [`PermissionPolicy`] fixa e registra cada pedido no relatório.
 struct PolicyDecider {

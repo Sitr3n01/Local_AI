@@ -202,13 +202,14 @@ mod tests {
             ("gptoss-20b-mxfp4-128k", Role::Both),
             ("gpt-oss-20b", Role::Both),
             ("gemma4-12b-qat-256k", Role::Both),
-            ("gemma4-12b-coding-monkey-q4km", Role::Agent),
             ("qwen4-35b-a3b-iq3xxs-512k", Role::Both),
             ("qwen4-35b-a3b-iq1m-512k", Role::Both),
             // os modelos que saíram em 03/12 ficam sem regra: só chat
             ("gemma4-26b-a4b-128k", Role::Chat),
             ("qwen36-35b-a3b-huge-256k", Role::Chat),
-            ("grug-12b", Role::Chat),
+            // e os aposentados em 09/12
+            ("gemma4-12b-coding-monkey-q4km", Role::Chat),
+            ("gemma4-12b-uncensored-q4km-256k", Role::Chat),
             ("modelo-novo-sem-regra", Role::Chat),
         ] {
             assert_eq!(c.role_of(id), role, "{id}");
@@ -228,13 +229,7 @@ mod tests {
             assert_eq!(c.role_of(id), Role::Chat, "{id}");
         }
         let pos = |p: &str| c.rules().iter().position(|r| r.pattern == p).unwrap();
-        for broad in [
-            "gptoss",
-            "gpt-oss",
-            "qwen4",
-            "coding-monkey",
-            "gemma4-12b-qat",
-        ] {
+        for broad in ["gptoss", "gpt-oss", "qwen4", "gemma4-12b-qat"] {
             assert!(
                 pos("hauhaucs") < pos(broad) && pos("uncensored") < pos(broad),
                 "{broad}"
