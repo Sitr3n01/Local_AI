@@ -1,8 +1,8 @@
 //! Teste ao vivo: o backend real do app contra o servidor local de verdade, com modelos na GPU.
 //!
 //! **Nunca roda sozinho.** É `#[ignore]` e, mesmo com `--ignored`, só começa com `IA_SH_LIVE=1`.
-//! Rodar é decisão do dono (o "start" da GPU), seguindo `docs/ROTEIRO-TESTES-LLM.md`, que lista
-//! as variáveis e a ordem.
+//! Rodar é decisão de quem cuida da máquina (o "start" da GPU), com o servidor instalado e o PC
+//! livre.
 //!
 //! Travas:
 //! - dados, memória e pasta de trabalho ficam na pasta de resultados (`target/ao-vivo/<data>`);
@@ -1451,7 +1451,7 @@ fn summary(cfg: &Config, header: &Value, chat_model: &str, records: &[Value]) ->
 // ---- O teste -------------------------------------------------------------------------------
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "ao vivo: usa a GPU e o servidor real; só com IA_SH_LIVE=1 e o OK do dono (docs/ROTEIRO-TESTES-LLM.md)"]
+#[ignore = "ao vivo: usa a GPU e o servidor real; só com IA_SH_LIVE=1 e o OK do dono"]
 async fn the_app_against_the_real_server() {
     if std::env::var("IA_SH_LIVE").as_deref() != Ok("1") {
         eprintln!(

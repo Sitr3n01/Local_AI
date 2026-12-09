@@ -6,7 +6,7 @@
 
 **The desktop app of [Local AI](../README.md): a Windows app in Rust (Tauri 2) that puts local models, coding agents and a personal memory behind one window, with a single GPU slot, permissions that fail closed, and memory that agents read only with your consent, one read at a time.**
 
-This is the developer guide for `app/`. The overview, the results and the security summary are in the [repository README](../README.md), and the full policy in [SECURITY.md](../SECURITY.md). Agents start with [AGENTS.md](AGENTS.md). Until 2026-12-08 the app was called IA_SH_2 and had its own repository.
+This is the developer guide for `app/`. The overview, the results and the security summary are in the [repository README](../README.md), and the full policy in [SECURITY.md](../SECURITY.md). Until 2026-12-08 the app was called IA_SH_2 and had its own repository.
 
 ## What it does
 
@@ -125,7 +125,6 @@ Without Tauri, the UI previews in a browser: `python -I -m http.server 8766 --bi
 | [`docs/`](docs/README.md) | Architecture, guides, test reports and internal runbooks, with an index |
 | [`scripts/`](scripts) | PowerShell: install and update, the NSIS installer, the ACP adapters, packaging and the GPU test night |
 | [`ferramentas/`](ferramentas) | The pinned versions of the ACP adapters (npm lockfile) |
-| [`AGENTS.md`](AGENTS.md) | The app's rules, design decisions, code map and commands for people and coding agents (`CLAUDE.md` points here); the general rules are in [`../AGENTS.md`](../AGENTS.md) |
 
 ## Docs
 

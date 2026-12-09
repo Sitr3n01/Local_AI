@@ -6,7 +6,16 @@ Security problems are not reported through issues or pull requests: follow
 
 The repository has two parts: the server in `server/` (Go, PowerShell) and the
 desktop app in `app/` (Rust, Tauri 2). The rules below are the server's unless
-a section says otherwise; [AGENTS.md](AGENTS.md) has the rules both share.
+a section says otherwise. Both parts share these:
+
+- Tests never need a GPU, a model or a running server: the app's engine and
+  memory tests run against `app/crates/mock-llm`, and the server's against fakes
+  (`httptest`, disposable pipes). Live tests are `#[ignore]` and opt-in.
+- No secrets, tokens, personal data or screenshots with real data in a commit.
+  Keys live in the Windows Credential Manager; tests use fake values.
+- Models, runtimes and installers are pinned by exact version and SHA-256.
+- Instructions for coding agents (`AGENTS.md`, `CLAUDE.md`) and editor or agent
+  settings are kept on each machine and are not versioned.
 
 ## Principles
 

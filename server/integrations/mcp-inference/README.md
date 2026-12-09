@@ -40,11 +40,11 @@ so. Re-run the installer after the public model changes.
 Preview first and approve the exact plan hash:
 
 ```powershell
-$preview = & C:\IA\Local_AI\server\scripts\v2\Install-V2McpInferenceIntegrations.ps1 |
+$preview = & .\scripts\v2\Install-V2McpInferenceIntegrations.ps1 |
     ConvertFrom-Json
 $preview
 
-& C:\IA\Local_AI\server\scripts\v2\Install-V2McpInferenceIntegrations.ps1 `
+& .\scripts\v2\Install-V2McpInferenceIntegrations.ps1 `
     -Apply -ExpectedPlanSha256 $preview.plan_sha256
 ```
 

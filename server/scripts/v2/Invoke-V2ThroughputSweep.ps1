@@ -22,7 +22,7 @@ first, so without HIP_VISIBLE_DEVICES=1 this benchmarks the iGPU.
 .EXAMPLE
 ./Invoke-V2ThroughputSweep.ps1 -ModelPath C:\IA\models\Qwen3.8-27B-GGUF\Qwen3.8-27B-UD-Q3_K_XL.gguf `
     -Label q3kxl-kvq4 -CacheTypeK q4_0 -CacheTypeV q4_0 `
-    -OutputRoot C:\IA\Local_AI\server\benchmarks\campaign-256k
+    -OutputRoot .\benchmarks\campaign-256k
 #>
 [CmdletBinding()]
 param(

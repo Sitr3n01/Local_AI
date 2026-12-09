@@ -21,7 +21,7 @@ evidence.
 
 .EXAMPLE
 ./Invoke-V2KvContextMatrix.ps1 -ModelPath C:\IA\models\Qwen3.8-27B-GGUF\Qwen3.8-27B-UD-IQ4_XS.gguf `
-    -Label iq4xs -OutputRoot C:\IA\Local_AI\server\benchmarks\campaign-256k
+    -Label iq4xs -OutputRoot .\benchmarks\campaign-256k
 #>
 [CmdletBinding()]
 param(

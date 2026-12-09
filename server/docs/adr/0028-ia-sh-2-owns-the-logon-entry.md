@@ -3,7 +3,7 @@
 ## Status
 
 Accepted, 2026-12-05. The owner decided it on 2026-12-04 (decision 2 of the
-IA_SH_2 migration plan, `docs/PLANO-MIGRACAO-LANCAMENTO.md` in IA_SH_2). It
+app's migration plan). It
 amends [ADR 0021](0021-ia-local-tray-owns-startup.md), section 1 ("The tray is
 the system's one startup entry"). Nothing in this repository changes behaviour:
 the app does the switching, and this record states what it does to the entries

@@ -1,4 +1,25 @@
-# Each part keeps its own ignore rules: server/.gitignore and app/.gitignore.
-# Claude Code: worktrees and local settings stay out; the preview launcher is shared.
-/.claude/*
-!/.claude/launch.json
+# Each part keeps its own ignore rules too: server/.gitignore and app/.gitignore.
+
+# Instructions for coding agents and per-developer tool settings stay on each
+# machine: they describe one workstation, not the project.
+AGENTS.md
+CLAUDE.md
+CLAUDE.local.md
+/.claude/
+.codex/
+.opencode/
+.vscode/
+.idea/
+
+# Secrets and local environment.
+.env
+.env.*
+*.local.*
+*.pem
+
+# Dependencies, caches, logs and local databases.
+node_modules/
+__pycache__/
+*.log
+*.db
+*.sqlite

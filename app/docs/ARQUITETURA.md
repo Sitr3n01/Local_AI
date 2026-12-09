@@ -152,7 +152,7 @@ Status: proposta para revisão. Nada foi implementado. As regras visuais e de in
 6. **Eigent:** se ele sair do seu fluxo, o patch de contexto proposto para ele perde valor (veja o card "Patch de janela de contexto no Eigent").
 
 ## 8. Decisões
-- **D1, decidida em 27/11:** repositório `IA_SH_2` em `C:\Users\Sitr3n\Documents\Github\IA_SH_2`. Desde 08/12 o app é a pasta `app/` do repositório Local_AI, em `C:\IA\Local_AI`, ao lado do servidor (`server/`).
+- **D1, decidida em 27/11:** repositório próprio, `IA_SH_2`. Desde 08/12 o app é a pasta `app/` do repositório Local_AI, ao lado do servidor (`server/`).
 - **D2, decidida em 28/11:** o Claude carrega as suas skills e hooks. Eles são importados para uma pasta de configuração do próprio app; o login do claude.ai nunca é usado. O CLAUDE.md fica de fora por padrão. Veja `docs/RESULTADOS-FASE-2.md`.
 - **D6, decidida em 28/11:** a casca da interface é o Tauri 2, que reaproveita o protótipo HTML do Pergaminho.
 - **D7, decidida em 28/11:** a interface definitiva é a Ahri (guia em `design/ahri/README.md`, implementação em `apps/desktop/ui/`), sobre os tokens do Pergaminho. A fase 5 ("UI definitiva") passa a ser só de refinos.

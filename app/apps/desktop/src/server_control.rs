@@ -100,7 +100,7 @@ pub struct Installation {
 }
 
 impl Installation {
-    /// A pasta da instalação ativa (`AGENTS.md`); `IA_SH_SERVER_ROOT` troca.
+    /// A pasta da instalação ativa do servidor; `IA_SH_SERVER_ROOT` troca.
     pub const DEFAULT_ROOT: &'static str = r"C:\IA\local-ai-v2";
 
     /// A instalação do plano de controle: a porta diz o ambiente, como no servidor

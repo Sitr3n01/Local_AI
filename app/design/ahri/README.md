@@ -52,7 +52,7 @@ O usuário abre um menu contextual com perfil, configurações, aparência, mem�
 A sidebar tem itens uniformes de 40px com texto de 14px e destaque sem degradê ou faixa lateral. Não tem animações nem transições. No topo aparece somente o apelido do perfil, sem logo ou frase.
 
 - Branch: `codex/ahri-ui-preview-20261128`.
-- Worktree: `C:\Users\Sitr3n\Documents\Github\IA_SH_2-ahri-ui`.
+- Worktree: uma cópia isolada do repositório, ao lado do principal.
 - Interface: [abrir prévia](http://127.0.0.1:4328/apps/desktop/ui/painel.html).
 - Análise e limites: [PORTABILIDADE.md](PORTABILIDADE.md).
 

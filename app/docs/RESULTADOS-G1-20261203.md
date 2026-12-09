@@ -124,7 +124,7 @@ Mesmo corpus (`noite3\corpus-ppl.txt`), b10549 e 64 trechos de 512 tokens. O FFN
 - **Swift:** é outro ajuste fino, focado em raciocínio. A perplexidade num corpus genérico mede o ajuste ao texto, não a tarefa. A comparação certa (tokens de raciocínio por tarefa, Terminal-Bench) pede o modo dedicado.
 
 ## 5. O que isso sugere (decisões do dono)
-A proposta para caber modelos maiores, a partir destes números, está em [`PROPOSTA-MODELOS-MAIORES.md`](PROPOSTA-MODELOS-MAIORES.md).
+A proposta para caber modelos maiores partiu destes números.
 
 1. **O modelo de agente padrão** (`qwen38-27b-agent-128k`) não cabe na convivência em nenhum degrau. Ou o agente padrão vira um modelo que cabe (o Gemma 4 12B QAT passou nos 5 passos de agente pelo app, com o OpenCode, o Claude e o Codex), ou o Qwen 3.8 fica só para o modo dedicado.
 2. **O gpt-oss como modelo público:**
