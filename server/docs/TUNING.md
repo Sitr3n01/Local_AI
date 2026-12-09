@@ -5,6 +5,15 @@ the other situation: something is already measured, the number is bad, and the
 question is why. It is written against the RX 9070 XT / Ryzen 7 7700X target, and
 every constant in it is either measured in this repository or cited.
 
+> **Tools named here that are gone.** Much of this was measured with the v1
+> scripts (`bench-llama.ps1`, `run-profile-quality-eval.py`,
+> `run-profile-stress-eval.py`) and `model-test-matrix.json`, removed on
+> 2026-12-09 with the Qwen3.8 roster they served; they stay in the git history
+> under the tag `archive/server/v1-scripts`. The current drivers are in
+> [`scripts/v2`](../scripts/v2/) (`Invoke-V2ProfileQualification.ps1`,
+> `Invoke-V2ThroughputSweep.ps1`, `Measure-V2MemoryProfile.ps1`), and the raw
+> evidence is in the [evidence archive](https://github.com/Sitr3n01/Local_AI/releases/tag/evidence-2026-12).
+
 ## 1. Know the ceiling before calling anything slow
 
 Autoregressive decode is memory-bandwidth bound: every token reads the whole

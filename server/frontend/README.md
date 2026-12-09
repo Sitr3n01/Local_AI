@@ -20,7 +20,7 @@ npm run test:monitor
 ```
 
 CI runs the same two scripts in the `Monitor UI` job of
-[`ci.yml`](../.github/workflows/ci.yml), plus a non-blocking `npm audit` of
+[server-ci.yml](../../.github/workflows/server-ci.yml), plus a non-blocking `npm audit` of
 this tooling.
 
 ## History

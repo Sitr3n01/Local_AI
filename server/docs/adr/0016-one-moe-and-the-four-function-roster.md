@@ -2,6 +2,8 @@
 
 ## Status
 
+**Superseded (2026-12-04)** by the roster of record in [MODEL_PROMOTION.md](../MODEL_PROMOTION.md#definitive-roster-2026-12-08): the four-function roster and its MoE are `retired`.
+
 Proposed. The MoE profile added here is `candidate` in the `canary` deployment.
 `provider.public_model` still resolves to `gemma4-12b-qat-ud-q4xl` and is not
 changed here.
@@ -177,7 +179,7 @@ now requires 26.9 GiB of available commit for the public
 model — its 14.91 GiB peak, the 4 GiB reserve and the 8 GiB host prompt cache it
 now declares (`docs/TUNING.md` §1.4) — where the 128k profile needs 17.5; and a
 prompt that actually fills the window pays the time to first token recorded in
-`docs/reports/FINAL-ROSTER-20260825.md`, 12.7 minutes at 240,000 tokens.
+`docs/history/reports/FINAL-ROSTER-20260825.md`, 12.7 minutes at 240,000 tokens.
 
 The harness templates in `integrations/` pin the new id. The installed canary
 and any installed harness profile follow only after they are regenerated and

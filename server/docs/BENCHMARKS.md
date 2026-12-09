@@ -2,6 +2,15 @@
 
 Benchmark reports must contain no prompts, responses, headers, cookies, or credentials. Store only scenario IDs, timestamps, hashes, token counts, status, timing, queue state, memory measurements, and pass/fail assertions.
 
+> **Tools named here that are gone.** Much of this was measured with the v1
+> scripts (`bench-llama.ps1`, `run-profile-quality-eval.py`,
+> `run-profile-stress-eval.py`) and `model-test-matrix.json`, removed on
+> 2026-12-09 with the Qwen3.8 roster they served; they stay in the git history
+> under the tag `archive/server/v1-scripts`. The current drivers are in
+> [`scripts/v2`](../scripts/v2/) (`Invoke-V2ProfileQualification.ps1`,
+> `Invoke-V2ThroughputSweep.ps1`, `Measure-V2MemoryProfile.ps1`), and the raw
+> evidence is in the [evidence archive](https://github.com/Sitr3n01/Local_AI/releases/tag/evidence-2026-12).
+
 ## Environments
 
 Measure the same immutable model/runtime pair through:
@@ -226,4 +235,4 @@ metadata and response hashes. The caller must enforce idle/admission checks,
 supply role-specific credentials through the child environment and own cleanup.
 Cold warmups are recorded separately. Token-count mismatch fails the comparison;
 it must not be reported as a throughput pass. Results and the waived soak are in
-`docs/reports/2026-10-01-deploy-readiness.md`.
+`docs/history/reports/2026-10-01-deploy-readiness.md`.

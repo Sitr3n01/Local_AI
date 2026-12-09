@@ -33,7 +33,8 @@ Do not commit:
 - Credentials, authorization headers, cookies, user session material, or private filesystem captures.
 - Unpinned download URLs such as `latest` or a mutable branch revision.
 
-Evaluation evidence under `server/benchmarks/` is the one place model output belongs.
+Evaluation evidence (`server/benchmarks/`, and the `evidence-*` release archives
+it indexes) is the one place model output belongs.
 It is generated from the synthetic fixtures in `server/scripts/v2/eval/`, so it may
 hold those fixtures' prompts and the models' answers to them, and nothing else.
 

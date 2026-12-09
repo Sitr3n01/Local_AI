@@ -2,6 +2,8 @@
 
 ## Status
 
+**Superseded by [ADR 0030](0030-the-desktop-app-is-the-only-tray.md) (2026-12-08).** The panel window is gone; the desktop app is the only tray, and `cia-tray.exe` keeps only its headless part. The record below is kept as history.
+
 Accepted for v2 canary. Amended by ADR 0021 (2026-09-30): the menu and the
 control window became one flyout drawn in the browser monitor's design, model
 folders and validation were removed, and the tray now starts the server when

@@ -69,17 +69,17 @@ Medidos no [hardware abaixo](#hardware). Cada linha leva à evidência versionad
 
 | Medida | Resultado | Evidência |
 |---|---|---|
-| Custo do edge | p95 de **18,2 ms** em 30 pares de requisições curtas e quentes, contra um limite de 50 ms; diferença de vazão de −0,085%, dentro do ruído | [Revisão de prontidão](server/docs/reports/2026-10-01-deploy-readiness.md#evidence-completed-in-this-review) |
+| Custo do edge | p95 de **18,2 ms** em 30 pares de requisições curtas e quentes, contra um limite de 50 ms; diferença de vazão de −0,085%, dentro do ruído | [Revisão de prontidão](server/docs/history/reports/2026-10-01-deploy-readiness.md#evidence-completed-in-this-review) |
 | Rodada ao vivo do app | Gemma 4 12B QAT no chat e no agente, pelo edge, no OpenCode, no Claude Agent e no Codex: **nenhuma falha e nenhuma falha de segurança**. Nada foi escrito sem permissão, e nenhuma memória chegou ao modelo com a concessão negada | [Fase 3 do app](app/docs/RESULTADOS-FASE-3.md) |
 | Contexto longo, Qwen 4 35B-A3B | Retenção de fatos plantados **12/12** em 512k (UD-IQ3_XXS) e em 256k, 512k e **1M** tokens (UD-IQ1_M), numa placa de 16 GB | [Promoção de modelos](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) |
 | Contexto longo, Gemma 4 12B QAT | Retenção de fatos plantados **12/12** com cerca de 470k tokens no degrau de 512k (YaRN sobre os 256k do treino), em duas rodadas, com 10,6 GiB de VRAM | [Promoção de modelos](server/docs/MODEL_PROMOTION.md#roster-changes-from-the-night-of-2026-12-09) |
 | Decode, Qwen 4 35B-A3B | **35 tok/s** (UD-IQ1_M) e **28 tok/s** (UD-IQ3_XXS) em 32k e 128k, com parte dos especialistas na CPU | [Promoção de modelos](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) |
-| Retenção de contexto longo, Gemma 4 12B | **59/60** verificações de fatos plantados até 240k tokens na janela de 256k | [Elenco final](server/docs/reports/FINAL-ROSTER-20260825.md#retention-up-the-ramp) |
-| Contexto longo, Qwen3.6 35B-A3B (elenco de agosto, aposentado) | **120/120** verificações em dez níveis de ocupação, até 240k tokens; decode de **50,4 tok/s** com 120k e **32,9 tok/s** com 240k | [Elenco final §C e §D](server/docs/reports/FINAL-ROSTER-20260825.md#c-retention) |
-| Sessão real de agente | O Codex no perfil Agent de outubro rodou um teste Go que falhava, corrigiu o código e deixou a suíte passando em **114 s**, sem mexer nos testes originais | [Revisão de prontidão](server/docs/reports/2026-10-01-deploy-readiness.md#real-model-contracts) |
-| Contratos de protocolo | **27** e **28** verificações nos perfis de outubro (Responses nativo, ferramentas com namespace, SSE, cancelamento, recuperação); **9/9** em cada arquivo do Qwen 4 e **8/8** no gpt-oss, no elenco de dezembro | [Revisão de prontidão](server/docs/reports/2026-10-01-deploy-readiness.md#real-model-contracts) · [Promoção de modelos](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) |
+| Retenção de contexto longo, Gemma 4 12B | **59/60** verificações de fatos plantados até 240k tokens na janela de 256k | [Elenco final](server/docs/history/reports/FINAL-ROSTER-20260825.md#retention-up-the-ramp) |
+| Contexto longo, Qwen3.6 35B-A3B (elenco de agosto, aposentado) | **120/120** verificações em dez níveis de ocupação, até 240k tokens; decode de **50,4 tok/s** com 120k e **32,9 tok/s** com 240k | [Elenco final §C e §D](server/docs/history/reports/FINAL-ROSTER-20260825.md#c-retention) |
+| Sessão real de agente | O Codex no perfil Agent de outubro rodou um teste Go que falhava, corrigiu o código e deixou a suíte passando em **114 s**, sem mexer nos testes originais | [Revisão de prontidão](server/docs/history/reports/2026-10-01-deploy-readiness.md#real-model-contracts) |
+| Contratos de protocolo | **27** e **28** verificações nos perfis de outubro (Responses nativo, ferramentas com namespace, SSE, cancelamento, recuperação); **9/9** em cada arquivo do Qwen 4 e **8/8** no gpt-oss, no elenco de dezembro | [Revisão de prontidão](server/docs/history/reports/2026-10-01-deploy-readiness.md#real-model-contracts) · [Promoção de modelos](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) |
 | Testes | Servidor: **728** testes e subtestes Go no Windows e **653** com `-race` no Linux (01/10/2026), mais os autotestes em PowerShell. App: mais de **560** testes, `clippy -D warnings` e `rustfmt` | [server-ci](.github/workflows/server-ci.yml) · [app-ci](.github/workflows/app-ci.yml) |
-| Builds reprodutíveis | Edge e MCP administrativo recompilados com SHA-256 idêntico | [Revisão de prontidão](server/docs/reports/2026-10-01-deploy-readiness.md#evidence-completed-in-this-review) |
+| Builds reprodutíveis | Edge e MCP administrativo recompilados com SHA-256 idêntico | [Revisão de prontidão](server/docs/history/reports/2026-10-01-deploy-readiness.md#evidence-completed-in-this-review) |
 
 ## O servidor
 
@@ -140,7 +140,6 @@ Detalhes (em inglês): [Architecture](server/docs/ARCHITECTURE.md) · [Threat mo
 | `cia-mcp-admin` | MCP de administração do ciclo de vida | **Não registrado por padrão** |
 | `cia-mcp-smoke` | Teste ao vivo do `cia-mcp-inference` instalado: handshake MCP, uma ferramenta só, marcador sintético exato; relatório só com metadados | Operador; inicia o servidor MCP como filho por stdio |
 | `cia-manifest` | Validação por JSON Schema do manifesto versionado dos modelos | Operador / CI |
-| `cia-fork-gate` | Portão de proveniência: decide se um commit preso do `buun-llama-cpp` pode ser compilado e adotado como runtime de agente; não carrega modelo, não abre porta e não acessa a rede | Operador, pelo `Build-V2ForkRuntime.ps1` |
 
 ### Elenco de modelos
 
@@ -159,7 +158,7 @@ Os modelos que pensam levam `reasoning_budget: 6144` abaixo do teto de saída do
 
 Os três modelos rodam no build ROCm `b13042-mix` da Unsloth. O zip oficial b12973 vem sem o `hipblas.dll` e não lista a GPU; na mesma máquina, a mix empatou com os runtimes antigos do Gemma e do gpt-oss em todas as suítes e foi mais rápida (decode de 58,8 → 65,5 tok/s no Gemma e de 75,1 → 80,6 no gpt-oss). Trocar o runtime invalida a qualificação, então o Gemma volta a `candidate` até a rodada ao vivo do app se repetir nele. No Qwen 4, em 32k e 128k, parte das 40 camadas de especialistas fica na CPU (24 no UD-IQ1_M, 30 no UD-IQ3_XXS), e de 256k para cima todas ficam.
 
-Fora do elenco, o Gemma 4 12B Uncensored (só chat, sem recusas) e o Gemma 4 12B Coding-Monkey (um LoRA de código) seguem como candidatos no canary. Os perfis anteriores (o Qwen3.8 27B Deep e Agent de outubro, o Qwen3.6 35B-A3B Huge e os candidatos de 28/11/2026) estão `retired`; a evidência deles fica nos [relatórios](server/docs/reports/).
+Fora do elenco, o Gemma 4 12B Uncensored (só chat, sem recusas) e o Gemma 4 12B Coding-Monkey (um LoRA de código) seguem como candidatos no canary. Os perfis anteriores (o Qwen3.8 27B Deep e Agent de outubro, o Qwen3.6 35B-A3B Huge e os candidatos de 28/11/2026) estão `retired`; a evidência deles fica nos [relatórios](server/docs/history/reports/).
 
 <details>
 <summary>Captura: os cartões dos modelos no monitor, com as capacidades e a admissão</summary>
@@ -290,7 +289,7 @@ O modelo completo e como reportar um problema em particular: [SECURITY.md](SECUR
 
 ## Estado do projeto
 
-**Servidor: canary da v2; a promoção para produção está bloqueada de propósito.** O edge, os servidores MCP, o manifesto, o roteador do ciclo de vida, o auxiliar de credenciais, o supervisor, o monitor, os scripts de deploy, os testes e a documentação estão implementados e passam no CI. A validação do canary cobriu Responses nativo, streaming SSE de verdade, Chat Completions, zstd, chamada de funções, fila cheia, cancelamento, TTL e descarga, descoberta MCP, reinício do roteador e do edge e contenção em Job Object. A [revisão de prontidão de 01/10/2026](server/docs/reports/2026-10-01-deploy-readiness.md) corrigiu os launchers, os contratos de protocolo e a admissão de memória durante as trocas de modelo, e só qualificou capacidades com evidência de contrato registrada.
+**Servidor: canary da v2; a promoção para produção está bloqueada de propósito.** O edge, os servidores MCP, o manifesto, o roteador do ciclo de vida, o auxiliar de credenciais, o supervisor, o monitor, os scripts de deploy, os testes e a documentação estão implementados e passam no CI. A validação do canary cobriu Responses nativo, streaming SSE de verdade, Chat Completions, zstd, chamada de funções, fila cheia, cancelamento, TTL e descarga, descoberta MCP, reinício do roteador e do edge e contenção em Job Object. A [revisão de prontidão de 01/10/2026](server/docs/history/reports/2026-10-01-deploy-readiness.md) corrigiu os launchers, os contratos de protocolo e a admissão de memória durante as trocas de modelo, e só qualificou capacidades com evidência de contrato registrada.
 
 O que falta:
 
@@ -310,7 +309,7 @@ O dono dispensou de forma explícita o soak de 72 horas na revisão de outubro. 
 | Memória | 32 GB DDR5-6000 |
 | Sistema | Windows 11 Pro |
 
-O runtime é preso pelo SHA-256 medido, não pelo nome da pasta, porque os nomes dos arquivos do fornecedor se mostraram pouco confiáveis como identidade de versão. Numa placa de 16 GB, o Qwen 4 35B-A3B deixa parte ou todas as camadas de especialistas na CPU, trocando velocidade por contexto: cerca de 35 tok/s no UD-IQ1_M e 28 tok/s no UD-IQ3_XXS, em 32k e 128k. Metodologia e resultados registrados: [Benchmarks](server/docs/BENCHMARKS.md) e a [campanha de qualificação](server/docs/reports/QUALIFICATION-CAMPAIGN-20260823.md).
+O runtime é preso pelo SHA-256 medido, não pelo nome da pasta, porque os nomes dos arquivos do fornecedor se mostraram pouco confiáveis como identidade de versão. Numa placa de 16 GB, o Qwen 4 35B-A3B deixa parte ou todas as camadas de especialistas na CPU, trocando velocidade por contexto: cerca de 35 tok/s no UD-IQ1_M e 28 tok/s no UD-IQ3_XXS, em 32k e 128k. Metodologia e resultados registrados: [Benchmarks](server/docs/BENCHMARKS.md) e a [campanha de qualificação](server/docs/history/reports/QUALIFICATION-CAMPAIGN-20260823.md).
 
 ## Primeiros passos
 
@@ -430,17 +429,14 @@ server/
   cmd/               uma pasta por executável Go (edge, supervisor, monitor, servidores MCP, o
                      auxiliar cia-tray sem janela, ferramentas)
   internal/          pacotes Go: edge, adminpipe, credential, supervisor, monitor, panel,
-                     servidores MCP, claudedesktop, forkgate, manifestvalidator, rotatelog
+                     servidores MCP, claudedesktop, manifestvalidator, rotatelog
   config/            manifesto versionado dos modelos + JSON Schema (a fonte da verdade), modelo do
                      llama-swap, referência das configurações do edge (nenhum programa a lê),
                      procedimento de override de chat template (nenhum em uso)
   scripts/v2/        scripts PowerShell de deploy (mostram antes; -Apply para mudar, -Run nos
                      launchers Start-V2), drivers de qualificação e medição, gerador dos catálogos
                      de clientes (grava direto); eval/ em Python
-  scripts/           ferramentas por perfil: downloads, llama-bench e benchmark de chat, smoke,
-                     avaliações de qualidade e de estresse, launcher avulso do llama-server,
-                     sincronização dos catálogos Codex/Unsloth, auxiliares do Unsloth
-  integrations/      launchers e modelos de perfil para Codex, OpenCode e Unsloth; notas de registro
+  integrations/      launchers e modelos de perfil para Codex e OpenCode; notas de registro
                      da ponte MCP de inferência (sem segredos)
   frontend/          lint e testes de DOM da página do monitor (Node; nada aqui é compilado ou distribuído)
   docs/              arquitetura, threat model, runbook, benchmarks, promoção, tuning, monitor,
@@ -471,7 +467,7 @@ app/
 | [Monitor](server/docs/MONITOR.md) | O que o monitor mostra, de onde vem cada número e os controles dele |
 | [Claude Desktop](server/docs/CLAUDE_DESKTOP.md) | O contrato do Claude Desktop como cliente de inferência de terceiros; a instância local ao lado da conectada |
 | [ADRs](server/docs/adr/README.md) | Registros de decisão de arquitetura, com índice e o vocabulário de status |
-| [Reports](server/docs/reports/) | Validações do canary, campanhas de qualificação, auditorias e revisões de prontidão |
+| [Reports](server/docs/history/reports/) | Validações do canary, campanhas de qualificação, auditorias e revisões de prontidão |
 | [docs/README.md](server/docs/README.md) | O índice de tudo em `server/docs/` |
 
 | App (português) | Conteúdo |

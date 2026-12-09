@@ -242,18 +242,6 @@ func (c *Catalog) Model(id string) (Model, bool) {
 	return cloneModel(c.models[index]), true
 }
 
-// AllModels returns all entries in manifest order.
-func (c *Catalog) AllModels() []Model {
-	if c == nil {
-		return nil
-	}
-	models := make([]Model, len(c.models))
-	for index := range c.models {
-		models[index] = cloneModel(c.models[index])
-	}
-	return models
-}
-
 // AvailableModels returns only models eligible for this catalog environment,
 // preserving manifest order.
 func (c *Catalog) AvailableModels() []Model {

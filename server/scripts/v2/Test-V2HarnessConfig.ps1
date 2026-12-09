@@ -83,7 +83,6 @@ $profiles = @(
         OpenCode = Join-Path $RepoRoot 'integrations\opencode\opencode.local-provider.jsonc'
 		CodexLauncher = Join-Path $RepoRoot 'integrations\codex\Start-CodexLocal.ps1'
 		OpenCodeLauncher = Join-Path $RepoRoot 'integrations\opencode\Start-OpenCodeLocal.ps1'
-		UnslothLauncher = Join-Path $RepoRoot 'integrations\unsloth\Start-UnslothLocal.ps1'
     },
     [pscustomobject]@{
         Provider = 'cia-local-canary'
@@ -93,12 +92,11 @@ $profiles = @(
         OpenCode = Join-Path $RepoRoot 'integrations\opencode\opencode.canary-provider.jsonc'
 		CodexLauncher = Join-Path $RepoRoot 'integrations\codex\Start-CodexLocalCanary.ps1'
 		OpenCodeLauncher = Join-Path $RepoRoot 'integrations\opencode\Start-OpenCodeLocalCanary.ps1'
-		UnslothLauncher = Join-Path $RepoRoot 'integrations\unsloth\Start-UnslothLocalCanary.ps1'
     }
 )
 
 foreach ($profile in $profiles) {
-	foreach ($path in @($profile.Codex, $profile.OpenCode, $profile.CodexLauncher, $profile.OpenCodeLauncher, $profile.UnslothLauncher)) {
+	foreach ($path in @($profile.Codex, $profile.OpenCode, $profile.CodexLauncher, $profile.OpenCodeLauncher)) {
         Assert-True (Test-Path -LiteralPath $path -PathType Leaf) "Missing harness artifact: $path"
     }
 
@@ -146,7 +144,6 @@ foreach ($profile in $profiles) {
 
 	$codexLauncher = Get-Content -LiteralPath $profile.CodexLauncher -Raw -Encoding UTF8
 	$openCodeLauncher = Get-Content -LiteralPath $profile.OpenCodeLauncher -Raw -Encoding UTF8
-	$unslothLauncher = Get-Content -LiteralPath $profile.UnslothLauncher -Raw -Encoding UTF8
 	Assert-True ($codexLauncher -match [regex]::Escape("model_provider=`"$($profile.Provider)`"")) "Codex launcher does not pin the provider: $($profile.CodexLauncher)"
     Assert-True ($codexLauncher -match [regex]::Escape("http://127.0.0.1:$($profile.DataPort)/v1")) "Codex launcher does not pin the endpoint: $($profile.CodexLauncher)"
 	Assert-True ($codexLauncher -match 'web_search=\\?"disabled\\?"') "Codex launcher does not pin web search off: $($profile.CodexLauncher)"
@@ -180,17 +177,6 @@ foreach ($profile in $profiles) {
 	Assert-True ($openCodeLauncher -match 'OPENCODE_CONFIG_CONTENT') "OpenCode launcher lacks a project-config precedence override: $($profile.OpenCodeLauncher)"
 	Assert-True ($openCodeLauncher -match '\[string\]\$Model' -and $openCodeLauncher -match 'installed OpenCode local-only provider') "OpenCode launcher does not validate the panel-selected model: $($profile.OpenCodeLauncher)"
 	Assert-True ($openCodeLauncher -notmatch '(?i)C:\\Users\\[^\\]+') "OpenCode launcher contains a user-specific path: $($profile.OpenCodeLauncher)"
-	Assert-True ($unslothLauncher -match '\[string\]\$Model' -and $unslothLauncher -match 'Get-NetTCPConnection') "Unsloth launcher does not validate and reuse the local Studio: $($profile.UnslothLauncher)"
-	Assert-True ($unslothLauncher -match 'Test-UnslothListenerOwner' -and $unslothLauncher -match 'OwningProcess' -and $unslothLauncher -match 'Get-CimInstance Win32_Process') "Unsloth launcher does not authenticate an existing listener through its process ancestry: $($profile.UnslothLauncher)"
-	Assert-True ($unslothLauncher -match 'Wait-UnslothStudioReady' -and $unslothLauncher -match 'StartupTimeoutSeconds' -and $unslothLauncher -match 'Invoke-WebRequest') "Unsloth launcher lacks a bounded HTTP readiness check: $($profile.UnslothLauncher)"
-	Assert-True ($unslothLauncher -notmatch 'Get-Command\s+unsloth') "Unsloth launcher may resolve an executable outside the expected Studio root: $($profile.UnslothLauncher)"
-	$unslothStartIndex = $unslothLauncher.IndexOf('Start-Process -FilePath $unslothPath')
-	$unslothReadyIndex = $unslothLauncher.LastIndexOf('Wait-UnslothStudioReady')
-	$unslothBrowserIndex = $unslothLauncher.IndexOf('Start-Process -FilePath $studioURL')
-	$unslothHFHomeIndex = $unslothLauncher.IndexOf('$env:HF_HOME = $hfHome')
-	Assert-True ($unslothStartIndex -gt $unslothHFHomeIndex -and $unslothReadyIndex -gt $unslothStartIndex -and $unslothBrowserIndex -gt $unslothReadyIndex) "Unsloth must set its environment, start Studio, wait for readiness, and only then open the browser: $($profile.UnslothLauncher)"
-	Assert-True ($unslothLauncher -notmatch '(?i)8090|local-model|studio\.db|sqlite') "Unsloth launcher contains a legacy endpoint, alias, or private-state integration: $($profile.UnslothLauncher)"
-	Assert-True ($unslothLauncher -notmatch '(?i)C:\\Users\\[^\\]+') "Unsloth launcher contains a user-specific path: $($profile.UnslothLauncher)"
 }
 
 $catalogPath = Join-Path $RepoRoot 'integrations\codex\codex-model-catalog.json'

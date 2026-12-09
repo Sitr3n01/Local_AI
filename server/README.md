@@ -46,7 +46,6 @@ Full detail: [Architecture](docs/ARCHITECTURE.md) · [Threat model](docs/THREAT_
 | `cia-mcp-admin` | Lifecycle administration MCP | **Not registered by default** |
 | `cia-mcp-smoke` | Live probe of the installed `cia-mcp-inference`: MCP handshake, single-tool surface, exact synthetic marker; metadata-only report | Operator; launches the MCP server as a stdio child |
 | `cia-manifest` | JSON Schema validation of the versioned model manifest | Operator / CI |
-| `cia-fork-gate` | Provenance gate: decides whether a pinned `buun-llama-cpp` commit may be built and adopted as the Qwen3.8 agentic runtime; never loads a model, opens a port, or reaches the network | Operator, via `Build-V2ForkRuntime.ps1` |
 
 ## Getting started
 
@@ -122,22 +121,18 @@ go build -trimpath -o bin/cia-monitor.exe ./cmd/cia-monitor
 cmd/                 one directory per Go executable (edge, supervisor, monitor, MCP servers, the
                      headless cia-tray helper, tooling)
 internal/            Go packages: edge, adminpipe, credential, supervisor, monitor, panel,
-                     MCP servers, claudedesktop, forkgate, manifestvalidator, rotatelog
+                     MCP servers, claudedesktop, manifestvalidator, rotatelog
 config/              versioned model manifest + JSON Schema (source of truth), llama-swap template,
                      edge settings reference (read by no program), chat-template override
                      procedure (no overrides in use)
 scripts/v2/          PowerShell deployment scripts (preview-first; -Apply to mutate, -Run for the
                      Start-V2 launchers), qualification and measurement drivers, client-catalog
                      generator (writes directly); Python eval/
-scripts/             per-profile tooling, mostly driven by model-test-matrix.json: downloads,
-                     llama-bench and chat benchmarks, smoke, quality and stress evals, a standalone
-                     llama-server launcher and device listing, Codex/Unsloth catalog sync,
-                     Unsloth helpers
-integrations/        Codex, OpenCode, and Unsloth launchers and profile templates; MCP inference
+integrations/        Codex and OpenCode launchers and profile templates; MCP inference
                      bridge registration notes (secret-free)
 frontend/            the monitor page's lint and DOM tests (Node; nothing here is built or shipped)
 docs/                architecture, threat model, runbook, benchmarks, promotion, tuning, monitor,
-                     Claude Desktop, ADRs, reports, images
+                     Claude Desktop, ADRs, images; experimental/ and history/ (dated reports)
 incident-reports/    sanitized v1 credential-exposure record
 benchmarks/          recorded model benchmark and qualification evidence (synthetic inputs only)
 ```
@@ -155,7 +150,7 @@ benchmarks/          recorded model benchmark and qualification evidence (synthe
 | [Monitor](docs/MONITOR.md) | What the browser monitor shows, where each number comes from, and its controls |
 | [Claude Desktop](docs/CLAUDE_DESKTOP.md) | Claude Desktop's third-party-inference client contract; the local instance beside the signed-in one |
 | [ADRs](docs/adr/README.md) | Architecture decision records, with an index and the status vocabulary |
-| [Reports](docs/reports/) | Canary validations, qualification campaigns, audits, and readiness reviews |
+| [Reports](docs/history/reports/) | Canary validations, qualification campaigns, audits, and readiness reviews |
 | [Changelog](CHANGELOG.md) | Notable changes per release |
 | [Security policy](../SECURITY.md) | Private vulnerability reporting and incident response |
 | [Contributing](../CONTRIBUTING.md) · [Code of conduct](../CODE_OF_CONDUCT.md) | How changes are made and reviewed |

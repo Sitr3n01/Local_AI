@@ -53,7 +53,7 @@ Loopback is a routing constraint, not sufficient authentication. Other local pro
 | Client bearer forwarded upstream | Edge removes it and injects only router auth | Fake-upstream integration test |
 | Credential disclosure in logs | Metadata-only structured logs and redaction; no headers/bodies | Secret scan after tests and soak |
 | Decompression bomb | 16 MiB wire, 64 MiB decoded, 100:1 expansion limits | Unit/fuzz tests |
-| Resource exhaustion | One active request, four waiting, 120-second wait, resource admission reserve | Concurrency/load test |
+| Resource exhaustion | One active request, sixteen waiting, 120-second wait (900 seconds for long-running agent clients), resource admission reserve | Concurrency/load test |
 | Unauthorized administrative operation | Separate admin token and control listener; DACL-protected pipe for mutations; admin MCP unregistered | Negative authorization tests |
 | Admin token capture by a loopback impostor during an explicit mutation | Mutations move to a named pipe whose DACL admits only SYSTEM, Administrators, and the serving user; no credential is transmitted; the first instance is claimed with `FILE_FLAG_FIRST_PIPE_INSTANCE`; clients verify the server process image and refuse to fall back to HTTP on anything but an absent pipe | Pipe round-trip, impostor-executable, and squat tests |
 | Production inference running from a user-writable model or runtime | Final resolves artifacts only from `local-ai-v2\artifacts`, verified by size and SHA-256 before and after publication; the tree is immutable to the serving user | Artifact store self-test and `Test-V2Installation.ps1` |
@@ -172,7 +172,8 @@ egress rules.
   Cancel for this reason. `-admin-pipe off` removes the controls entirely.
 - Model output can be incorrect or adversarial even when artifact integrity is valid.
 - The AMD baseline is reproducible only by recorded binary hash, not by its misleading directory label.
-- The serving tasks, started by the IA Local tray in the interactive session,
+- The serving tasks, started by the desktop app or the headless `cia-tray`
+  helper in the interactive session,
   provide availability only while the user session exists: nothing serves before first logon and everything stops at
   logoff. A Windows Service migration is an explicit non-goal for a workstation
   deployment. `state\supervisor-<component>.json` records restart count,

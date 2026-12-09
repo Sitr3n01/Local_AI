@@ -142,10 +142,11 @@ administrative `load` describe.
   checkpoint-fix evidence, and build configuration. Identity is repository +
   commit + artifact SHA-256 + backend + GPU target; a branch name cannot be
   expressed and a directory name is never identity.
-- `cia-fork-gate` must pass on the pinned commit before it is built: it compiles
-  the fork's own checkpoint predicate and asserts that recurrent selection
-  ignores `pos_min` entirely and turns on the recurrent frontier instead. A patch
-  being present is not evidence.
+- A fork's checkpoint fix had to be proven on the pinned commit before it was
+  built, by a provenance gate that compiled the fork's own checkpoint
+  predicate; a patch being present is not evidence. No fork runtime is in the
+  manifest today, and the gate's tooling was retired on 2026-12-09 (tag
+  `archive/server/fork-gate`).
 - Retiring the fork is a manifest edit. Nothing in the code knows it by name, so
   when upstream matches it on the gates in `BENCHMARKS.md` the entry is retired
   and the model's `runtime` field points back at the baseline.
@@ -169,41 +170,28 @@ administrative `load` describe.
 - No MCP component stores messages, summarizes context, chooses a model, starts
   a cloud request, or executes harness tools.
 
-### Operator panel
+### Operator surface
 
-- `cia-tray.exe` ("IA Local") is a native Win32 notification-area process with
-  no listener, browser runtime, chat surface, or prompt history. Its one window
-  is a flyout drawn with GDI+/GDI from the browser monitor's design tokens
-  (ADR 0021); it is not a web view.
-- It is the deployment's only startup entry: a current-user `Run` value that
-  Task Manager lists as "IA Local". When it opens it starts the Router and Edge
-  tasks that are not already running, through the Task Scheduler COM API;
-  "Encerrar", after an in-flyout confirmation, ends the monitor it started, the
-  Edge and the Router, then the tray.
-- Its periodic snapshot reads the public status and readiness routes. The only
-  credential it reads on its own is the Claude gateway key, at most once a
-  minute, to check the loopback gateway Claude Desktop's local mode would use.
-  It reads the administrative credential directly from Windows Credential
-  Manager only after an explicit load, unload, or switch action.
-- It combines immutable model/capability metadata from the installed manifest
-  with live lifecycle, queue, and capacity state from `cia-edge`.
-- The only durable panel state is an atomically replaced selected-model file
-  under the writable installation `state` directory. Selection affects new
-  launches only; it is never represented as the GPU-active model.
-- Load, unload, and switch run asynchronously so a cold start cannot block
-  Explorer. An admitted switch finishes independently of the panel connection;
-  "Encerrar" is disabled while an administrative operation is active.
-  The edge remains responsible for inference exclusion and resource admission.
+- The server has no window of its own (ADR 0030). The desktop app in `app/` is
+  the tray: it shows the server's state, loads, switches and unloads models,
+  starts and stops the serving tasks, and opens at logon when its owner turns
+  that on (ADR 0028). It reaches the server only over loopback HTTP and the
+  DACL-protected administrative pipe.
+- `cia-tray.exe` remains as a headless helper with no listener and no window.
+  Started with no flags, as the legacy logon entry does, it starts the Router
+  and Edge tasks that are not running, through the Task Scheduler COM API, and
+  exits. Its `-diagnose`, `-claude-open` and `-claude-local` flags serve the app
+  and the Claude Local shortcuts.
+- `internal/panel` is the helper's catalog: immutable model and capability
+  metadata from the installed manifest, and an atomically replaced
+  selected-model file under the writable `state` directory. Selection affects
+  new launches only; it is never represented as the GPU-active model.
 - Harness processes receive a model ID only after exact catalog and capability
   validation. Their process environments are allowlisted and contain no cloud
-  credentials inherited from the tray.
-- "Abrir painel" starts `cia-monitor.exe` on demand in a kill-on-close job with
-  silent breakaway, so the monitor ends with the tray and the browser it opens
-  does not. If the tray itself crashes, the serving tasks keep running under
-  their supervisors; reopening IA Local finds them running.
-- At most one tray instance per deployment is permitted by a named per-user
-  mutex; a second start opens the running tray's flyout. The icon registers
-  `TaskbarCreated` and re-adds itself after an Explorer restart.
+  credentials.
+- If the app or the helper exits, the serving tasks keep running under their
+  supervisors; the edge remains responsible for inference exclusion and
+  resource admission.
 
 ### Harness isolation
 

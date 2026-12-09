@@ -119,8 +119,8 @@ server. `-admin-pipe off` removes the load and unload buttons.
 For a model another tool loaded, each source has an *Encerrar processo do
 modelo* (end the model's process) button.
 
-Starting and stopping the server belong to `cia-tray` (IA Local); drain and
-resume belong to `cia-mcp-admin` and the release transaction.
+Starting and stopping the server belong to the desktop app (ADR 0030); drain
+and resume belong to `cia-mcp-admin` and the release transaction.
 
 ## Running it
 

@@ -34,6 +34,7 @@ var retiredFixtures = map[string]bool{
 	"qwen38-27b-swift15-iq3s-128k":     true,
 	"qwen38-27b-byteshape-iq3s-128k":   true,
 	"gemma4-26b-a4b-agentic-iq3m-128k": true,
+	"gemma4-12b-coding-monkey-q4km":    true,
 }
 
 // loadRepoModels loads the repository manifest for canary with the retired
