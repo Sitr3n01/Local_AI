@@ -11,7 +11,7 @@ the shared implementation.
 [CmdletBinding()]
 param(
     [string]$InstallRoot = 'C:\IA\local-ai-v2',
-    [string]$TargetCodexHome = 'C:\Users\Sitr3n\.codex',
+    [string]$TargetCodexHome = (Join-Path $env:USERPROFILE '.codex'),
     [Parameter(Mandatory = $true)]
     [ValidatePattern('^[A-Fa-f0-9]{64}$')]
     [string]$ExpectedHarnessPlanSha256,

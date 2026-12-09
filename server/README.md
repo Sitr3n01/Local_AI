@@ -2,7 +2,7 @@
 
 **The inference server of [Local AI](../README.md): a loopback-only, OpenAI- and Anthropic-compatible control plane in Go in front of `llama.cpp`, with admission control, a FIFO queue and a browser monitor.**
 
-This is the developer guide for `server/`. The overview, the results, the model roster, the security summary and the hardware are in the [repository README](../README.md); the full security policy is in [SECURITY.md](../SECURITY.md). Agents start with [AGENTS.md](AGENTS.md). Until 2026-12-08 this was the repository `Sitr3n01/local-ai-provider`.
+This is the developer guide for `server/`. The overview, the results, the model roster, the security summary and the hardware are in the [repository README](../README.md); the full security policy is in [SECURITY.md](../SECURITY.md). Until 2026-12-08 this was the repository `Sitr3n01/local-ai-provider`.
 
 The deliberate scope limit is the point: this is an **inference and admission-control plane**, not an agent framework. It has no conversation history, no prompt store, no model chooser, and no network path to any cloud provider. Models move through `candidate → qualified → enabled → retired`; see [Model promotion](docs/MODEL_PROMOTION.md).
 

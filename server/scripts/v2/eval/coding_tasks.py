@@ -25,7 +25,8 @@ import shutil
 import subprocess
 import sys
 
-GO_EXE = r"C:\IA\toolchains\go1.26.5\go\bin\go.exe"
+# The Go toolchain: CIA_GO_EXE, or the go on PATH.
+GO_EXE = os.environ.get("CIA_GO_EXE") or shutil.which("go") or "go"
 DOTNET_EXE = "dotnet"
 NODE_EXE = "node"
 PY_EXE = sys.executable

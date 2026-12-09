@@ -4,7 +4,8 @@ param(
     [string]$ManifestPath = 'C:\IA\local-ai-v2\config\models.yaml',
     [string]$SchemaPath = 'C:\IA\local-ai-v2\config\models.schema.json',
     [string]$SchemaValidatorPath = 'C:\IA\local-ai-v2\bin\cia-manifest.exe',
-    [string]$PythonPath = 'C:\Users\Sitr3n\AppData\Local\Programs\Python\Python313\python.exe',
+    # The Python whose inbound allow rules are disabled; by default the one on PATH.
+    [string]$PythonPath = '',
     [switch]$Apply
 )
 
@@ -43,8 +44,12 @@ $plannedRules = for ($index = 0; $index -lt $programs.Count; $index++) {
     }
 }
 
+if (-not $PythonPath) {
+    $pythonCommand = Get-Command python.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($null -ne $pythonCommand) { $PythonPath = $pythonCommand.Source }
+}
 $pythonInbound = @()
-if (Test-Path -LiteralPath $PythonPath -PathType Leaf) {
+if ($PythonPath -and (Test-Path -LiteralPath $PythonPath -PathType Leaf)) {
     $resolvedPython = (Resolve-Path -LiteralPath $PythonPath).Path
     $pythonInbound = @(Get-NetFirewallRule -Direction Inbound -Action Allow -Enabled True -ErrorAction SilentlyContinue | Where-Object {
         $application = $_ | Get-NetFirewallApplicationFilter

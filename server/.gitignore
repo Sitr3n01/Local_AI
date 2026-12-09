@@ -76,6 +76,5 @@ benchmarks/**/node_modules/
 # *-v1_chat_completions.json - stay tracked, and those are what a report cites.
 benchmarks/**/*-tokenize.json
 
-# Per-developer agent tooling. `.claude/launch.json` names this workstation's
-# dev-server ports; it is local session configuration, not project source.
-/.claude/
+# The CycloneDX SBOM is a CI and release artifact, not source.
+sbom.cdx.json

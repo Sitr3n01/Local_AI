@@ -1,6 +1,6 @@
 # Resultados da Fase 3: a primeira rodada com modelos reais (03/12/2026)
 
-Fase A do [`ROTEIRO-TESTES-LLM.md`](ROTEIRO-TESTES-LLM.md): o teste ao vivo do app (`apps/desktop/src/real/tests_live.rs`) contra o servidor instalado, de madrugada, com o PC ocioso. O dono autorizou a GPU e pediu que o agente rodasse a noite. **Servidor:** `v2-canary-20261127.1`, commit `dfa7668`, ainda sem degraus de contexto nem amostragem por modo (`perfis_no_chat` e `perfis_no_agente` falsos).
+Fase A do roteiro de testes com modelos reais: o teste ao vivo do app (`apps/desktop/src/real/tests_live.rs`) contra o servidor instalado, de madrugada, com o PC ocioso. O dono autorizou a GPU e pediu que o agente rodasse a noite. **Servidor:** `v2-canary-20261127.1`, commit `dfa7668`, ainda sem degraus de contexto nem amostragem por modo (`perfis_no_chat` e `perfis_no_agente` falsos).
 
 ## Resumo
 - **Chat (Gemma 4 12B QAT, 256k):** os 3 passos passaram, inclusive o pedido de ~116 mil caracteres (39.222 tokens).

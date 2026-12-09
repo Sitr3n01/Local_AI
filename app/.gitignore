@@ -1,5 +1,9 @@
 target/
 *.log
+__pycache__/
+node_modules/
+*.exe
+*.zip
 /.spike/
 .tools/
 /dist/

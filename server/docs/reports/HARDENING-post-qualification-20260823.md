@@ -434,7 +434,7 @@ exhaustion is the candidate in step 4, not this one.
 ```
 
 ```powershell
-.\scripts\v2\Invoke-V2ProfileQualification.ps1 -Label gemma4-12b-unity -OutputRoot C:\IA\IA_local_server\benchmarks\campaign-20260824-recheck -ModelPath C:\IA\models\gemma-4-12B-it-qat-GGUF\gemma-4-12B-it-qat-UD-Q4_K_XL.gguf -RuntimeRoot C:\Users\Sitr3n\.unsloth\llama.cpp\build\bin\Release -ContextTokens 131072 -CacheTypeK q4_0 -CacheTypeV q4_0 -UBatchSize 512 -Port 19401 -Suites 'coding' -OnlyCodingTasks 'unity_impl'
+.\scripts\v2\Invoke-V2ProfileQualification.ps1 -Label gemma4-12b-unity -OutputRoot C:\IA\IA_local_server\benchmarks\campaign-20260824-recheck -ModelPath C:\IA\models\gemma-4-12B-it-qat-GGUF\gemma-4-12B-it-qat-UD-Q4_K_XL.gguf -RuntimeRoot %USERPROFILE%\.unsloth\llama.cpp\build\bin\Release -ContextTokens 131072 -CacheTypeK q4_0 -CacheTypeV q4_0 -UBatchSize 512 -Port 19401 -Suites 'coding' -OnlyCodingTasks 'unity_impl'
 ```
 
 ### Step 3 — the corrected nested and literal tool fixtures
@@ -483,13 +483,13 @@ Huge, corrected ceiling:
 Gemma as served today (control):
 
 ```powershell
-.\scripts\v2\Invoke-V2ProfileQualification.ps1 -Label gemma4-12b-noanswer-control -OutputRoot C:\IA\IA_local_server\benchmarks\campaign-20260824-recheck -ModelPath C:\IA\models\gemma-4-12B-it-qat-GGUF\gemma-4-12B-it-qat-UD-Q4_K_XL.gguf -RuntimeRoot C:\Users\Sitr3n\.unsloth\llama.cpp\build\bin\Release -ContextTokens 131072 -CacheTypeK q4_0 -CacheTypeV q4_0 -UBatchSize 512 -Port 19401 -Suites 'coding,hard'
+.\scripts\v2\Invoke-V2ProfileQualification.ps1 -Label gemma4-12b-noanswer-control -OutputRoot C:\IA\IA_local_server\benchmarks\campaign-20260824-recheck -ModelPath C:\IA\models\gemma-4-12B-it-qat-GGUF\gemma-4-12B-it-qat-UD-Q4_K_XL.gguf -RuntimeRoot %USERPROFILE%\.unsloth\llama.cpp\build\bin\Release -ContextTokens 131072 -CacheTypeK q4_0 -CacheTypeV q4_0 -UBatchSize 512 -Port 19401 -Suites 'coding,hard'
 ```
 
 Gemma under the staged candidate (§6):
 
 ```powershell
-.\scripts\v2\Invoke-V2ProfileQualification.ps1 -Label gemma4-12b-noanswer-candidate -OutputRoot C:\IA\IA_local_server\benchmarks\campaign-20260824-recheck -ModelPath C:\IA\models\gemma-4-12B-it-qat-GGUF\gemma-4-12B-it-qat-UD-Q4_K_XL.gguf -RuntimeRoot C:\Users\Sitr3n\.unsloth\llama.cpp\build\bin\Release -ContextTokens 131072 -CacheTypeK q4_0 -CacheTypeV q4_0 -UBatchSize 512 -NPredict 16384 -ReasoningBudget 8192 -ReasoningBudgetMessage 'Thinking budget reached. Stop analysing and write the final answer now.' -Port 19401 -Suites 'coding,hard'
+.\scripts\v2\Invoke-V2ProfileQualification.ps1 -Label gemma4-12b-noanswer-candidate -OutputRoot C:\IA\IA_local_server\benchmarks\campaign-20260824-recheck -ModelPath C:\IA\models\gemma-4-12B-it-qat-GGUF\gemma-4-12B-it-qat-UD-Q4_K_XL.gguf -RuntimeRoot %USERPROFILE%\.unsloth\llama.cpp\build\bin\Release -ContextTokens 131072 -CacheTypeK q4_0 -CacheTypeV q4_0 -UBatchSize 512 -NPredict 16384 -ReasoningBudget 8192 -ReasoningBudgetMessage 'Thinking budget reached. Stop analysing and write the final answer now.' -Port 19401 -Suites 'coding,hard'
 ```
 
 The `reasoning_budget: 0` variant the 26B report scored best, as a third diagnostic point only —
@@ -526,7 +526,7 @@ passes step 4. It is the comparison point against 2026-08-23 and the record of w
 never be cited as one.
 
 ```powershell
-.\scripts\v2\Invoke-V2ProfileQualification.ps1 -Label gemma4-12b-control-full -OutputRoot C:\IA\IA_local_server\benchmarks\campaign-20260824-full -ModelPath C:\IA\models\gemma-4-12B-it-qat-GGUF\gemma-4-12B-it-qat-UD-Q4_K_XL.gguf -RuntimeRoot C:\Users\Sitr3n\.unsloth\llama.cpp\build\bin\Release -ContextTokens 131072 -CacheTypeK q4_0 -CacheTypeV q4_0 -UBatchSize 512 -Port 19401 -Suites 'chat,coding,hard,tools,literal_tools,json,retention' -RetentionTokens 16384,32768,65536,98304,120000
+.\scripts\v2\Invoke-V2ProfileQualification.ps1 -Label gemma4-12b-control-full -OutputRoot C:\IA\IA_local_server\benchmarks\campaign-20260824-full -ModelPath C:\IA\models\gemma-4-12B-it-qat-GGUF\gemma-4-12B-it-qat-UD-Q4_K_XL.gguf -RuntimeRoot %USERPROFILE%\.unsloth\llama.cpp\build\bin\Release -ContextTokens 131072 -CacheTypeK q4_0 -CacheTypeV q4_0 -UBatchSize 512 -Port 19401 -Suites 'chat,coding,hard,tools,literal_tools,json,retention' -RetentionTokens 16384,32768,65536,98304,120000
 ```
 
 **5b — `gemma4-12b-candidate-full`, the candidate under its own contract.** Run this **only if the
@@ -537,7 +537,7 @@ is not a coding-suite setting: the open question is precisely whether it costs G
 a suite run without the flags cannot answer that.
 
 ```powershell
-.\scripts\v2\Invoke-V2ProfileQualification.ps1 -Label gemma4-12b-candidate-full -OutputRoot C:\IA\IA_local_server\benchmarks\campaign-20260824-full -ModelPath C:\IA\models\gemma-4-12B-it-qat-GGUF\gemma-4-12B-it-qat-UD-Q4_K_XL.gguf -RuntimeRoot C:\Users\Sitr3n\.unsloth\llama.cpp\build\bin\Release -ContextTokens 131072 -CacheTypeK q4_0 -CacheTypeV q4_0 -UBatchSize 512 -NPredict 16384 -ReasoningBudget 8192 -ReasoningBudgetMessage 'Thinking budget reached. Stop analysing and write the final answer now.' -Port 19401 -Suites 'chat,coding,hard,tools,literal_tools,json,retention' -RetentionTokens 16384,32768,65536,98304,120000
+.\scripts\v2\Invoke-V2ProfileQualification.ps1 -Label gemma4-12b-candidate-full -OutputRoot C:\IA\IA_local_server\benchmarks\campaign-20260824-full -ModelPath C:\IA\models\gemma-4-12B-it-qat-GGUF\gemma-4-12B-it-qat-UD-Q4_K_XL.gguf -RuntimeRoot %USERPROFILE%\.unsloth\llama.cpp\build\bin\Release -ContextTokens 131072 -CacheTypeK q4_0 -CacheTypeV q4_0 -UBatchSize 512 -NPredict 16384 -ReasoningBudget 8192 -ReasoningBudgetMessage 'Thinking budget reached. Stop analysing and write the final answer now.' -Port 19401 -Suites 'chat,coding,hard,tools,literal_tools,json,retention' -RetentionTokens 16384,32768,65536,98304,120000
 ```
 
 Reading the two reports:

@@ -7,6 +7,12 @@ Each part keeps its own changelog, with its own versions and tags:
 
 This file records what changes the repository as a whole.
 
+## 2026-12-09: what belongs to one machine leaves the repository
+
+- `AGENTS.md` and `CLAUDE.md` (root, `app/`, `server/`) and `.claude/launch.json` are no longer versioned: they are instructions and settings for one workstation, and the root `.gitignore` now keeps them, editor folders, local environment files, logs and local databases out. What a contributor needs from them is in `CONTRIBUTING.md`.
+- The internal working documents left the tree: hand-offs, backlogs, plans and the GPU night runbooks (`app/docs`, `server/docs/plans`), with the night scripts (`noite-fase3.ps1`, `sondas-elenco.py`, `baixar-visao.ps1`). They stay in the history.
+- Scripts no longer default to one user's paths: the Codex home comes from `%USERPROFILE%`, Go and Python from `PATH`. The unused `Test-V2Zstd.ps1` and an unreferenced copy of the social preview are gone, the `.mailmap` too, and 79 scratch files under `server/benchmarks/campaign-256k/work-*`, already covered by the ignore rules, are no longer tracked.
+
 ## 2026-12-08: one repository
 
 - `Sitr3n01/local-ai-provider` and `Sitr3n01/IA_SH_2` became one repository, Local_AI. The server moved under `server/` and the app under `app/`, each by a commit that only renames, and the app's history joined by a merge: every commit of both keeps its hash, and `git log --follow` crosses the moves.

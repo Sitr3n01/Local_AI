@@ -10,7 +10,6 @@ Na raiz do repositório:
 python -I -m http.server 8765 --bind 127.0.0.1 --directory design/pergaminho
 ```
 
-A mesma prévia está em `.claude/launch.json` como `pergaminho-preview`.
 
 - Interface: [http://127.0.0.1:8765/preview/painel.html](http://127.0.0.1:8765/preview/painel.html)
 - Componentes: [http://127.0.0.1:8765/preview/componentes.html](http://127.0.0.1:8765/preview/componentes.html)

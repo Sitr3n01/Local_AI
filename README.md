@@ -423,7 +423,6 @@ The full histories are in [`CHANGELOG.md`](CHANGELOG.md), [`server/CHANGELOG.md`
 | [`server/`](server/) | The inference server, documented in English (map below) |
 | [`app/`](app/) | The desktop app, documented in Portuguese (map below) |
 | [`.github/`](.github/) | `server-ci`, `app-ci`, CodeQL, the server release, Dependabot, issue and pull request templates |
-| [`AGENTS.md`](AGENTS.md) | Rules, map and commands for people and coding agents (`CLAUDE.md` points here) |
 | [`SECURITY.md`](SECURITY.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Security policy, how changes are made, code of conduct |
 
 ```

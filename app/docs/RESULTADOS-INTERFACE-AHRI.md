@@ -1,6 +1,6 @@
 # Interface Ahri — revisão de 28/11/2026
 
-Prévia isolada em `C:\Users\Sitr3n\Documents\Github\IA_SH_2-ahri-ui`.
+Prévia isolada numa cópia do repositório, ao lado da principal.
 
 ## Ponto de design aprovado — 28/11/2026
 

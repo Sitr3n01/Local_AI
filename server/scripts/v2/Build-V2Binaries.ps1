@@ -4,7 +4,8 @@ param(
     [string]$Environment = 'Canary',
     [ValidatePattern('^[A-Za-z0-9._-]{1,64}$')]
     [string]$Version = 'v2-local',
-    [string]$GoPath = 'C:\IA\toolchains\go1.26.5\go\bin\go.exe',
+    # The Go toolchain; by default the go.exe on PATH. go.mod pins the version.
+    [string]$GoPath = '',
     [string]$InstallRoot = 'C:\IA\local-ai-v2',
     [switch]$Apply
 )
@@ -17,6 +18,11 @@ $expectedRoot = [IO.Path]::GetFullPath('C:\IA\local-ai-v2').TrimEnd([char[]]@('\
 $resolvedRoot = [IO.Path]::GetFullPath($InstallRoot).TrimEnd([char[]]@('\', '/'))
 if (-not [string]::Equals($resolvedRoot, $expectedRoot, [StringComparison]::OrdinalIgnoreCase)) {
     throw "Build staging root must belong to the exact v2 installation '$expectedRoot'."
+}
+if (-not $GoPath) {
+    $goCommand = Get-Command go.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($null -eq $goCommand) { throw 'Go was not found on PATH; pass -GoPath.' }
+    $GoPath = $goCommand.Source
 }
 $resolvedGo = (Resolve-Path -LiteralPath $GoPath -ErrorAction Stop).Path
 if (-not (Test-Path -LiteralPath $resolvedGo -PathType Leaf) -or [IO.Path]::GetExtension($resolvedGo) -ne '.exe') {
