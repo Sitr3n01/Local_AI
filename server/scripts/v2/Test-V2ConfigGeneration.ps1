@@ -1053,8 +1053,11 @@ foreach ($entry in @($manifest.models | Where-Object { $null -ne $_.PSObject.Pro
 
         $ropeDeclared = ($null -ne $tier.PSObject.Properties['rope_scaling'])
         if ($ropeDeclared) {
-            Assert-Contains -Haystack $text -Needle "--rope-scaling $($tier.rope_scaling) --rope-scale $($tier.rope_scale) --yarn-orig-ctx $($tier.yarn_orig_ctx) --jinja" `
-                -Label "Block '$key' does not emit the YaRN flags in order before --jinja."
+            # A vision projector (ADR 0029) sits between the YaRN flags and --jinja.
+            $afterYarn = ' --jinja'
+            if ($null -ne $entry.PSObject.Properties['mmproj']) { $afterYarn = ' --mmproj ' }
+            Assert-Contains -Haystack $text -Needle "--rope-scaling $($tier.rope_scaling) --rope-scale $($tier.rope_scale) --yarn-orig-ctx $($tier.yarn_orig_ctx)$afterYarn" `
+                -Label "Block '$key' does not emit the YaRN flags in order before the projector and --jinja."
         }
         else {
             foreach ($flag in @('--rope-scaling', '--rope-scale', '--yarn-orig-ctx')) {
@@ -1147,7 +1150,7 @@ if (@($keyMap.Keys).Count -ne $canaryTiered.Count) {
 }
 if ($keyMap.Contains('qwen38-27b-deep-32k')) { throw 'An untiered model appears in the router-key map.' }
 $gemmaMap = @($keyMap['gemma4-12b-qat-ud-q4xl-256k'])
-if ($gemmaMap.Count -ne 3 -or $gemmaMap[2].key -cne 'gemma4-12b-qat-ud-q4xl-256k--1024k' -or -not $gemmaMap[2].experimental -or $gemmaMap[0].experimental -or [int]$gemmaMap[0].context_tokens -ne 32768) {
+if ($gemmaMap.Count -ne 3 -or $gemmaMap[2].key -cne 'gemma4-12b-qat-ud-q4xl-256k--512k' -or -not $gemmaMap[2].experimental -or $gemmaMap[0].experimental -or [int]$gemmaMap[0].context_tokens -ne 32768) {
     throw 'The router-key map entry of the public model is wrong.'
 }
 $mapJson = $keyMap | ConvertTo-Json -Depth 6

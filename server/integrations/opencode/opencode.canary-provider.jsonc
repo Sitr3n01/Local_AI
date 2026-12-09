@@ -18,7 +18,7 @@
                                                                                                  "name":  "Gemma 4 12B QAT | UD-Q4_K_XL | 256k context",
                                                                                                  "tool_call":  true,
                                                                                                  "reasoning":  true,
-                                                                                                 "attachment":  false,
+                                                                                                 "attachment":  true,
                                                                                                  "limit":  {
                                                                                                                "context":  262144,
                                                                                                                "output":  8192
@@ -58,7 +58,7 @@
                                                                                                "name":  "Qwen 4 35B-A3B | UD-IQ3_XXS | 512k context",
                                                                                                "tool_call":  false,
                                                                                                "reasoning":  true,
-                                                                                               "attachment":  false,
+                                                                                               "attachment":  true,
                                                                                                "limit":  {
                                                                                                              "context":  524288,
                                                                                                              "output":  16384
@@ -68,7 +68,7 @@
                                                                                              "name":  "Qwen 4 35B-A3B | UD-IQ1_M | 512k context",
                                                                                              "tool_call":  false,
                                                                                              "reasoning":  true,
-                                                                                             "attachment":  false,
+                                                                                             "attachment":  true,
                                                                                              "limit":  {
                                                                                                            "context":  524288,
                                                                                                            "output":  16384
