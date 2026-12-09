@@ -224,10 +224,11 @@ jobs:
             $verification
           }
           Set-Content -LiteralPath release-notes.md -Value $notes -Encoding utf8
-          # A semantic-versioning pre-release label (v2.0.0-canary.1) is
-          # published as a GitHub pre-release, so it is never shown as latest.
+          # A semantic-versioning pre-release label (server-v2.0.0-canary.2, or
+          # v2.0.0-canary.1 before the merge) is published as a GitHub
+          # pre-release, so it is never shown as latest.
           $releaseArgs = @($version, '--title', $version, '--notes-file', 'release-notes.md', '--verify-tag')
-          if ($version -match '^v\d+\.\d+\.\d+-') { $releaseArgs += '--prerelease' }
+          if ($version -match '^(server-)?v\d+\.\d+\.\d+-') { $releaseArgs += '--prerelease' }
           gh release create @releaseArgs
           if ($LASTEXITCODE -ne 0) { throw "gh release create failed for $version" }
           gh release upload $version @(Get-ChildItem dist -Recurse -File | ForEach-Object { $_.FullName })
