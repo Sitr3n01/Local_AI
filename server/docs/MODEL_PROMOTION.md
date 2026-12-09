@@ -58,8 +58,9 @@ capabilities still record the evidence of each profile.
 - The Gemma 12B Uncensored and Coding-Monkey stay canary candidates outside the
   roster.
 
-The measurements are in the IA_SH_2 repository, `docs/RESULTADOS-FASE-3.md`
-and `docs/RESULTADOS-G1-20261203.md`.
+The measurements are in the app's
+[`RESULTADOS-FASE-3.md`](../../app/docs/RESULTADOS-FASE-3.md) and
+[`RESULTADOS-G1-20261203.md`](../../app/docs/RESULTADOS-G1-20261203.md).
 
 ## Definitive roster and acceptance decision (2026-10-01)
 
