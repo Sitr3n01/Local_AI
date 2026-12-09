@@ -13,6 +13,7 @@ O app e o servidor num repositório só (pedido do dono, 08/12).
 - **A chave `Run`:** o valor passa a `Local AI`; ligar ou desligar a opção apaga o `IA_SH_2` antigo.
 - **Ficam como estavam, de propósito:** as variáveis `IA_SH_*`, os ids de provedor que o Codex e o OpenCode gravam nas sessões (`ia-sh-2`) e as chaves de armazenamento da interface, para as sessões e os ajustes salvos continuarem valendo.
 - **Quem tem a 1.0.x instalada:** a versão nova instala em outra pasta (`Local AI`); desinstale a antiga depois de conferir que as conversas e a memória apareceram.
+- **O painel do servidor mostra os números de memória (corrigido, 09/12):** o backend mandava os campos em GiB e MiB com o nome do `camelCase` (`requiredPhysicalGib`, `vramUsedMib`), e a interface lê `requiredPhysicalGiB` e `vramUsedMiB`. Por isso o cartão de VRAM e a memória compartilhada sumiam do painel, da página completa e da bandeja, e os cartões dos modelos diziam "pede – GiB · há – livres". Os 15 campos saem agora com o nome que a interface lê, e um teste confere cada um contra `ui/servidor.js`, `ui/servidor-pagina.js` e `ui/bandeja.js`.
 
 ## 1.0.1 (07/12)
 

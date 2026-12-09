@@ -89,15 +89,22 @@ pub struct LastRequestView {
 }
 
 /// A máquina, nas unidades do monitor (MiB para a placa, bytes para a memória).
+///
+/// Os campos em MiB levam o nome que a interface lê (`vramUsedMiB`): o `camelCase` sozinho daria
+/// `vramUsedMib`, e o painel e a bandeja não achariam o número.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HardwareView {
     pub gpu_name: Option<String>,
     pub gpu_util: Option<f64>,
+    #[serde(rename = "vramTotalMiB")]
     pub vram_total_mib: Option<f64>,
+    #[serde(rename = "vramUsedMiB")]
     pub vram_used_mib: Option<f64>,
+    #[serde(rename = "vramSharedMiB")]
     pub vram_shared_mib: Option<f64>,
     /// VRAM do processo do modelo carregado.
+    #[serde(rename = "modelVramMiB")]
     pub model_vram_mib: Option<f64>,
     pub cpu_name: Option<String>,
     pub cpu_util: Option<f64>,
@@ -127,21 +134,35 @@ pub struct ServerModelView {
 }
 
 /// Os números da admissão (GiB), como o edge os calcula.
+///
+/// Como em [`HardwareView`], cada número leva o nome que a interface lê (`requiredPhysicalGiB`),
+/// e não o do `camelCase` (`requiredPhysicalGib`).
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CapacityView {
     /// O degrau do veredicto: num modelo com degraus cujo teto não cabe agora, o maior que cabe.
     pub tier: Option<String>,
+    #[serde(rename = "requiredVramGiB")]
     pub required_vram_gib: Option<f64>,
+    #[serde(rename = "deviceVramGiB")]
     pub device_vram_gib: Option<f64>,
+    #[serde(rename = "reserveVramGiB")]
     pub reserve_vram_gib: Option<f64>,
+    #[serde(rename = "requiredPhysicalGiB")]
     pub required_physical_gib: Option<f64>,
+    #[serde(rename = "physicalHeadroomGiB")]
     pub physical_headroom_gib: Option<f64>,
+    #[serde(rename = "reservePhysicalGiB")]
     pub reserve_physical_gib: Option<f64>,
+    #[serde(rename = "reclaimablePhysicalGiB")]
     pub reclaimable_physical_gib: Option<f64>,
+    #[serde(rename = "requiredCommitGiB")]
     pub required_commit_gib: Option<f64>,
+    #[serde(rename = "commitHeadroomGiB")]
     pub commit_headroom_gib: Option<f64>,
+    #[serde(rename = "reserveCommitGiB")]
     pub reserve_commit_gib: Option<f64>,
+    #[serde(rename = "reclaimableCommitGiB")]
     pub reclaimable_commit_gib: Option<f64>,
     /// A conta já desconta o que o modelo carregado devolve na troca.
     pub reclaimable: bool,
@@ -556,6 +577,41 @@ mod tests {
                                 "reclaimable_physical_gib": 6.0, "required_vram_gib": 9.7 } }
             ]
         })
+    }
+
+    /// O contrato com a interface: cada número de memória sai com o nome que o painel, a página
+    /// do servidor e a bandeja leem. Com o `camelCase` sozinho eles saíam como `…Gib`/`…Mib`, e
+    /// o painel mostrava "–" em todos.
+    #[test]
+    fn the_ui_reads_every_memory_figure_by_the_name_it_is_sent() {
+        let ui = [
+            include_str!("../ui/servidor.js"),
+            include_str!("../ui/servidor-pagina.js"),
+            include_str!("../ui/bandeja.js"),
+        ]
+        .concat();
+        let mut keys = Vec::new();
+        for view in [
+            serde_json::to_value(HardwareView::default()).unwrap(),
+            serde_json::to_value(CapacityView::default()).unwrap(),
+        ] {
+            keys.extend(view.as_object().unwrap().keys().cloned());
+        }
+        let memory: Vec<&String> = keys
+            .iter()
+            .filter(|key| {
+                let key = key.to_ascii_lowercase();
+                key.ends_with("gib") || key.ends_with("mib")
+            })
+            .collect();
+        assert_eq!(memory.len(), 15, "{memory:?}");
+        for key in memory {
+            assert!(
+                key.ends_with("GiB") || key.ends_with("MiB"),
+                "{key} sai sem a unidade que a interface usa"
+            );
+            assert!(ui.contains(key.as_str()), "a interface não lê {key}");
+        }
     }
 
     #[test]

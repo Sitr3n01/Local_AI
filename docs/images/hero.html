@@ -1,17 +1,16 @@
 <!doctype html>
 <!--
-  Fonte da capa do README (1760×880, mostrada a 880 de largura).
-  Gera o PNG com: .\gerar.ps1 -Pagina hero -Largura 1760 -Altura 880
+  Fonte da capa do README (1760×1080, mostrada a 880 de largura).
+  Gera o PNG com: .\gerar.ps1 -Pagina hero -Largura 1760 -Altura 1080
   A captura vem do repositório: app/docs/images/agent-server-dark.png, a janela nativa do app
-  em demonstração (2000×860), com o modo agente, o pedido de permissão e o painel do servidor.
-  O recorte tira os 14 px de baixo, onde começa a lista de modelos do painel.
+  em demonstração (2000×1100), com o modo agente, o pedido de permissão e o painel do servidor.
 -->
 <html lang="en">
 <meta charset="utf-8">
 <title>Local AI: README cover</title>
 <style>
   * { box-sizing: border-box; margin: 0; }
-  html, body { width: 1760px; height: 880px; overflow: hidden; }
+  html, body { width: 1760px; height: 1080px; overflow: hidden; }
   body {
     position: relative;
     background:
@@ -21,13 +20,13 @@
   }
   /* Um brilho discreto atrás da janela, para ela se soltar do fundo. */
   .glow {
-    position: absolute; left: 180px; top: 140px; width: 1400px; height: 600px;
+    position: absolute; left: 180px; top: 160px; width: 1400px; height: 760px;
     background: radial-gradient(closest-side, rgba(52, 211, 153, 0.20), transparent);
     filter: blur(30px);
   }
-  /* A janela: 2000×846 da captura, em escala 0,8 (1600×677). */
+  /* A janela: 2000×1100 da captura, em escala 0,8 (1600×880). */
   .window {
-    position: absolute; left: 80px; top: 101px; width: 1600px; height: 677px;
+    position: absolute; left: 80px; top: 100px; width: 1600px; height: 880px;
     border-radius: 18px; overflow: hidden;
     background: #1b1b1b url('../../app/docs/images/agent-server-dark.png') no-repeat 0 0 / 1600px auto;
     box-shadow:

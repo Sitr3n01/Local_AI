@@ -1,5 +1,5 @@
 # Gera um PNG a partir de um HTML desta pasta, com o Edge sem janela.
-# Sem parâmetros, gera a prévia social (1280x640); a capa do README: -Pagina hero -Largura 1760 -Altura 880.
+# Sem parâmetros, gera a prévia social (1280x640); a capa do README: -Pagina hero -Largura 1760 -Altura 1080.
 # Usa um perfil temporário, então não mexe no perfil do Edge do dono.
 param(
     [string] $Pagina = 'social-preview',

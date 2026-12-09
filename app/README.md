@@ -24,7 +24,7 @@ This is the developer guide for `app/`. The overview, the results and the securi
 <table>
   <tr>
     <td width="50%"><img src="docs/images/chat-llama-light.png" alt="Chat mode: Llama Chat inside the app, with a question, the collapsed reasoning and the answer"></td>
-    <td width="50%"><img src="docs/images/server-panel-light.png" alt="The server panel: idle state, the loaded model and context, RAM, commit, GPU, speed, power, temperature and CPU"></td>
+    <td width="50%"><img src="docs/images/server-panel-light.png" alt="The server panel: idle state, the loaded model and context, VRAM, RAM, commit, GPU, speed, power, temperature, CPU, disk and shared memory"></td>
   </tr>
   <tr>
     <td align="center"><sub>Chat: Llama Chat inside the app, here against the test mock.</sub></td>
