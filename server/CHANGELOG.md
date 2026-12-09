@@ -21,6 +21,10 @@ pre-releases (`2.0.0-canary.N`).
   every runtime in the manifest, which would have failed the same deployment
   next and every clean installation. Like the models, a runtime is required
   when a non-retired model uses it.
+- `Set-V2Firewall.ps1` disabled the broad inbound rules of the first
+  `python.exe` on PATH only, since its default stopped naming one user's
+  Python: a virtual environment early on PATH hid the installed Python. It now
+  takes every `python.exe` on PATH, or the one `-PythonPath` names.
 
 ## [2.0.0-canary.2] - 2026-12-09
 
