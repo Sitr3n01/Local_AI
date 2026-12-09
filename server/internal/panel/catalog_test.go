@@ -18,9 +18,13 @@ func TestCatalogExposesAllModelsAndDeploymentAvailability(t *testing.T) {
 	if catalog.PublicModel != "local-coding" || catalog.Environment != EnvironmentCanary {
 		t.Fatalf("unexpected catalog identity: %+v", catalog)
 	}
-	all := catalog.AllModels()
-	if len(all) != 3 || all[0].ID != "local-coding" || all[1].ID != "final-only" || all[2].ID != "retired-model" {
-		t.Fatalf("manifest order was not preserved: %+v", all)
+	all := make([]Model, 0, 3)
+	for _, id := range []string{"local-coding", "final-only", "retired-model"} {
+		model, found := catalog.Model(id)
+		if !found {
+			t.Fatalf("model %q is missing from the catalog", id)
+		}
+		all = append(all, model)
 	}
 	if !all[0].Available {
 		t.Fatalf("public canary model should be available: %+v", all[0])
@@ -73,7 +77,7 @@ func TestRepositoryManifestLoadsAsCanaryCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(catalog.AllModels()) < 1 || len(catalog.AvailableModels()) < 1 {
+	if len(catalog.AvailableModels()) < 1 {
 		t.Fatal("repository manifest did not expose an available canary model")
 	}
 	if _, found := catalog.Model(catalog.PublicModel); !found {

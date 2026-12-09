@@ -1,6 +1,6 @@
 # Documentação do app Local AI
 
-*These docs are in Portuguese. For an English overview, see the [main README](../README.md) and [SECURITY.md](../SECURITY.md).*
+*These docs are in Portuguese. For an English overview, see the [main README](../../README.md) and [SECURITY.md](../../SECURITY.md).*
 
 A documentação em dois grupos: como o app é e como usar, e o que foi medido e conferido. As capturas do README ficam em [`images/`](images).
 

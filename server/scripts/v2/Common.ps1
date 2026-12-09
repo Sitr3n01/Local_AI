@@ -89,9 +89,9 @@ function Get-V2RuntimeVariant {
 # silently enables a fork behaviour - so a fork profile has to state each one and
 # a comparison against upstream stays a comparison of one variable.
 #
-# The list is not guesswork: cia-fork-gate reads these defaults out of the pinned
-# commit and records them in observed_defaults, and its control-variables check
-# fails if it cannot.
+# The list is not guesswork: the fork provenance gate read these defaults out of
+# the pinned commit. Its tooling was retired on 2026-12-09, with no fork runtime
+# left in the manifest; it is kept in the history under archive/server/fork-gate.
 $script:V2ForkPinnedSettings = @(
     'context_shift',
     'kv_unified',

@@ -71,6 +71,19 @@ this change applies them. Evidence: the app's
   measured at the long tiers), the admission ceiling (`usable_vram_mib`: the
   adapter held 14.3 GiB with a quiet desktop, still to be measured with a busy
   one), and "dedicated" expert placements.
+- **Outside the roster,** the owner kept only the Gemma 12B Uncensored, a
+  chat-only candidate, and moved it to the mix too, so every deployable profile
+  runs on one runtime; its contract on the mix is still to run. Coding-Monkey is
+  `retired`. The two runtimes no model referenced (`amd-rocm-baseline` and
+  `amd-rocm-b12973`) left the manifest, and the Unsloth b10225 runtime is
+  `retired`.
+- **Retired entries stay** as provenance and as fixtures: the edge's tests
+  revive them to exercise behaviour the active roster does not cover (untiered
+  profiles, agent-only roles, the Qwen3.8 sampling sets).
+- **Every deployable file now records where it comes from:** the runtime's
+  release archive (`source`) and each part of a split GGUF (`artifact.parts`),
+  so `scripts/v2/Get-V2Prerequisites.ps1` can download and verify a whole
+  installation.
 
 ## Definitive roster (2026-12-08)
 
@@ -114,7 +127,7 @@ capabilities still record the evidence of each profile.
   round trip through `internal/edge/namespace.go`), `vision` (needs the
   projector contract) and `responses`.
 - The Gemma 12B Uncensored and Coding-Monkey stay canary candidates outside the
-  roster.
+  roster (on 2026-12-09 Coding-Monkey was retired; see above).
 
 The measurements are in the app's
 [`RESULTADOS-FASE-3.md`](../../app/docs/RESULTADOS-FASE-3.md) and
@@ -144,7 +157,7 @@ Candidates added after that decision (2026-11-28: `gptoss-20b-mxfp4-128k`,
 the ordinary gates below from the first step: `candidate`, every
 inference-dependent capability `false`, resources recorded as estimates until
 a cold-cache measurement replaces them. See
-[ROSTER-CANDIDATES-20261128](reports/ROSTER-CANDIDATES-20261128.md).
+[ROSTER-CANDIDATES-20261128](history/reports/ROSTER-CANDIDATES-20261128.md).
 
 ## Promotion gates
 
@@ -311,7 +324,9 @@ evidence for the behaviour it is being adopted for, and the build configuration
 
 **Evidence has to be produced, not asserted.** For `spiritbuun/buun-llama-cpp`
 the claim is the hybrid/recurrent context-checkpoint correction, and
-`cia-fork-gate` establishes it by compiling the fork's own checkpoint predicate
+`cia-fork-gate` established it (its tooling was retired on 2026-12-09, with no
+fork in the manifest, and is kept under the tag `archive/server/fork-gate`) by
+compiling the fork's own checkpoint predicate
 and interrogating its behaviour — the presence of a patch, a commit subject, or a
 flag in `--help` is explicitly not evidence, because llama.cpp accepts
 `--ctx-checkpoints` on builds where checkpoints are created and discarded. The
@@ -345,9 +360,9 @@ runtime — or it measures nothing.
   retain provenance and are excluded from deployment and generated client lists.
   Each active profile remains subject to its declared capabilities and live
   capacity; a fixed roster does not authorize a silent model substitution.
-- Unsloth runtime `10225 (d2a74a4a3)`: candidate only; it can replace the AMD baseline only after an independent full comparison.
-- `spiritbuun/buun-llama-cpp` (ADR 0010): the qualification path exists and the
-  provenance gate passes on commit `799e3995cd4f19aa9f6a3fa9fb5b4674422bf0ee` at
+- Unsloth runtime `10225 (d2a74a4a3)`: retired on 2026-12-09; no deployable model uses it.
+- `spiritbuun/buun-llama-cpp` (ADR 0010): experimental and on hold. The
+  provenance gate passed on commit `799e3995cd4f19aa9f6a3fa9fb5b4674422bf0ee` at
   source level. No runtime entry is in the manifest, because the artifact has not
   been built on the target machine — every figure about it on gfx1201 is
   `unverified on gfx1201`, and no `measured` value may be recorded until it runs

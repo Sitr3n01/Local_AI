@@ -47,7 +47,8 @@ lock, so a 1P and a 3P instance hold different locks and coexist. Measured on
 while a 3P instance started next to it, discovered the gateway's models and
 selected the public model through its opaque alias.
 
-The tray's flyout offers `Claude oficial` and `Gateway local`. The official
+The desktop app's tray offers the official Claude and the local gateway,
+through `cia-tray.exe -claude-open` and `-claude-local`. The official
 option opens or foregrounds the signed-in Anthropic instance independently of
 the local server. The gateway option is live when Desktop was discovered and an authenticated `GET /v1/models` with
 the `claude-gateway` credential succeeds. It does not wait for the queue to

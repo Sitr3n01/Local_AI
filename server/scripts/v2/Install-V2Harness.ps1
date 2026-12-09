@@ -65,7 +65,6 @@ if ($Environment -eq 'Canary') {
 	$codexLauncherName = 'Start-CodexLocalCanary.ps1'
 	$openCodeSourceName = 'opencode.canary-provider.jsonc'
 	$openCodeLauncherName = 'Start-OpenCodeLocalCanary.ps1'
-	$unslothLauncherName = 'Start-UnslothLocalCanary.ps1'
 }
 else {
 	$profileName = 'cia-local'
@@ -73,7 +72,6 @@ else {
 	$codexLauncherName = 'Start-CodexLocal.ps1'
 	$openCodeSourceName = 'opencode.local-provider.jsonc'
 	$openCodeLauncherName = 'Start-OpenCodeLocal.ps1'
-	$unslothLauncherName = 'Start-UnslothLocal.ps1'
 }
 
 # Require a deployment generated from this manifest. This makes a profile
@@ -210,11 +208,6 @@ $artifacts = @(
 		Name = "OpenCode $($Environment.ToLowerInvariant()) launcher"
 		Source = Join-Path $repoRoot "integrations\opencode\$openCodeLauncherName"
 		Destination = Join-Path $InstallRoot "integrations\opencode\$openCodeLauncherName"
-	},
-	[pscustomobject]@{
-		Name = "Unsloth $($Environment.ToLowerInvariant()) launcher"
-		Source = Join-Path $repoRoot "integrations\unsloth\$unslothLauncherName"
-		Destination = Join-Path $InstallRoot "integrations\unsloth\$unslothLauncherName"
 	}
 )
 

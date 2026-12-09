@@ -73,8 +73,6 @@ try {
     $missingManifest = Join-Path $testRoot 'explicit-missing-manifest.yaml'
     $missingSchema = Join-Path $testRoot 'explicit-missing-schema.json'
     $missingModel = '__entry_point_unknown_model__'
-    $buildArguments = @('-Revision', '799e3995cd4f19aa9f6a3fa9fb5b4674422bf0ee',
-        '-SourceRoot', (Join-Path $testRoot 'sources'), '-InstallRoot', (Join-Path $testRoot 'runtimes'))
 
     foreach ($name in @('New-V2Config.ps1', 'Install-V2Harness.ps1')) {
         $arguments = @('-SchemaValidatorPath', $missingValidator)
@@ -99,28 +97,14 @@ try {
     $result = Invoke-EntryPoint 'Test-V2WorkstationSmoke.ps1' ($smokeArguments + @('-ManifestPath', $missingManifest))
     Assert-EntryPoint 'Smoke preserves explicit manifest' $result $false 'explicit-missing-manifest.yaml'
 
-    $result = Invoke-EntryPoint 'Build-V2ForkRuntime.ps1' $buildArguments
-    Assert-EntryPoint 'Runtime build defaults produce preview' $result $true 'Preview only.'
-    $result = Invoke-EntryPoint 'Build-V2ForkRuntime.ps1' ($buildArguments + @('-ManifestPath', $missingManifest))
-    Assert-EntryPoint 'Runtime build refuses missing protection manifest' $result $false 'explicit-missing-manifest.yaml'
 
     $fixturePath = Join-Path $testRoot 'collision-manifest.json'
-    $collisionDirectory = Join-Path $testRoot 'runtimes\llama_cpp_buun_799e3995cd4f_rocm_gfx1201'
-    $collisionFixture = @{ runtimes = @(@{ id = 'baseline'; artifact = @{ path = (Join-Path $collisionDirectory 'llama-server.exe') } }) }
-    [IO.File]::WriteAllText($fixturePath, ($collisionFixture | ConvertTo-Json -Depth 6), [Text.UTF8Encoding]::new($false))
-    $result = Invoke-EntryPoint 'Build-V2ForkRuntime.ps1' ($buildArguments + @('-ManifestPath', $fixturePath))
-    Assert-EntryPoint 'Runtime build respects explicit collision manifest' $result $false "runtime 'baseline' already lives there."
 
     $runtimeFixture = @{ models = @(@{ id = 'fixture'; runtime = 'unknown-runtime' }); runtimes = @() }
     [IO.File]::WriteAllText($fixturePath, ($runtimeFixture | ConvertTo-Json -Depth 6), [Text.UTF8Encoding]::new($false))
     $result = Invoke-EntryPoint 'Test-V2WorkstationSmoke.ps1' @('-ModelId', 'fixture', '-ManifestPath', $fixturePath)
     Assert-EntryPoint 'Smoke rejects unknown runtime before loading' $result $false "references unknown runtime 'unknown-runtime'."
 
-    if ((Test-Path -LiteralPath (Join-Path $testRoot 'sources')) -or
-        (Test-Path -LiteralPath (Join-Path $testRoot 'runtimes'))) {
-        throw 'Entry-point previews unexpectedly created runtime or source directories.'
-    }
-    $checks.Add('Previews do not create build directories')
     [pscustomobject]@{ passed = $true; checks = $checks.Count; cases = @($checks.ToArray()); native_shell = 'Windows PowerShell 5.1' } |
         ConvertTo-Json -Depth 4
 }

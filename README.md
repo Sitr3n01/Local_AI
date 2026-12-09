@@ -69,17 +69,17 @@ Measured on the [hardware below](#hardware-baseline). Every row links to the ver
 
 | Measure | Result | Evidence |
 |---|---|---|
-| Edge overhead | p95 of **18.2 ms** over 30 short, warm request pairs, against a 50 ms gate; throughput difference −0.085%, within noise | [Readiness review](server/docs/reports/2026-10-01-deploy-readiness.md#evidence-completed-in-this-review) |
+| Edge overhead | p95 of **18.2 ms** over 30 short, warm request pairs, against a 50 ms gate; throughput difference −0.085%, within noise | [Readiness review](server/docs/history/reports/2026-10-01-deploy-readiness.md#evidence-completed-in-this-review) |
 | Live app round | Gemma 4 12B QAT on chat and agent, through the edge, across OpenCode, Claude Agent and Codex: **no failures and no security failures**. Nothing was written without permission, and no memory reached the model when the grant was denied | [App phase 3](app/docs/RESULTADOS-FASE-3.md) |
 | Long context, Qwen 4 35B-A3B | Planted-fact retention **12/12** at 512k (UD-IQ3_XXS) and at 256k, 512k and **1M** tokens (UD-IQ1_M), on a 16 GB card | [Model promotion](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) |
 | Long context, Gemma 4 12B QAT | Planted-fact retention **12/12** with about 470k tokens in its 512k tier (YaRN over the trained 256k), in two runs, at 10.6 GiB of VRAM | [Model promotion](server/docs/MODEL_PROMOTION.md#roster-changes-from-the-night-of-2026-12-09) |
 | Decode, Qwen 4 35B-A3B | **35 tok/s** (UD-IQ1_M) and **28 tok/s** (UD-IQ3_XXS) at 32k and 128k, with part of the experts on the CPU | [Model promotion](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) |
-| Long-context recall, Gemma 4 12B | **59/60** planted-fact checks up to 240k tokens in its 256k window | [Final roster](server/docs/reports/FINAL-ROSTER-20260825.md#retention-up-the-ramp) |
-| Long context, Qwen3.6 35B-A3B (August roster, now retired) | **120/120** recall checks across ten fill levels up to 240k tokens; decode of **50.4 tok/s** at 120k and **32.9 tok/s** at 240k | [Final roster §C and §D](server/docs/reports/FINAL-ROSTER-20260825.md#c-retention) |
-| Real agent session | Codex on the October Agent profile ran a failing Go test, fixed the code and got the suite passing in **114 s**, original tests untouched | [Readiness review](server/docs/reports/2026-10-01-deploy-readiness.md#real-model-contracts) |
-| Protocol contracts | **27** and **28** checks on the October profiles (native Responses, namespaced tools, SSE, cancellation, recovery); **9/9** for each Qwen 4 file and **8/8** for gpt-oss on the December roster | [Readiness review](server/docs/reports/2026-10-01-deploy-readiness.md#real-model-contracts) · [Model promotion](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) |
+| Long-context recall, Gemma 4 12B | **59/60** planted-fact checks up to 240k tokens in its 256k window | [Final roster](server/docs/history/reports/FINAL-ROSTER-20260825.md#retention-up-the-ramp) |
+| Long context, Qwen3.6 35B-A3B (August roster, now retired) | **120/120** recall checks across ten fill levels up to 240k tokens; decode of **50.4 tok/s** at 120k and **32.9 tok/s** at 240k | [Final roster §C and §D](server/docs/history/reports/FINAL-ROSTER-20260825.md#c-retention) |
+| Real agent session | Codex on the October Agent profile ran a failing Go test, fixed the code and got the suite passing in **114 s**, original tests untouched | [Readiness review](server/docs/history/reports/2026-10-01-deploy-readiness.md#real-model-contracts) |
+| Protocol contracts | **27** and **28** checks on the October profiles (native Responses, namespaced tools, SSE, cancellation, recovery); **9/9** for each Qwen 4 file and **8/8** for gpt-oss on the December roster | [Readiness review](server/docs/history/reports/2026-10-01-deploy-readiness.md#real-model-contracts) · [Model promotion](server/docs/MODEL_PROMOTION.md#definitive-roster-2026-12-08) |
 | Tests | Server: **728** Go tests and subtests on Windows and **653** under `-race` on Linux (2026-10-01), plus the PowerShell self-tests. App: more than **560** tests, `clippy -D warnings` and `rustfmt` | [server-ci](.github/workflows/server-ci.yml) · [app-ci](.github/workflows/app-ci.yml) |
-| Reproducible builds | Edge and administrative MCP rebuilt with identical SHA-256 | [Readiness review](server/docs/reports/2026-10-01-deploy-readiness.md#evidence-completed-in-this-review) |
+| Reproducible builds | Edge and administrative MCP rebuilt with identical SHA-256 | [Readiness review](server/docs/history/reports/2026-10-01-deploy-readiness.md#evidence-completed-in-this-review) |
 
 ## The server
 
@@ -140,7 +140,6 @@ Full detail: [Architecture](server/docs/ARCHITECTURE.md) · [Threat model](serve
 | `cia-mcp-admin` | Lifecycle administration MCP | **Not registered by default** |
 | `cia-mcp-smoke` | Live probe of the installed `cia-mcp-inference`: MCP handshake, single-tool surface, exact synthetic marker; metadata-only report | Operator; launches the MCP server as a stdio child |
 | `cia-manifest` | JSON Schema validation of the versioned model manifest | Operator / CI |
-| `cia-fork-gate` | Provenance gate: decides whether a pinned `buun-llama-cpp` commit may be built and adopted as an agentic runtime; never loads a model, opens a port, or reaches the network | Operator, via `Build-V2ForkRuntime.ps1` |
 
 ### Model roster
 
@@ -159,7 +158,7 @@ The thinking models carry `reasoning_budget: 6144` under the server's output cei
 
 The three models run on the Unsloth `b13042-mix` ROCm build. The official b12973 zip ships without `hipblas.dll` and lists no GPU; on the same machine the mix matched the older runtimes of Gemma and gpt-oss in every suite and was faster (decode 58.8 → 65.5 tok/s for Gemma and 75.1 → 80.6 for gpt-oss). A runtime change invalidates qualification, so Gemma is `candidate` again until the live app run repeats on it. For Qwen 4, at 32k and 128k part of its 40 expert layers stay on the CPU (24 for UD-IQ1_M, 30 for UD-IQ3_XXS), and from 256k all of them do.
 
-Outside the roster, the Gemma 4 12B Uncensored (chat only, refusals removed) and the Gemma 4 12B Coding-Monkey (a coding LoRA) stay canary candidates. The earlier profiles (the October Qwen3.8 27B Deep and Agent, the Qwen3.6 35B-A3B Huge, and the candidates of 2026-11-28) are `retired`; their evidence stays in [the reports](server/docs/reports/).
+Outside the roster, the Gemma 4 12B Uncensored (chat only, refusals removed) and the Gemma 4 12B Coding-Monkey (a coding LoRA) stay canary candidates. The earlier profiles (the October Qwen3.8 27B Deep and Agent, the Qwen3.6 35B-A3B Huge, and the candidates of 2026-11-28) are `retired`; their evidence stays in [the reports](server/docs/history/reports/).
 
 <details>
 <summary>Screenshot: the model cards in the monitor, with capability flags and admission</summary>
@@ -290,7 +289,7 @@ The full model, and how to report a problem privately: [SECURITY.md](SECURITY.md
 
 ## Project status
 
-**Server: v2 canary; production promotion is intentionally blocked.** The edge, MCP servers, manifest, lifecycle router, credential helper, supervisor, monitor, deployment scripts, tests and documentation are implemented and pass CI. Canary validation covered native Responses, true SSE streaming, Chat Completions, zstd, function calling, queue overflow, cancellation, TTL/unload, MCP discovery, router/edge restart, and Job Object containment. The [2026-10-01 readiness review](server/docs/reports/2026-10-01-deploy-readiness.md) fixed launchers, protocol contracts and memory admission during model swaps, and qualified capabilities only on recorded contract evidence.
+**Server: v2 canary; production promotion is intentionally blocked.** The edge, MCP servers, manifest, lifecycle router, credential helper, supervisor, monitor, deployment scripts, tests and documentation are implemented and pass CI. Canary validation covered native Responses, true SSE streaming, Chat Completions, zstd, function calling, queue overflow, cancellation, TTL/unload, MCP discovery, router/edge restart, and Job Object containment. The [2026-10-01 readiness review](server/docs/history/reports/2026-10-01-deploy-readiness.md) fixed launchers, protocol contracts and memory admission during model swaps, and qualified capabilities only on recorded contract evidence.
 
 Still open:
 
@@ -310,7 +309,7 @@ The owner explicitly waived the 72-hour soak in the October review. It is record
 | Memory | 32 GB DDR5-6000 |
 | OS | Windows 11 Pro |
 
-The runtime is pinned by measured SHA-256 rather than by its directory label, because vendor archive names have proven unreliable as version identity. On a 16 GB card the Qwen 4 35B-A3B keeps part or all of its expert layers on the CPU, trading speed for context: about 35 tok/s with the UD-IQ1_M and 28 tok/s with the UD-IQ3_XXS at 32k and 128k. Methodology and recorded results: [Benchmarks](server/docs/BENCHMARKS.md) and the [qualification campaign](server/docs/reports/QUALIFICATION-CAMPAIGN-20260823.md).
+The runtime is pinned by measured SHA-256 rather than by its directory label, because vendor archive names have proven unreliable as version identity. On a 16 GB card the Qwen 4 35B-A3B keeps part or all of its expert layers on the CPU, trading speed for context: about 35 tok/s with the UD-IQ1_M and 28 tok/s with the UD-IQ3_XXS at 32k and 128k. Methodology and recorded results: [Benchmarks](server/docs/BENCHMARKS.md) and the [qualification campaign](server/docs/history/reports/QUALIFICATION-CAMPAIGN-20260823.md).
 
 ## Getting started
 
@@ -430,17 +429,14 @@ server/
   cmd/               one directory per Go executable (edge, supervisor, monitor, MCP servers, the
                      headless cia-tray helper, tooling)
   internal/          Go packages: edge, adminpipe, credential, supervisor, monitor, panel,
-                     MCP servers, claudedesktop, forkgate, manifestvalidator, rotatelog
+                     MCP servers, claudedesktop, manifestvalidator, rotatelog
   config/            versioned model manifest + JSON Schema (source of truth), llama-swap template,
                      edge settings reference (read by no program), chat-template override
                      procedure (no overrides in use)
   scripts/v2/        PowerShell deployment scripts (preview-first; -Apply to mutate, -Run for the
                      Start-V2 launchers), qualification and measurement drivers, client-catalog
                      generator (writes directly); Python eval/
-  scripts/           per-profile tooling: downloads, llama-bench and chat benchmarks, smoke,
-                     quality and stress evals, a standalone llama-server launcher, Codex/Unsloth
-                     catalog sync, Unsloth helpers
-  integrations/      Codex, OpenCode, and Unsloth launchers and profile templates; MCP inference
+  integrations/      Codex and OpenCode launchers and profile templates; MCP inference
                      bridge registration notes (secret-free)
   frontend/          the monitor page's lint and DOM tests (Node; nothing here is built or shipped)
   docs/              architecture, threat model, runbook, benchmarks, promotion, tuning, monitor,
@@ -471,7 +467,7 @@ app/
 | [Monitor](server/docs/MONITOR.md) | What the browser monitor shows, where each number comes from, and its controls |
 | [Claude Desktop](server/docs/CLAUDE_DESKTOP.md) | Claude Desktop's third-party-inference client contract; the local instance beside the signed-in one |
 | [ADRs](server/docs/adr/README.md) | Architecture decision records, with an index and the status vocabulary |
-| [Reports](server/docs/reports/) | Canary validations, qualification campaigns, audits, and readiness reviews |
+| [Reports](server/docs/history/reports/) | Canary validations, qualification campaigns, audits, and readiness reviews |
 | [docs/README.md](server/docs/README.md) | The index of everything under `server/docs/` |
 
 | App (Portuguese) | Contents |

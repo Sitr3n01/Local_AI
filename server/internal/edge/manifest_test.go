@@ -143,11 +143,13 @@ func TestRepositoryManifestExposesCanaryModels(t *testing.T) {
 	// added the two Qwen 4 35B-A3B files as candidates on the b12973 runtime.
 	// The definitive roster of 2026-12-08 moved them to the b13042 mix, because
 	// the b12973 release ships without hipblas and never sees the GPU.
+	//
+	// On 2026-12-09 Coding-Monkey was retired (the owner kept only the
+	// Uncensored outside the roster), and the Uncensored moved to the mix.
 	want := []string{
 		"gemma4-12b-qat-ud-q4xl-256k",
 		"gptoss-20b-mxfp4-128k",
 		"gemma4-12b-uncensored-q4km-256k",
-		"gemma4-12b-coding-monkey-q4km",
 		"qwen4-35b-a3b-iq3xxs-512k",
 		"qwen4-35b-a3b-iq1m-512k",
 	}

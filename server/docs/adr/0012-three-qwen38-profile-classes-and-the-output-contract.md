@@ -2,6 +2,8 @@
 
 ## Status
 
+**Superseded (2026-12-04)** by the roster of record in [MODEL_PROMOTION.md](../MODEL_PROMOTION.md#definitive-roster-2026-12-08): the three Qwen3.8 profiles are `retired`.
+
 Proposed. All three profiles are `candidate` in the `canary` deployment.
 `provider.public_model` still resolves to `local-coding` and is not changed here.
 

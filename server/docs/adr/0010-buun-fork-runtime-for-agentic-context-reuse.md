@@ -2,6 +2,8 @@
 
 ## Status
 
+**Withdrawn (2026-12-09).** No fork runtime is in the manifest, the roster it served (Qwen3.8) is retired, and the defect is not reproduced upstream (below). The provenance gate and build script were removed; they are kept under the tag `archive/server/fork-gate`. The schema still describes a fork runtime, so the path can be restored from history.
+
 Proposed. The runtime is a `candidate`; nothing in this ADR promotes it, changes
 `provider.public_model`, or moves any existing model off the runtime it uses.
 

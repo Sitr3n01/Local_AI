@@ -1105,9 +1105,9 @@ TOOL_TASKS = [
 
 LITERAL_TOOL_TASKS = [
     {"id": "literal_path_spaces",
-     "prompt": "Read the file `docs/reports/Release Notes.md`. Preserve the path exactly. Use a tool.",
+     "prompt": "Read the file `docs/history/reports/Release Notes.md`. Preserve the path exactly. Use a tool.",
      "want_name": "read_file",
-     "want_args": {"path": "docs/reports/Release Notes.md"}},
+     "want_args": {"path": "docs/history/reports/Release Notes.md"}},
     # Both globs were already stated and stay strict: Deep and Huge dropped
     # `exclude` on 2026-08-23 and that is a genuine literal-argument failure.
     # `case_sensitive` was not stated, yet the schema makes it required and the

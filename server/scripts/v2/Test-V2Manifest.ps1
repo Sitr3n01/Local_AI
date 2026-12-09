@@ -300,8 +300,8 @@ function New-V2ForkManifestForTest {
 
 # The complete shape must be accepted, or every rejection below proves nothing.
 # It is checked against the JSON Schema as well as the semantic policy, because
-# the two enforce different halves of the contract and Build-V2ForkRuntime.ps1
-# emits exactly this entry for an operator to review in.
+# the two enforce different halves of the contract, and this is the entry a
+# source-built fork runtime has to carry.
 $forkAccepted = New-V2ForkManifestForTest -Manifest $manifest
 Assert-V2ManifestSemantics -Manifest $forkAccepted
 

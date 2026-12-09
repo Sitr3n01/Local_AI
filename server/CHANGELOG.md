@@ -9,6 +9,24 @@ pre-releases (`2.0.0-canary.N`).
 
 ### Changed
 
+- The deployable roster runs on one runtime: the Gemma 12B Uncensored, the only
+  model the owner kept outside the roster, moves to `amd-rocm-b13042-mix` (its
+  contract there is still to run), Coding-Monkey is `retired`, the Unsloth
+  b10225 runtime is `retired`, and the two runtimes no model referenced
+  (`amd-rocm-baseline`, `amd-rocm-b12973`) leave the manifest. Retired entries
+  stay as provenance and as the edge tests' fixtures.
+- The documentation is split into current, experimental and history:
+  `docs/reports/` moves to `docs/history/reports/`, the Qwen3.8 and fork
+  sections of the runbook (11 to 13) move to `docs/history/`, and
+  `docs/experimental/MEASURED-NOT-DEPLOYED.md` records what the night of
+  2026-12-09 measured but did not deploy (Qwen 4 MTP, the adapter's real VRAM
+  ceiling, "dedicated" profiles, the reasoning stop). The architecture, runbook,
+  monitor, threat-model and Claude Desktop pages describe the app as the tray
+  (ADR 0030); the threat model's queue figure is the code's (16 waiting, not 4).
+  ADR 0005 is superseded by 0030, ADR 0010 is withdrawn, and ADRs 0012 and 0016
+  are superseded by the roster.
+- Scripts default to no one's paths: the Codex home from `%USERPROFILE%`, Go and
+  Python from `PATH`.
 - The server joined the desktop app in one repository, `Sitr3n01/Local_AI`
   (formerly `local-ai-provider`). Everything moved under `server/`, unchanged and
   with its history; the CI, release and CodeQL workflows run there, and server
@@ -65,6 +83,15 @@ pre-releases (`2.0.0-canary.N`).
 
 ### Added
 
+- `scripts/v2/Get-V2Prerequisites.ps1` downloads and verifies what a first
+  deployment needs, from the manifest: llama-swap, each runtime a deployable model
+  uses, and every model file and projector at its pinned Hugging Face revision,
+  each checked by size and SHA-256 before it is moved into place. Preview by
+  default; a file already present is verified, never downloaded again.
+  `Test-V2Prerequisites.ps1` runs it end to end against `file://` fixtures in CI.
+- The manifest records where each deployable file comes from: `runtimes[].source`
+  (the release archive, its size and SHA-256) and `artifact.parts` (every part of
+  a split GGUF after the first). Both are optional in the schema.
 - Vision, as a mechanism (ADR 0029). A profile may declare its projector,
   `mmproj` (artifact, source and `offload`), which the generator emits as
   `--mmproj` and, with `offload: false`, `--no-mmproj-offload`, and which canary
@@ -201,9 +228,26 @@ pre-releases (`2.0.0-canary.N`).
   (chat only, refusals removed). All are `candidate` with `responses`,
   `function_calling`, `structured_output` and `reasoning` set to `false`, and
   their resource figures are estimates; context, cache, runtime and the
-  arithmetic are in `docs/reports/ROSTER-CANDIDATES-20261128.md`. The Codex and
+  arithmetic are in `docs/history/reports/ROSTER-CANDIDATES-20261128.md`. The Codex and
   OpenCode catalogs were regenerated. A canary release now publishes five more
   artifacts (about 55 GB), so they must be verified on disk first.
+
+### Removed
+
+- The fork runtime's tooling: `cmd/cia-fork-gate`, `internal/forkgate`,
+  `Build-V2ForkRuntime.ps1` and the CI job, with no fork in the manifest (kept
+  under the tag `archive/server/fork-gate`). The schema still describes a fork
+  runtime, and `Compare-V2Runtimes.ps1` stays as the generic A/B comparator.
+- The v1 scripts in `scripts/` and `model-test-matrix.json`, all for the retired
+  Qwen3.8 roster (tag `archive/server/v1-scripts`); `Test-V2Zstd.ps1` and
+  `eval/summarize_campaign.py`, referenced nowhere; the Unsloth launcher, which
+  ADR 0007 already kept out of the v2 surface.
+- Dead Go code: `ControlClient.StatusRaw` (for the operator console removed in
+  October) and `panel.Catalog.AllModels`.
+- The raw benchmark evidence (1,948 files, 32.8 MiB): it is the
+  `benchmarks-2026.zip` asset of the `evidence-2026-12` release, indexed in
+  `benchmarks/README.md`. The report and the censuses that code and tests read
+  stay.
 
 ### Fixed
 
@@ -271,7 +315,7 @@ pre-releases (`2.0.0-canary.N`).
 
 The first tagged release of v2: everything built since the v1 prototype, as it
 runs on the canary deployment. Production promotion stays blocked by the open
-gates in the [readiness review](docs/reports/2026-10-01-deploy-readiness.md).
+gates in the [readiness review](docs/history/reports/2026-10-01-deploy-readiness.md).
 
 ### Highlights
 
@@ -436,10 +480,10 @@ The detailed entries below are kept in the order they landed during the canary.
   `1` and the memory check after an unload. `BENCHMARKS.md` describes
   `responses_contract.py` and `edge_overhead.py`. `CLAUDE_DESKTOP.md` and
   ADR 0022, amended 2026-10-02, describe the flyout's two Claude buttons and
-  the `Claude Local` shortcuts. The three new reports under `docs/reports/`
+  the `Claude Local` shortcuts. The three new reports under `docs/history/reports/`
   are in English, like the rest of the long-form documentation.
 - Both READMEs follow the code again. The status section summarizes the
-  2026-10-01 review and links `docs/reports/2026-10-01-deploy-readiness.md`
+  2026-10-01 review and links `docs/history/reports/2026-10-01-deploy-readiness.md`
   in place of the two gates it listed as blocking cutover. The concurrency
   row states the default queue of 16 instead of four and that bodies are
   read before the wait; the `cia-edge` row gives the canary ports `18090`
@@ -648,9 +692,9 @@ The detailed entries below are kept in the order they landed during the canary.
   noise), GGUF hashes and provenance, admission, release previews, script
   entry points, the review build and its reproducible rebuilds, and the
   verification totals.
-  `docs/reports/2026-10-01-deploy-readiness.md` summarizes it and leaves the
+  `docs/history/reports/2026-10-01-deploy-readiness.md` summarizes it and leaves the
   Huge profile's revalidation and the final qualification and publication
-  open; `docs/reports/2026-10-01-senior-audit-fixes.md` maps the audit's bug
+  open; `docs/history/reports/2026-10-01-senior-audit-fixes.md` maps the audit's bug
   groups B01 to B09 to their fixes and regression tests.
 - `scripts/v2/New-V2ClaudeShortcuts.ps1`: a `Claude Local` shortcut on the
   current user's Desktop and under `IA Local` in the Start menu that calls the
@@ -661,7 +705,7 @@ The detailed entries below are kept in the order they landed during the canary.
   refresh the changed items, and removes the earlier `Claude oficial` and
   `Claude Gateway` shortcuts, after a backup, only when they point at these
   CIA actions. The native `Claude` entry stays the Anthropic option
-  (`docs/reports/2026-10-02-claude-instance-choice.md`).
+  (`docs/history/reports/2026-10-02-claude-instance-choice.md`).
 - Browser-monitor lint and DOM regression tests run in CI, in their own
   `Monitor UI` job, without contacting a real service.
 - The monitor now publishes a bounded `requests[]` feed that combines measured
@@ -744,7 +788,7 @@ The detailed entries below are kept in the order they landed during the canary.
   because it reasons far less, but it rewrites literal tool arguments (3 of 3
   failures) and its lead over the QAT does not survive the QAT's reasoning
   budget. The manifest entry and the GGUF were removed; the campaign evidence
-  and `docs/reports/GEMMA4-AGENTIC-QUALIFICATION-20260929.md` stay.
+  and `docs/history/reports/GEMMA4-AGENTIC-QUALIFICATION-20260929.md` stay.
 - `cia-monitor` (`cmd/cia-monitor`, `internal/monitor`): a read-only browser
   monitor in the spirit of Strata's Monitor tab (ADR 0019). One page, refreshed
   every second: the request's phase (queued, loading the model, reading the
@@ -891,7 +935,7 @@ The detailed entries below are kept in the order they landed during the canary.
   carried verbatim into the projection, and deliberately not a launch gate --
   and `Test-V2HarnessConfig.ps1` now asserts the Codex catalog's
   `supports_parallel_tool_calls` tracks it exactly in both directions.
-- `docs/reports/HARDENING-post-qualification-20260823.md`: the harness changes,
+- `docs/history/reports/HARDENING-post-qualification-20260823.md`: the harness changes,
   a staged and explicitly unqualified Gemma reasoning-budget candidate, the
   preserved Qwen3.6-35B-A3B status, and the exact commands for the physical
   re-run. Nothing in it has been run.
@@ -1031,7 +1075,7 @@ The detailed entries below are kept in the order they landed during the canary.
   exceeding `n_ctx`, which reads like a model failure. The corpus is never
   silently shrunk; a probe at 240k that quietly becomes one at 220k is a
   different measurement wearing the same label.
-- `docs/reports/HARDENING-post-qualification-20260823.md` step 5 splits the Gemma
+- `docs/history/reports/HARDENING-post-qualification-20260823.md` step 5 splits the Gemma
   cell in two. It previously A/B-tested the candidate at 16384/8192 in step 4 and
   then ran the full qualification against the profile *as served today*, which
   qualifies nothing. `gemma4-12b-control-full` stays as the control and
@@ -1047,7 +1091,7 @@ The detailed entries below are kept in the order they landed during the canary.
   `internal/edge/namespace.go`, not a description of what a chat template can do.
   `gemma4-12b-qat-ud-q4xl` scoring 6/7 on the tool suite against llama-server's
   own endpoint is a different measurement and the flag stays `false`.
-- `docs/reports/QUALIFICATION-CAMPAIGN-20260823.md` carries an appended errata
+- `docs/history/reports/QUALIFICATION-CAMPAIGN-20260823.md` carries an appended errata
   section. The measured tables above it, and every file in
   `benchmarks/campaign-20260823-full/`, are unchanged.
 - `cache_idle_slots` is three-valued in the generator. Absent still emits
