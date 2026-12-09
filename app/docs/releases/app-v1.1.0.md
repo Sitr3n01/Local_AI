@@ -15,7 +15,7 @@ This is the first release under the new name and from the [Local_AI](https://git
 
 You need the Local AI server installed: see the [installation guide](https://github.com/Sitr3n01/Local_AI/blob/main/docs/guide/INSTALL.md) ([português](https://github.com/Sitr3n01/Local_AI/blob/main/docs/guide/INSTALL.pt-BR.md)).
 
-1. Download `Local AI_1.1.0_x64-setup.exe` and `SHA256SUMS` below, and check the hash.
+1. Download `Local.AI_1.1.0_x64-setup.exe` and `SHA256SUMS` below, and check the hash.
 2. Run the installer: per user, no administrator. It is not code-signed, so SmartScreen may warn; the build's provenance is attested by GitHub (`gh attestation verify '<installer>' --repo Sitr3n01/Local_AI`).
 
 If you have IA_SH_2 1.0.x installed, uninstall it after checking that your conversations and memory appear in Local AI.

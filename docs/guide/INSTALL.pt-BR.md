@@ -124,10 +124,10 @@ O [runbook](../../server/docs/RUNBOOK.md) (em inglês) explica cada passo a fund
 
 ## O app
 
-1. Baixe o `Local AI_<versão>_x64-setup.exe` e o `SHA256SUMS` nos [releases](https://github.com/Sitr3n01/Local_AI/releases) e confira o hash:
+1. Baixe o `Local.AI_<versão>_x64-setup.exe` e o `SHA256SUMS` nos [releases](https://github.com/Sitr3n01/Local_AI/releases) e confira o hash:
 
    ```powershell
-   Get-FileHash '.\Local AI_*_x64-setup.exe' -Algorithm SHA256
+   Get-FileHash '.\Local.AI_*_x64-setup.exe' -Algorithm SHA256
    ```
 
    O instalador não tem assinatura de código, então o SmartScreen do Windows pode avisar na primeira vez ("Mais informações" → "Executar assim mesmo"). A proveniência do build fica atestada no GitHub.
