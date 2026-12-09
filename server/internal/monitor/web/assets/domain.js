@@ -1,4 +1,4 @@
-// IA Local monitor · domain. What the edge's status and the monitor's events
+// Local AI monitor · domain. What the edge's status and the monitor's events
 // mean: which model the page is talking about (the lens), whether a model fits
 // and by how much it does not, and the sentence each event or advisory code
 // stands for. No DOM here.

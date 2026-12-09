@@ -4,7 +4,7 @@
 the local AI server is doing and what the machine under it is doing. It holds no
 credential and listens on `127.0.0.1` only. The page's text is in Portuguese.
 
-![The monitor tab on the live canary](images/monitor-overview.png)
+![The monitor tab, idle, replaying a sample snapshot](images/monitor-overview.png)
 
 Decision records: [ADR 0019](adr/0019-browser-monitor.md) (the monitor replaces
 the console direction), [ADR 0020](adr/0020-monitor-describes-the-machine.md)

@@ -1,4 +1,4 @@
-// IA Local monitor · core. DOM helpers, number formats and the keyed list the
+// Local AI monitor · core. DOM helpers, number formats and the keyed list the
 // rest of the page is built with. Everything the edge or the machine reports
 // is written with textContent and DOM nodes: there is deliberately no way here
 // to pass HTML, so a model name can never become markup.
