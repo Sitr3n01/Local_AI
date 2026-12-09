@@ -409,11 +409,11 @@
     {
       "id": "gemma4-12b-qat-ud-q4xl-256k",
       "display_name": "Gemma 4 12B QAT | UD-Q4_K_XL | 256k context",
-      "state": "enabled",
+      "state": "candidate",
       "deployments": [
         "canary"
       ],
-      "runtime": "unsloth-runtime-candidate",
+      "runtime": "amd-rocm-b13042-mix",
       "artifact": {
         "path": "C:\\IA\\models\\gemma-4-12B-it-qat-GGUF\\gemma-4-12B-it-qat-UD-Q4_K_XL.gguf",
         "bytes": 6716356800,
@@ -424,6 +424,20 @@
         "revision": "980b060c40a8539ac159e0501a3e0f66a6365af3",
         "filename": "gemma-4-12B-it-qat-UD-Q4_K_XL.gguf",
         "license": "Apache-2.0"
+      },
+      "mmproj": {
+        "artifact": {
+          "path": "C:\\IA\\models\\gemma-4-12B-it-qat-GGUF\\mmproj-F16.gguf",
+          "bytes": 175115840,
+          "sha256": "ECC4E93128DA8363B7DBF2193EAB98CF1142353F52CEAA0C95C0872997AAADD3"
+        },
+        "source": {
+          "repository": "unsloth/gemma-4-12B-it-qat-GGUF",
+          "revision": "980b060c40a8539ac159e0501a3e0f66a6365af3",
+          "filename": "mmproj-F16.gguf",
+          "license": "Apache-2.0"
+        },
+        "offload": false
       },
       "context_tokens": 262144,
       "max_output_tokens": 8192,
@@ -447,8 +461,9 @@
         "chat_completions": true,
         "streaming": true,
         "function_calling": true,
-        "structured_output": false,
-        "reasoning": true
+        "structured_output": true,
+        "reasoning": true,
+        "vision": true
       },
       "resources": {
         "peak_vram_gib": 9.67,
@@ -494,18 +509,18 @@
           }
         },
         {
-          "name": "1024k",
-          "context_tokens": 1048576,
+          "name": "512k",
+          "context_tokens": 524288,
           "experimental": true,
-          "compact_threshold_tokens": 1015808,
+          "compact_threshold_tokens": 507904,
           "rope_scaling": "yarn",
-          "rope_scale": 4,
+          "rope_scale": 2,
           "yarn_orig_ctx": 262144,
           "resources": {
-            "peak_vram_gib": 13.05,
-            "peak_commit_gib": 18.29,
-            "peak_ram_gib": 9.94,
-            "provenance": "estimated"
+            "peak_vram_gib": 10.57,
+            "peak_commit_gib": 12.18,
+            "peak_ram_gib": 8.15,
+            "provenance": "measured"
           }
         }
       ]
@@ -1230,7 +1245,7 @@
       "deployments": [
         "canary"
       ],
-      "runtime": "amd-rocm-qwen38",
+      "runtime": "amd-rocm-b13042-mix",
       "artifact": {
         "path": "C:\\IA\\models\\gpt-oss-20b-GGUF\\gpt-oss-20b-MXFP4.gguf",
         "bytes": 12109566624,
@@ -1268,11 +1283,11 @@
         "chat_completions": true,
         "streaming": true,
         "function_calling": false,
-        "structured_output": false,
+        "structured_output": true,
         "reasoning": true
       },
       "resources": {
-        "peak_vram_gib": 9.29,
+        "peak_vram_gib": 10.14,
         "peak_commit_gib": 10.9,
         "peak_ram_gib": 11.38
       },
@@ -1298,7 +1313,7 @@
           "context_tokens": 32768,
           "compact_threshold_tokens": 23552,
           "resources": {
-            "peak_vram_gib": 9.29,
+            "peak_vram_gib": 10.14,
             "peak_commit_gib": 10.9,
             "peak_ram_gib": 11.38,
             "provenance": "measured"
@@ -1310,13 +1325,33 @@
           "experimental": true,
           "compact_threshold_tokens": 114688,
           "moe_offload": {
-            "cpu_layers": 7
+            "cpu_layers": 8
           },
           "resources": {
-            "peak_vram_gib": 11.12,
-            "peak_commit_gib": 20.31,
-            "peak_ram_gib": 15.97,
-            "provenance": "estimated"
+            "peak_vram_gib": 9.94,
+            "peak_commit_gib": 10.87,
+            "peak_ram_gib": 11.23,
+            "provenance": "measured"
+          }
+        },
+        {
+          "name": "256k",
+          "context_tokens": 262144,
+          "experimental": true,
+          "compact_threshold_tokens": 229376,
+          "cache_type_k": "q4_0",
+          "cache_type_v": "q4_0",
+          "moe_offload": {
+            "cpu_layers": 10
+          },
+          "rope_scaling": "yarn",
+          "rope_scale": 64,
+          "yarn_orig_ctx": 4096,
+          "resources": {
+            "peak_vram_gib": 9.83,
+            "peak_commit_gib": 11.48,
+            "peak_ram_gib": 11.35,
+            "provenance": "measured"
           }
         }
       ]
@@ -1871,6 +1906,20 @@
         "license": "Apache-2.0",
         "filename": "UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf"
       },
+      "mmproj": {
+        "artifact": {
+          "path": "C:\\IA\\models\\Qwen4-35B-A3B-GGUF\\mmproj-F16.gguf",
+          "bytes": 899283200,
+          "sha256": "3805DE49141D2695D7D399EC67766B9F9D9B5F7B00050C1F3E78B3793BE77AC6"
+        },
+        "source": {
+          "repository": "unsloth/Qwen4-35B-A3B-GGUF",
+          "revision": "85a51187d937d87d799be9a10fa30732ee31432c",
+          "filename": "mmproj-F16.gguf",
+          "license": "Apache-2.0"
+        },
+        "offload": true
+      },
       "context_tokens": 524288,
       "native_context_tokens": 1048576,
       "max_output_tokens": 16384,
@@ -1908,11 +1957,12 @@
         "chat_completions": true,
         "streaming": true,
         "function_calling": false,
-        "structured_output": false,
-        "reasoning": true
+        "structured_output": true,
+        "reasoning": true,
+        "vision": true
       },
       "resources": {
-        "peak_vram_gib": 8.26,
+        "peak_vram_gib": 9.59,
         "peak_commit_gib": 13.18,
         "peak_ram_gib": 16.06
       },
@@ -1944,7 +1994,7 @@
             "cpu_layers": 30
           },
           "resources": {
-            "peak_vram_gib": 8.52,
+            "peak_vram_gib": 9.85,
             "peak_commit_gib": 10.28,
             "peak_ram_gib": 15.35,
             "provenance": "estimated"
@@ -1960,10 +2010,10 @@
             "cpu_layers": 30
           },
           "resources": {
-            "peak_vram_gib": 8.52,
+            "peak_vram_gib": 9.85,
             "peak_commit_gib": 10.28,
             "peak_ram_gib": 15.35,
-            "provenance": "measured"
+            "provenance": "estimated"
           }
         },
         {
@@ -1973,7 +2023,7 @@
           "cache_type_k": "q4_0",
           "cache_type_v": "q4_0",
           "resources": {
-            "peak_vram_gib": 8.26,
+            "peak_vram_gib": 9.59,
             "peak_commit_gib": 13.18,
             "peak_ram_gib": 16.06,
             "provenance": "estimated"
@@ -1986,10 +2036,10 @@
           "cache_type_k": "q4_0",
           "cache_type_v": "q4_0",
           "resources": {
-            "peak_vram_gib": 8.26,
+            "peak_vram_gib": 9.59,
             "peak_commit_gib": 13.18,
             "peak_ram_gib": 16.06,
-            "provenance": "measured"
+            "provenance": "estimated"
           }
         }
       ]
@@ -2012,6 +2062,20 @@
         "revision": "a1d33fca9a3f7cab8a959f600ff3afb9a02d3aa3",
         "license": "Apache-2.0",
         "filename": "UD-IQ1_M/Qwen4-35B-A3B-UD-IQ1_M-00001-of-00002.gguf"
+      },
+      "mmproj": {
+        "artifact": {
+          "path": "C:\\IA\\models\\Qwen4-35B-A3B-GGUF\\mmproj-F16.gguf",
+          "bytes": 899283200,
+          "sha256": "3805DE49141D2695D7D399EC67766B9F9D9B5F7B00050C1F3E78B3793BE77AC6"
+        },
+        "source": {
+          "repository": "unsloth/Qwen4-35B-A3B-GGUF",
+          "revision": "85a51187d937d87d799be9a10fa30732ee31432c",
+          "filename": "mmproj-F16.gguf",
+          "license": "Apache-2.0"
+        },
+        "offload": false
       },
       "context_tokens": 524288,
       "native_context_tokens": 1048576,
@@ -2050,8 +2114,9 @@
         "chat_completions": true,
         "streaming": true,
         "function_calling": false,
-        "structured_output": false,
-        "reasoning": true
+        "structured_output": true,
+        "reasoning": true,
+        "vision": true
       },
       "resources": {
         "peak_vram_gib": 7.64,

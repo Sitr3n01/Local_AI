@@ -711,6 +711,9 @@ if ($tieredIds -ccontains 'qwen38-27b-deep-32k') { throw 'qwen38-27b-deep-32k is
 # ADR 0029: a model that claims vision must load the projector that reads images,
 # and the projector is identified like the weights.
 $visionWithoutProjector = Copy-V2ManifestForSemanticTest -Value $manifest
+# The first model may declare its projector already (the Gemma does since 2026-12-09); remove it so the
+# rejection is about the missing projector and not about this manifest's content.
+[void]$visionWithoutProjector.models[0].PSObject.Properties.Remove('mmproj')
 $visionWithoutProjector.models[0].capabilities | Add-Member -NotePropertyName 'vision' -NotePropertyValue $true -Force
 Assert-V2SemanticRejection -Candidate $visionWithoutProjector -ExpectedMessage 'capabilities.vision without mmproj'
 

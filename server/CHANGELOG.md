@@ -46,6 +46,22 @@ pre-releases (`2.0.0-canary.N`).
   - Gemma 4 12B QAT is unchanged: its measured tiers already hold.
   - The client catalogs follow (reasoning for OpenCode, gpt-oss's 32k window),
     and the gpt-oss `cia` golden is renamed `gptoss-reasoning-32k`.
+- The validation night of 2026-12-09 (`docs/MODEL_PROMOTION.md`, "Roster
+  changes from the night of 2026-12-09"), approved by the owner:
+  - Gemma and gpt-oss move to `amd-rocm-b13042-mix`, so the three models share
+    one runtime; it matched the older runtimes in every suite and was faster.
+    The runtime change returns Gemma to `candidate` until the live app run
+    repeats on it.
+  - Gemma's 1024k tier, which the old runtime capped at 262,144 and which does
+    not fit on the mix, gives way to a measured experimental 512k tier (YaRN 2
+    over 262,144): retention 12/12 with about 470k tokens, 10.57 GiB.
+  - gpt-oss: the 32k peak is 10.14 GiB (the old figure was taken after a
+    page-out), the 128k tier keeps 8 expert layers on the CPU and is measured,
+    and a new experimental 256k tier uses YaRN 64 over 4,096 and KV q4_0.
+  - Gemma and both Qwen 4 files declare their projectors (`mmproj`) and
+    `vision`, on the GPU only for the IQ3_XXS, and the four profiles declare
+    `structured_output`. The client catalogs list images and attachments for
+    the three, and the `cia` goldens follow.
 
 ### Added
 

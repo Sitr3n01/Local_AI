@@ -56,8 +56,10 @@ func TestRepositoryManifestExperimentalTiersAndPerTierOffload(t *testing.T) {
 			experimental = &gemma.Tiers[index]
 		}
 	}
-	if experimental == nil || experimental.Name != "1024k" || experimental.Measured {
-		t.Fatalf("the 1024k tier must be experimental and unmeasured: %+v", experimental)
+	// Since 2026-12-09 the experimental tier is 512k (YaRN 2): the old runtime capped the 1024k one at 256k,
+	// and on the new runtime it does not fit the adapter.
+	if experimental == nil || experimental.Name != "512k" {
+		t.Fatalf("the experimental tier must be 512k: %+v", experimental)
 	}
 	if gemma.ceilingTier().Name != "256k" {
 		t.Fatalf("an experimental tier became the ceiling: %s", gemma.ceilingTier().Name)

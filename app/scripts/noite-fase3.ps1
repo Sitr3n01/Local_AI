@@ -98,6 +98,8 @@ $ServidorElenco = $Servidor
 $ScriptsElenco = Join-Path $ServidorElenco 'scripts\v2'
 $ManifestElenco = Join-Path $ServidorElenco 'config\models.yaml'
 $RuntimeElencoQwen4 = 'amd-rocm-b13042-mix'
+# O passo runtime-mix (09/12): os modelos do elenco que ainda não rodam na mix, medidos nela.
+$ModelosRuntimeMix = @($Gemma, $GptOss)
 # A porta das sondas (a mesma do kit e das sondas S13 e visão).
 $PortaSonda = 19397
 # Os projetores de visão que entram na cópia do manifesto do elenco, para os contratos com imagem
@@ -496,6 +498,7 @@ function Get-ExeRuntime([string]$Runtime) {
         'qwen4-noite' { return (Get-RuntimeQwen4Noite) }
         'b12973' { return (Join-Path $RuntimeB12973 'llama-server.exe') }
         'gptoss' { return (Get-RuntimeGptOss) }
+        'mix' { return (Join-Path $RuntimeQwen4 'llama-server.exe') }
     }
     return $null
 }
@@ -1327,13 +1330,13 @@ function Step-Kit([string]$Grupos, [int]$Minutos, [int]$LimiteMin) {
     $linhasAntes = 0
     if (Test-Path -LiteralPath $noiteLog) { $linhasAntes = @(Get-Content -LiteralPath $noiteLog -Encoding UTF8).Count }
     # O kit mede o Qwen 4 no runtime da noite e o gpt-oss no do perfil dele (comum.py lê QWEN4_RUNTIME_DIR
-    # e GPTOSS_RUNTIME_DIR). Só o grupo gptoss dispensa o runtime do Qwen 4.
-    $soGptOss = (@($Grupos -split ',' | Where-Object { $_ -and $_ -ne 'gptoss' }).Count -eq 0)
+    # e GPTOSS_RUNTIME_DIR). Só os grupos do gpt-oss (gptoss e teto) dispensam o runtime do Qwen 4.
+    $soGptOss = (@($Grupos -split ',' | Where-Object { $_ -and $_ -notin @('gptoss', 'teto') }).Count -eq 0)
     if (-not $soGptOss) {
         $env:QWEN4_RUNTIME_DIR = Split-Path -Parent (Get-RuntimeQwen4Noite)
         Write-Log "kit: o Qwen 4 roda em $($env:QWEN4_RUNTIME_DIR)"
     }
-    if ($Grupos -match 'gptoss') {
+    if ($Grupos -match 'gptoss|teto') {
         $env:GPTOSS_RUNTIME_DIR = Split-Path -Parent (Get-RuntimeGptOss)
         Write-Log "kit: o gpt-oss roda em $($env:GPTOSS_RUNTIME_DIR)"
     }
@@ -1416,16 +1419,110 @@ function Step-B12973 {
     $arq = New-ManifestoB12973 $ids
     $r = Step-Contratos $ids '32k' $false $arq 'b12973' 12
     if ($r.Estado -ne 'ok' -and $r.Estado -ne 'falhou') { return $r }
-    $notas = @($r.Nota)
-    $estadoFinal = $r.Estado
-    $script = Join-Path $ScriptsServidor 'Invoke-V2ProfileQualification.ps1'
-    foreach ($id in $ids) {
+    return Step-QualificacaoRuntime $ids $doc $RuntimeB12973 'b12973' $ScriptsServidor $r
+}
+
+# O runtime único na mix (09/12): o b12973 oficial não enxerga a GPU (07/12), e a candidata passou a ser a mix
+# b13042, que já roda o Qwen 4. O Gemma 12B QAT e o gpt-oss numa cópia do manifesto do elenco com o runtime da
+# mix (só na pasta da noite): os contratos e a qualificação a 32k, para comparar com a G1 (53,5 e 31 t/s).
+function New-ManifestoRuntimeMix {
+    $dir = Join-Path $Pasta 'manifest-mix'
+    $arquivo = Join-Path $dir 'models.yaml'
+    if (Test-Path -LiteralPath $arquivo) { return $arquivo }
+    if (-not (Test-Path -LiteralPath $ManifestElenco)) { throw "não existe o manifesto do elenco: $ManifestElenco" }
+    $doc = Get-Content -Raw -Encoding UTF8 -LiteralPath $ManifestElenco | ConvertFrom-Json
+    foreach ($id in $ModelosRuntimeMix) {
         $m = Get-ModeloManifest $doc $id
+        if ($null -eq $m) { throw "o modelo $id não está no manifesto do elenco" }
+        $m.runtime = $RuntimeElencoQwen4
+    }
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $schema = Join-Path $ServidorElenco 'config\models.schema.json'
+    if (Test-Path -LiteralPath $schema) { Copy-Item -LiteralPath $schema -Destination (Join-Path $dir 'models.schema.json') -Force }
+    [IO.File]::WriteAllText($arquivo, ($doc | ConvertTo-Json -Depth 40), [Text.UTF8Encoding]::new($false))
+    Write-Log "  manifesto do elenco com o Gemma e o gpt-oss na mix: $arquivo"
+    return $arquivo
+}
+
+function Step-RuntimeMix {
+    $ids = @($ModelosRuntimeMix)
+    $arq = New-ManifestoRuntimeMix
+    $doc = Get-Content -Raw -Encoding UTF8 -LiteralPath $arq | ConvertFrom-Json
+    $r = Step-Contratos $ids '32k' $false $arq 'mix' 12 $ScriptsElenco
+    if ($r.Estado -ne 'ok' -and $r.Estado -ne 'falhou') { return $r }
+    return Step-QualificacaoRuntime $ids $doc $RuntimeQwen4 'mix' $ScriptsElenco $r
+}
+
+# A qualificação a 32k (chat, tools, literal_tools, json e a retenção a 16k) de cada modelo num runtime, com os
+# valores do perfil no manifesto. $Anterior é o resultado dos contratos, que entra nas notas.
+# As propostas da noite 3 numa cópia do manifesto do elenco (09/12, só na pasta da noite), para os contratos dos
+# degraus novos: o Gemma e o gpt-oss na mix; o 1024k do Gemma (que o b10225 corta em 256k e que não cabe na placa)
+# trocado por um 512k com o YaRN 2 (12/12 a ~470 mil tokens no kit); um 256k experimental no gpt-oss com o YaRN 64,
+# o KV em q4_0 e 10 camadas na CPU (11/12 a ~230 mil). Os recursos são os picos que o kit mediu.
+function New-ManifestoPropostas {
+    $dir = Join-Path $Pasta 'manifest-propostas'
+    $arquivo = Join-Path $dir 'models.yaml'
+    if (Test-Path -LiteralPath $arquivo) { return $arquivo }
+    if (-not (Test-Path -LiteralPath $ManifestElenco)) { throw "não existe o manifesto do elenco: $ManifestElenco" }
+    $doc = Get-Content -Raw -Encoding UTF8 -LiteralPath $ManifestElenco | ConvertFrom-Json
+    $g = Get-ModeloManifest $doc $Gemma
+    $o = Get-ModeloManifest $doc $GptOss
+    if ($null -eq $g -or $null -eq $o) { throw 'o Gemma ou o gpt-oss não está no manifesto do elenco' }
+    $g.runtime = $RuntimeElencoQwen4
+    $o.runtime = $RuntimeElencoQwen4
+    $g512 = [pscustomobject][ordered]@{
+        name = '512k'; context_tokens = 524288; experimental = $true; compact_threshold_tokens = 507904
+        rope_scaling = 'yarn'; rope_scale = 2; yarn_orig_ctx = 262144
+        resources = [pscustomobject][ordered]@{ peak_vram_gib = 10.57; peak_commit_gib = 12.1; peak_ram_gib = 7.86; provenance = 'measured' }
+    }
+    $g.placements = @(@($g.placements | Where-Object { $_.name -ne '1024k' }) + $g512)
+    $o256 = [pscustomobject][ordered]@{
+        name = '256k'; context_tokens = 262144; experimental = $true; compact_threshold_tokens = 229376
+        cache_type_k = 'q4_0'; cache_type_v = 'q4_0'; moe_offload = [pscustomobject]@{ cpu_layers = 10 }
+        rope_scaling = 'yarn'; rope_scale = 64; yarn_orig_ctx = 4096
+        resources = [pscustomobject][ordered]@{ peak_vram_gib = 9.83; peak_commit_gib = 10.93; peak_ram_gib = 7.66; provenance = 'measured' }
+    }
+    $o.placements = @(@($o.placements) + $o256)
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $schema = Join-Path $ServidorElenco 'config\models.schema.json'
+    if (Test-Path -LiteralPath $schema) { Copy-Item -LiteralPath $schema -Destination (Join-Path $dir 'models.schema.json') -Force }
+    [IO.File]::WriteAllText($arquivo, ($doc | ConvertTo-Json -Depth 40), [Text.UTF8Encoding]::new($false))
+    Write-Log "  manifesto com as propostas da noite 3: $arquivo"
+    return $arquivo
+}
+
+function Step-ContratosPropostas {
+    $arq = New-ManifestoPropostas
+    $a = Step-Contratos @($Gemma) '512k' $false $arq 'propostas' 20 $ScriptsElenco
+    if ($a.Estado -ne 'ok' -and $a.Estado -ne 'falhou') { return $a }
+    $b = Step-Contratos @($GptOss) '256k' $false $arq 'propostas' 20 $ScriptsElenco
+    $estado = $a.Estado
+    if ($b.Estado -ne 'ok') { $estado = $b.Estado }
+    return @{ Estado = $estado; Nota = "$($a.Nota); $($b.Nota)" }
+}
+
+# A mesma qualificação do runtime-mix nos runtimes de hoje (o b10225 do Gemma e o b10549 do gpt-oss), para
+# comparar com a mix na mesma máquina e na mesma noite.
+function Step-RuntimeAtual {
+    $doc = Get-Content -Raw -Encoding UTF8 -LiteralPath $ManifestElenco | ConvertFrom-Json
+    return Step-QualificacaoRuntime @($ModelosRuntimeMix) $doc '' 'atual' $ScriptsElenco @{ Estado = 'ok'; Nota = 'runtimes do elenco' }
+}
+
+# Sem $RuntimeRoot, cada modelo roda no runtime que o $Doc dá a ele. A retenção só roda com "retention" nas
+# suítes (o -RetentionTokens sozinho não basta; até 09/12 o passo b12973 a pedia assim e ela nunca rodou).
+function Step-QualificacaoRuntime([string[]]$Ids, [object]$Doc, [string]$RuntimeRoot, [string]$Rotulo, [string]$Scripts, [hashtable]$Anterior) {
+    $notas = @($Anterior.Nota)
+    $estadoFinal = $Anterior.Estado
+    $script = Join-Path $Scripts 'Invoke-V2ProfileQualification.ps1'
+    foreach ($id in $Ids) {
+        $m = Get-ModeloManifest $Doc $id
         $pl = @($m.placements | Where-Object { $_.name -eq '32k' })
+        $raiz = $RuntimeRoot
+        if (-not $raiz) { $raiz = Split-Path -Parent ([string]@($Doc.runtimes | Where-Object { $_.id -eq $m.runtime })[0].artifact.path) }
         $parametros = @{
-            ModelPath = [string]$m.artifact.path; Label = "b12973-$id-32k"; OutputRoot = (Join-Path $Pasta 'qualificacao-b12973')
-            RuntimeRoot = $RuntimeB12973; ContextTokens = 32768; CacheTypeK = [string]$m.cache_type_k; CacheTypeV = [string]$m.cache_type_v
-            Suites = 'chat,tools,literal_tools,json'; RetentionTokens = @(16384)
+            ModelPath = [string]$m.artifact.path; Label = "$Rotulo-$id-32k"; OutputRoot = (Join-Path $Pasta "qualificacao-$Rotulo")
+            RuntimeRoot = $raiz; ContextTokens = 32768; CacheTypeK = [string]$m.cache_type_k; CacheTypeV = [string]$m.cache_type_v
+            Suites = 'chat,tools,literal_tools,json,retention'; RetentionTokens = @(16384)
         }
         if ($m.PSObject.Properties['ubatch_size']) { $parametros['UBatchSize'] = [int]$m.ubatch_size }
         if ($m.PSObject.Properties['batch_size']) { $parametros['BatchSize'] = [int]$m.batch_size }
@@ -1436,9 +1533,9 @@ function Step-B12973 {
         if ($pl.Count -gt 0 -and $pl[0].PSObject.Properties['moe_offload']) { $moe = $pl[0].moe_offload }
         elseif ($m.PSObject.Properties['moe_offload']) { $moe = $m.moe_offload }
         if ($null -ne $moe) { $parametros['NCpuMoe'] = [int]$moe.cpu_layers }
-        $p = Start-ScriptServidor $script $parametros (Join-Path $Pasta "qualificacao-b12973-$id.out")
+        $p = Start-ScriptServidor $script $parametros (Join-Path $Pasta "qualificacao-$Rotulo-$id.out")
         $estado = Wait-Passo $p @($Pasta) 25
-        $notas += "qualificação ${id}: rc=$($p.ExitCode) (qualify-b12973-$id-32k.json em qualificacao-b12973)"
+        $notas += "qualificação ${id}: rc=$($p.ExitCode) (qualify-$Rotulo-$id-32k.json em qualificacao-$Rotulo)"
         Write-Log "  qualificação ${id}: $estado, rc=$($p.ExitCode)"
         if ($estado -ne 'ok') { $estadoFinal = $estado; break }
         if ($p.ExitCode -ne 0) { $estadoFinal = 'falhou' }
@@ -1511,12 +1608,12 @@ foreach ($pedido in ($Pedidos -split ',')) {
 [IO.File]::WriteAllText($Saida, (ConvertTo-Json -InputObject @($out) -Depth 6), [Text.UTF8Encoding]::new($false))
 '@
 
-function New-ComandosElenco([string[]]$Pedidos, [string]$Rotulo) {
+function New-ComandosElenco([string[]]$Pedidos, [string]$Rotulo, [string]$Manifesto = $ManifestElenco) {
     $ps = Join-Path $Pasta 'comandos-elenco.ps1'
     Write-Texto $ps $ComandosTexto
     $saida = Join-Path $Pasta "comandos-$Rotulo.json"
     $script = Join-Path $ScriptsElenco 'Test-V2ProfileContracts.ps1'
-    $argumentos = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $ps, '-Script', $script, '-Manifesto', $ManifestElenco,
+    $argumentos = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $ps, '-Script', $script, '-Manifesto', $Manifesto,
         '-Pedidos', ($Pedidos -join ','), '-Porta', [string]$PortaSonda, '-Saida', $saida)
     $p = Start-Process -FilePath 'powershell.exe' -ArgumentList $argumentos -WorkingDirectory $Pasta -PassThru -Wait -WindowStyle Hidden `
         -RedirectStandardOutput (Join-Path $Pasta "comandos-$Rotulo.out") -RedirectStandardError (Join-Path $Pasta "comandos-$Rotulo.out.err")
@@ -1559,12 +1656,12 @@ function Resumo-SondaElenco([string]$Json) {
 
 # Uma sonda do elenco (scripts\sondas-elenco.py, copiada para a pasta da noite): sobe cada perfil direto, com
 # os argumentos que o construtor do servidor gera para o degrau, e grava sonda-<rótulo>.json.
-function Step-SondaElenco([string]$Modo, [string[]]$Pedidos, [string]$Rotulo, [int]$Minutos) {
+function Step-SondaElenco([string]$Modo, [string[]]$Pedidos, [string]$Rotulo, [int]$Minutos, [string]$Manifesto = $ManifestElenco) {
     $py = Join-Path $Pasta 'sondas-elenco.py'
     if (-not (Test-Path -LiteralPath $py)) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'sondas-elenco.py') -Destination $py -Force }
-    $comandos = New-ComandosElenco $Pedidos $Rotulo
+    $comandos = New-ComandosElenco $Pedidos $Rotulo $Manifesto
     $json = Join-Path $Pasta "sonda-$Rotulo.json"
-    $argumentos = @('-B', $py, $Kit, $comandos, $Modo, $json, (Join-Path $ScriptsElenco 'eval'), $ManifestElenco)
+    $argumentos = @('-B', $py, $Kit, $comandos, $Modo, $json, (Join-Path $ScriptsElenco 'eval'), $Manifesto)
     $p = Start-Filho 'python.exe' $argumentos $Kit (Join-Path $Pasta "sonda-$Rotulo.out") 'BelowNormal'
     $estado = Wait-Passo $p @($Pasta) $Minutos
     $nota = Resumo-SondaElenco $json
@@ -1640,6 +1737,53 @@ $Catalogo = @(
         Desc = 'O 1M experimental do Gemma (YaRN 4 sobre a janela de treino de 262.144, no b10225) serve 1M ou é cortado em 256k (llama.cpp #17459)? Sobe o degrau, lê /props e /slots e desce na hora; a sonda desce o servidor se a compartilhada passar de 1 GiB'
         Cmd = 'python -B sondas-elenco.py <kit> comandos-janela.json janela sonda-janela.json'
         Run = { Step-SondaElenco 'janela' @("${Gemma}@1024k") 'janela' 15 } },
+    @{ Id = 'runtime-mix'; Noite = 3; Min = 70; Gpu = $true; Modo = 'matar'; Edge = $false; Livre = $true; Runtime = 'mix'
+        Desc = 'O runtime único (09/12): o Gemma 12B QAT e o gpt-oss na mix b13042 (o b12973 oficial não enxerga a GPU), com os perfis do elenco numa cópia do manifesto: contratos e qualificação a 32k (chat, tools, literal_tools, json, retenção a 16k), para comparar com a G1 (Gemma 53,5 t/s, gpt-oss 31 t/s)'
+        Cmd = 'Test-V2ProfileContracts.ps1 e Invoke-V2ProfileQualification.ps1 (worktree do elenco) com o runtime da mix (manifest-mix\models.yaml)'
+        Run = { Step-RuntimeMix } },
+    @{ Id = 'runtime-atual'; Noite = 3; Min = 20; Gpu = $true; Modo = 'matar'; Edge = $false; Livre = $true; Runtime = 'gemma'
+        Desc = 'A mesma qualificação do runtime-mix (chat, tools, literal_tools, json e retenção a 16k, a 32k) nos runtimes de hoje: o Gemma no b10225 e o gpt-oss no b10549. Compara com a mix na mesma noite'
+        Cmd = 'Invoke-V2ProfileQualification.ps1 (worktree do elenco) com o runtime de cada perfil no manifesto do elenco'
+        Run = { Step-RuntimeAtual } },
+    @{ Id = 'janela-mix'; Noite = 3; Min = 15; Gpu = $true; Modo = 'registrar'; Edge = $false; Livre = $true; Runtime = 'mix'
+        Desc = 'O 1M do Gemma na mix b13042 (09/12): no b10225 ele é cortado em 262.144 (llama.cpp #17459). A mix tem a correção #28030, que conta o rope scaling no corte? Sobe o degrau com o perfil do elenco no runtime da mix, lê /props e /slots e desce na hora'
+        Cmd = 'python -B sondas-elenco.py <kit> comandos-janela-mix.json janela sonda-janela-mix.json (manifest-mix)'
+        Run = { Step-SondaElenco 'janela' @("${Gemma}@1024k") 'janela-mix' 15 (New-ManifestoRuntimeMix) } },
+    @{ Id = 'kit-paridade'; Noite = 3; Min = 40; Gpu = $true; Modo = 'registrar'; Edge = $false; Livre = $true; Runtime = 'qwen4-noite'
+        Desc = 'A saída a T=0 repete a si mesma? (09/12) Em 08/12 a saída com MTP divergiu da sem MTP depois de ~40 tokens. O q1 e o q3 a 32k com a divisão do elenco (24 e 30 camadas na CPU), sem e com MTP, duas cargas de cada e três pedidos iguais por carga'
+        Cmd = 'cd C:\IA\tmp\qwen4-contexto; python -B qwen4.py --grupos paridade'; Run = { Step-Kit 'paridade' 40 0 } },
+    @{ Id = 'kit-teto'; Noite = 3; Min = 12; Gpu = $true; Modo = 'registrar'; Edge = $false; Livre = $true; Runtime = 'gptoss'
+        Desc = 'Onde a placa começa a transbordar com o desktop em repouso (09/12, card S17 do servidor: o teto da admissão é 12,69 GiB, mas a placa já passou de 13,7 GiB sem transbordar). O gpt-oss a 128k com 2, 1 e 0 camadas de experts na CPU, cada uma só se a anterior coube'
+        Cmd = 'cd C:\IA\tmp\qwen4-contexto; python -B qwen4.py --grupos teto'; Run = { Step-Kit 'teto' 12 0 } },
+    @{ Id = 'kit-qualidade-mtp'; Noite = 3; Min = 60; Gpu = $true; Modo = 'registrar'; Edge = $false; Livre = $true; Runtime = 'qwen4-noite'
+        Desc = 'A qualidade do Qwen 4 com MTP (09/12): a paridade mostrou que o MTP muda a saída a T=0. As mesmas suítes do kit-qualidade (q3 14/16 e q1 13/16 sem MTP, em 08/12), com o MTP de profundidade 1'
+        Cmd = 'cd C:\IA\tmp\qwen4-contexto; python -B qwen4.py --grupos qualidade-mtp'; Run = { Step-Kit 'qualidade-mtp' 60 0 } },
+    @{ Id = 'kit-dedicado'; Noite = 3; Min = 28; Gpu = $true; Modo = 'registrar'; Edge = $false; Livre = $true; Runtime = 'qwen4-noite'
+        Desc = 'Perfis "dedicados" (09/12, card S12): o teto real da placa passou de 14,3 GiB. Com o desktop em repouso, o Qwen 4 a 128k com menos experts na CPU (q1: 12 e 0; q3: 20 e 14) e o gpt-oss a 32k com todos na GPU. Só a carga e a velocidade curta'
+        Cmd = 'cd C:\IA\tmp\qwen4-contexto; python -B qwen4.py --grupos dedicado'; Run = { Step-Kit 'dedicado' 28 0 } },
+    @{ Id = 'kit-oss-mix'; Noite = 3; Min = 30; Gpu = $true; Modo = 'registrar'; Edge = $false; Livre = $true; Runtime = 'mix'
+        Desc = 'O gpt-oss a 256k na mix b13042 (09/12), só com o YaRN 64 e sem o --override-kv: a correção #28030 conta o rope scaling no corte? Se sim, o degrau de 256k sai sem campo novo no manifesto. KV q4_0 e 10 camadas na CPU, e a retenção com ~230 mil tokens'
+        Cmd = 'cd C:\IA\tmp\qwen4-contexto; python -B qwen4.py --grupos oss-mix'; Run = { Step-Kit 'oss-mix' 30 0 } },
+    @{ Id = 'kit-controle'; Noite = 3; Min = 12; Gpu = $true; Modo = 'registrar'; Edge = $false; Livre = $true; Runtime = 'gemma'
+        Desc = 'O "Pular o raciocínio" direto no llama-server (09/12, card S16): o Gemma a 32k na mix e no b10225, com o formato do Llama Chat (reasoning_control no chat e o reasoning_end na rota de controle). Também o controle sem pedir e com um id errado'
+        Cmd = 'cd C:\IA\tmp\qwen4-contexto; python -B qwen4.py --grupos controle'; Run = { Step-Kit 'controle' 12 0 } },
+    @{ Id = 'contratos-propostas'; Noite = 3; Min = 40; Gpu = $true; Modo = 'matar'; Edge = $false; Livre = $true; Runtime = 'mix'
+        Desc = 'Os contratos dos degraus que a noite 3 propõe (09/12), numa cópia do manifesto do elenco com o Gemma e o gpt-oss na mix: o Gemma a 512k (YaRN 2, no lugar do 1024k) e o gpt-oss a 256k experimental (YaRN 64, KV q4_0, 10 camadas na CPU)'
+        Cmd = 'Test-V2ProfileContracts.ps1 (worktree do elenco) -ManifestPath manifest-propostas\models.yaml: gemma@512k e gptoss@256k'
+        Run = { Step-ContratosPropostas } },
+    @{ Id = 'sonda-esforco-q1'; Noite = 3; Min = 25; Gpu = $true; Modo = 'matar'; Edge = $false; Livre = $true; Runtime = 'qwen4-noite'
+        Desc = 'Os níveis de esforço no Qwen 4 IQ1_M a 32k (09/12; a sonda-esforco só rodou o IQ3_XXS), com o mesmo problema de duas contas'
+        Cmd = 'python -B sondas-elenco.py <kit> comandos-esforco-q1.json esforco sonda-esforco-q1.json'
+        Run = { Step-SondaElenco 'esforco' @("${Q1}@32k") 'esforco-q1' 25 } },
+    @{ Id = 'kit-autoridade'; Noite = 3; Min = 8; Gpu = $true; Modo = 'registrar'; Edge = $false; Livre = $true; Runtime = 'gptoss'
+        Desc = 'A mensagem developer chega ao gpt-oss? (09/12; a sonda-ferramentas deu 8/9 no developer_role) O pedido do contrato separado (system + developer) e como o edge entrega (uma system só), três vezes cada, no b10549 e na mix'
+        Cmd = 'cd C:\IA\tmp\qwen4-contexto; python -B qwen4.py --grupos autoridade'; Run = { Step-Kit 'autoridade' 8 0 } },
+    @{ Id = 'kit-cheio-extra'; Noite = 3; Min = 70; Gpu = $true; Modo = 'registrar'; Edge = $false; Livre = $true; Runtime = 'mix'
+        Desc = 'A retenção com a janela cheia onde ainda não foi medida (09/12), na mix: o degrau de 256k do Gemma (~230 mil tokens; a G1 foi até 128k) e os perfis "dedicados" a 128k (~115 mil tokens), o IQ1_M e o gpt-oss com todos os experts na GPU'
+        Cmd = 'cd C:\IA\tmp\qwen4-contexto; python -B qwen4.py --grupos cheio-extra'; Run = { Step-Kit 'cheio-extra' 70 0 } },
+    @{ Id = 'kit-gemma1m'; Noite = 3; Min = 180; Gpu = $true; Modo = 'registrar'; Edge = $false; Livre = $true; ComAte = $true; Runtime = 'mix'
+        Desc = 'O 1M experimental do Gemma 12B QAT na mix b13042 (09/12): no b10225 ele é cortado em 256k, e a mix serve o 1M inteiro. Primeiro só a carga (a VRAM do degrau, estimada em 13,05 GiB); se couber, a retenção com ~940 mil tokens (12 sondas e o segundo turno). Depois, um degrau de 512k (YaRN com fator 2): a carga e a retenção com ~470 mil tokens'
+        Cmd = 'cd C:\IA\tmp\qwen4-contexto; python -B qwen4.py --grupos gemma1m --ate <HH:mm>'; Run = { Step-Kit 'gemma1m' 180 0 } },
     @{ Id = 'ao-vivo-qwen4'; Noite = 3; Min = 100; Gpu = $true; Modo = 'matar'; Edge = $true; Deploy = $true; Runtime = 'qwen4'
         Desc = 'App com o Qwen 4 IQ3_XXS: chat, chat-longo, os 3 motores, memória, permissões, projeto (esforço, degraus 512k/1M, anel). Pede o deploy do elenco'
         Cmd = "desktop-ao-vivo.exe ...  IA_SH_LIVE_AGENT_MODEL=$Q3 IA_SH_LIVE_CHAT_MODEL=$Q3 IA_SH_LIVE_STEPS=<todos menos chat-recusa>"

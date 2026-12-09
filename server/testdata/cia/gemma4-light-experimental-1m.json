@@ -22,12 +22,12 @@
         "admissible": true
       },
       {
-        "name": "1024k",
-        "tokens": 1048576,
+        "name": "512k",
+        "tokens": 524288,
         "max_output_tokens": 8192,
-        "compact_threshold_tokens": 1015808,
+        "compact_threshold_tokens": 507904,
         "experimental": true,
-        "admissible": false
+        "admissible": true
       }
     ]
   },

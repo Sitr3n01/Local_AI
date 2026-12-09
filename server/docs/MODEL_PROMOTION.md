@@ -14,6 +14,64 @@ Every candidate records:
 
 Missing resource values or untested capabilities remain `null`/`false`; they must not be inferred from a model card.
 
+## Roster changes from the night of 2026-12-09
+
+The validation night of the definitive roster (below) ran outside the edge, on
+`llama-server` directly with the router's own arguments, because the roster
+deployment needs an elevated shell. The project owner approved its proposals;
+this change applies them. Evidence: the app's
+[`RESULTADOS-FASE-3.md`](../../app/docs/RESULTADOS-FASE-3.md), section "Noite 3".
+
+- **One runtime for the three models.** Gemma and gpt-oss move to
+  `amd-rocm-b13042-mix`, where the Qwen 4 already runs. On the same night and
+  machine, the mix matched the old runtimes in every suite, in 16k retention
+  (12/12) and in memory (within 60 MiB), and was faster: Gemma prefill 1,865 →
+  2,342 t/s and decode 58.8 → 65.5 t/s at 16k occupancy; gpt-oss 2,471 → 2,740
+  and 75.1 → 80.6. It serves a window above the trained context without capping
+  (the b10225 capped Gemma's 1024k tier at 262,144, llama.cpp #17459), so the
+  gpt-oss 256k tier needs no `--override-kv`. A runtime change returns an artifact
+  to `candidate`, so **Gemma is `candidate` again** until the live app run through
+  the edge repeats on the deployed runtime.
+- **Gemma tiers.** The 1024k tier is gone: the old runtime served 262,144 of it,
+  and on the mix its load alone reached 13.8 GiB in the process and paged 1.65 GiB
+  into shared memory. A 512k experimental tier (YaRN factor 2 over 262,144)
+  replaces it: retention 12/12 with 469,951 tokens, `contract_pass` with 524,288
+  served. A second run with the profile's own arguments (the 4 GiB host prompt
+  cache, cached idle slots, context shift, `n_predict` 20480) repeated 12/12 and
+  measured the envelope the tier declares: 10.57 GiB process VRAM, 12.18 GiB
+  commit, and 8.15 GiB private bytes as `peak_ram_gib`, above the working set
+  (2.53 GiB) even with the prompt cache full. It is `measured`, so the catalog
+  offers it as an admissible experimental window.
+- **gpt-oss tiers.** The 32k peak is 10.14 GiB, not 9.29: the 2026-12-03 figure was
+  taken after about 1 GiB had paged into shared memory. The 128k tier keeps 8
+  expert layers on the CPU, not 7 (retention 12/12 with 114,917 tokens, 9.94 GiB).
+  A new experimental 256k tier uses YaRN 64 over 4,096, KV q4_0 and 10 expert
+  layers on the CPU: retention 11/12 with 229,829 tokens, `contract_pass` with
+  262,144 served, 9.83 GiB. With the file's own YaRN (factor 32) the model produced
+  incoherent reasoning at that depth and never answered.
+- **`vision`** for Gemma and both Qwen 4 files: `contract_pass` with the image
+  check at 32k, with the projector declared. `mmproj` is per model, not per tier,
+  so the projector sits on the GPU only for the IQ3_XXS (its largest tier is 512k);
+  on the IQ1_M it stays in host memory (`offload: false`), because on the GPU
+  (+1.33 GiB, measured at 32k on 2026-12-08) its 1M tier could not fit. Gemma's
+  stays in host memory, as chosen from the 2026-12-08 measurements (about 0.5 GiB
+  less on the GPU). The IQ3_XXS tiers add the 1.33 GiB to their measured peaks and
+  are `estimated` until measured with the projector loaded.
+- **`structured_output`** for the four profiles: `response_format` `json_schema`
+  (strict) and `json_object` both passed against each `llama-server`.
+- **Still false:** `function_calling` for the Qwen 4 and gpt-oss. Directly on
+  `llama-server`, `edge_contract.py` gave 9/9 on both Qwen 4 files and 8/9 on
+  gpt-oss, whose only failure, `developer_role`, comes from its GGUF template (it
+  keeps only `messages[0]` as instructions) and disappears when the system and
+  developer messages arrive coalesced, as `normalizeChatAuthorityMessages` sends
+  them (6 of 6). The flag still needs the round trip through
+  `internal/edge/namespace.go`, after the deployment.
+- **Not in this change:** the Qwen 4 MTP (`spec_decoding`; about 35% faster
+  decode with the same suites, +0.8 GiB, but the field is per model and was not
+  measured at the long tiers), the admission ceiling (`usable_vram_mib`: the
+  adapter held 14.3 GiB with a quiet desktop, still to be measured with a busy
+  one), and "dedicated" expert placements.
+
 ## Definitive roster (2026-12-08)
 
 The project owner fixed the product roster to the Gemma 4 12B QAT, the Qwen 4
