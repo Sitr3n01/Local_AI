@@ -1,0 +1,103 @@
+<!doctype html>
+<!--
+  Fonte da imagem de prévia social do Local_AI (1280×640).
+  Gera o PNG com o Edge sem janela (veja gerar.ps1 nesta pasta).
+  As capturas vêm do repositório: app/docs/images/agent-permission-dark.png e
+  server/docs/images/monitor-overview.png. Os caminhos dos dois url() valem para esta
+  pasta (docs/images, na raiz do repositório); se o arquivo mudar de lugar, ajuste-os.
+  Os números têm evidência no README (seção "Results at a glance").
+  É esta imagem que vai em Settings → General → Social preview, no GitHub.
+-->
+<html lang="en">
+<meta charset="utf-8">
+<title>Local AI: social preview</title>
+<style>
+  :root {
+    --bg: #0b0f12;
+    --panel: #12181d;
+    --line: #26303a;
+    --text: #e8edf2;
+    --muted: #9aa7b3;
+    --accent: #34d399;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1280px; height: 640px; overflow: hidden; }
+  body {
+    position: relative;
+    background:
+      radial-gradient(900px 520px at 95% 10%, rgba(52, 211, 153, 0.10), transparent 60%),
+      radial-gradient(700px 500px at 0% 100%, rgba(52, 211, 153, 0.05), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  }
+
+  .left { position: absolute; left: 72px; top: 60px; width: 556px; }
+  .url { font: 500 20px 'Cascadia Mono', Consolas, monospace; color: var(--muted); letter-spacing: 0.2px; }
+  .url b { color: var(--accent); font-weight: 600; }
+  h1 { margin-top: 14px; font-size: 76px; font-weight: 700; letter-spacing: -1.5px; line-height: 1; }
+  .lead { margin-top: 18px; font-size: 25px; line-height: 1.36; color: #c9d3dc; font-weight: 400; }
+
+  .stats { position: absolute; left: 72px; top: 330px; display: flex; gap: 14px; }
+  .stat {
+    width: 176px; height: 116px; padding: 16px 16px 0;
+    background: rgba(18, 24, 29, 0.92); border: 1px solid var(--line); border-radius: 14px;
+  }
+  .stat .n { font-size: 31px; font-weight: 700; letter-spacing: -0.5px; }
+  .stat .n small { font-size: 17px; font-weight: 500; color: var(--muted); margin-left: 3px; }
+  .stat .t { margin-top: 6px; font-size: 14.5px; line-height: 1.3; color: var(--muted); }
+
+  .chips { position: absolute; left: 72px; top: 548px; display: flex; gap: 10px; }
+  .chip {
+    height: 38px; padding: 0 15px; display: flex; align-items: center;
+    border: 1px solid var(--line); border-radius: 19px; background: rgba(18, 24, 29, 0.9);
+    font-size: 17px; color: #d5dde4;
+  }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #062417; font-weight: 600; }
+
+  /* O app no modo agente, recortado no pedido de permissão (escala 0,57). */
+  .app {
+    position: absolute; left: 690px; top: 56px; width: 640px; height: 528px;
+    border: 1px solid #2c343c; border-radius: 16px; overflow: hidden;
+    background: #1b1b1b url('../../app/docs/images/agent-permission-dark.png') no-repeat;
+    background-size: 913px auto;
+    background-position: -251px -68px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.02);
+  }
+
+  /* O cartão de RAM do monitor, com a admissão ("admite"), por cima (escala 0,441). */
+  .ram {
+    position: absolute; left: 648px; top: 176px; width: 250px; height: 157px;
+    border-radius: 14px; overflow: hidden;
+    background: #12181d url('../../server/docs/images/monitor-overview.png') no-repeat;
+    background-size: 1094px auto;
+    background-position: -818px -458px;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6), 0 0 0 1px #2c343c;
+  }
+</style>
+
+<div class="left">
+  <div class="url">github.com/<b>Sitr3n01</b>/Local_AI</div>
+  <h1>Local AI</h1>
+  <p class="lead">A loopback-only inference server and a desktop app: local models, coding agents and a memory they read only with your consent.</p>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="n">18.2<small>ms</small></div><div class="t">p95 edge overhead against a 50 ms gate</div></div>
+  <div class="stat"><div class="n">12/12</div><div class="t">fact recall up to 1M tokens of context</div></div>
+  <div class="stat"><div class="n">0</div><div class="t">security failures in the live agent round</div></div>
+</div>
+
+<div class="chips">
+  <span class="chip on">Go</span>
+  <span class="chip">Rust</span>
+  <span class="chip">Tauri</span>
+  <span class="chip">llama.cpp</span>
+  <span class="chip">MCP</span>
+  <span class="chip">ACP</span>
+  <span class="chip">Windows</span>
+</div>
+
+<div class="app" role="img" aria-label="The app in agent mode asking permission to run cargo test --workspace"></div>
+<div class="ram" role="img" aria-label="The monitor's RAM card, with the admission badge"></div>
+</html>
