@@ -925,16 +925,24 @@ impl Backend for RealBackend {
     }
 
     async fn permission_answer(&self, answer: PermissionAnswer) -> Result<(), String> {
-        // Pedido que já expirou: o motor já recebeu "recusado"; não há o que fazer.
-        self.inner
+        // Pedido que já expirou: o motor já recebeu "recusado"; a interface precisa saber.
+        if self
+            .inner
             .permissions
-            .resolve(&answer.request_id, answer.decision);
-        Ok(())
+            .resolve(&answer.request_id, answer.decision)
+        {
+            Ok(())
+        } else {
+            Err("Esse pedido já tinha vencido: o motor recebeu a recusa.".into())
+        }
     }
 
     async fn memory_grant_answer(&self, answer: MemoryGrantAnswer) -> Result<(), String> {
-        self.inner.grants.answer(answer);
-        Ok(())
+        if self.inner.grants.answer(answer) {
+            Ok(())
+        } else {
+            Err("Esse pedido já tinha vencido: a leitura foi negada.".into())
+        }
     }
 
     async fn memory_list(&self) -> Result<Vec<MemoryNote>, String> {
@@ -1084,12 +1092,16 @@ impl Backend for RealBackend {
         for cancel in lock(&inner.runs).values() {
             cancel.notify_one();
         }
-        inner.close_agents().await;
+        // Sessões travadas não seguram a saída do app: passado o prazo, o app sai assim mesmo.
+        let _ = tokio::time::timeout(SHUTDOWN_LIMIT, inner.close_agents()).await;
         if let Some(task) = lock(&inner.broker_task).take() {
             task.abort();
         }
     }
 }
+
+/// O máximo que a saída do app espera as sessões de agente fecharem.
+const SHUTDOWN_LIMIT: Duration = Duration::from_secs(10);
 
 /// Mantém a rodada na tabela (para `chat_cancel`) enquanto ela existe.
 struct RunGuard<'a> {

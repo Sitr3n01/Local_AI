@@ -155,7 +155,10 @@
       <iframe id="llama-frame" title="Chat" allow="clipboard-write" referrerpolicy="no-referrer"></iframe>
       <div class="llama-loading" id="llama-loading" role="status">
         <p id="llama-loading-text">Abrindo o chat…</p>
-        <button type="button" class="pg-btn" id="llama-use-custom" hidden>Usar a interface personalizada</button>
+        <div class="llama-loading__actions">
+          <button type="button" class="pg-btn" id="llama-retry" hidden>Tentar de novo</button>
+          <button type="button" class="pg-btn" id="llama-use-custom" hidden>Usar a interface personalizada</button>
+        </div>
       </div>
     </section>
     <div class="conversation-footer" id="conversation-footer" hidden>

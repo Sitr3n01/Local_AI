@@ -940,6 +940,7 @@ impl Backend for DemoBackend {
                 detail: detail.into(),
                 agent_only,
                 fix: None,
+                missing: Vec::new(),
             };
         let workdir = self
             .settings
@@ -969,6 +970,7 @@ impl Backend for DemoBackend {
         };
         if !installed {
             engines.fix = Some(DiagnosticFix::InstallEngines);
+            engines.missing = vec!["Claude".into(), "Codex".into()];
         }
         let folder = if workdir.trim().is_empty() {
             item(

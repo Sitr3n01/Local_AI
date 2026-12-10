@@ -2,12 +2,47 @@
 
 Formato livre, do mais novo para o mais antigo. Datas em dia/mês de 2026.
 
-## Não publicado: modelos no agente (10/12)
+## 1.2.0 (10/12)
+
+O primeiro uso de verdade pediu rodadas de correção: o chat, o agente, a barra lateral, as configurações, o servidor e os menus. A última foi a verificação de lançamento, com as notas em `docs/historico/RESULTADOS-LANCAMENTO-20261210.md`.
+
+### A rodada de estabilização
+
+Pedido do dono, a partir de uma auditoria externa de oito pontos, com a validação no app nativo (Tauri e WebView2). As notas estão em `docs/historico/RESULTADOS-LANCAMENTO-20261210.md`.
+
+- **Um pedido de permissão ou de memória só diz "Permitido" depois que o backend aceita.** A resposta a um pedido que já tinha vencido volta como erro ("Esse pedido já tinha vencido: o motor recebeu a recusa."). Antes, a interface dizia "Permitido" com o motor já recusado.
+- **O "desenhado" do Llama Chat não encerra mais a espera sem o "pronto":** se o aperto de mão não vier, o chat ainda oferece a saída.
+- **Com a janela na bandeja, a página fica escondida de verdade.** O app desliga a visibilidade do WebView2 junto com a da janela (`main_window.rs`). Escondida só a janela, o WebView2 deixava a página "visível", e as consultas ao servidor seguiam a cada 3 s. Agora elas param, e o WebView2 reduz o trabalho até a janela voltar.
+- **O Ctrl+, dentro do Llama Chat abre as configurações do app** (Geral), não o diálogo "Settings" do próprio Llama Chat.
+- **"Tentar de novo" quando o Llama Chat não responde,** ao lado de "Usar a interface personalizada". Antes, só reabrindo o app.
+- **A faixa sob a caixa de texto do Llama Chat tem a cor do fundo:** a conversa rolada não aparece mais por baixo dela.
+
+### A verificação de lançamento
+
+- **Numa instalação nova, o Enter envia no Llama Chat.** Sem a preferência gravada, o b12973 desliga o envio com Enter quando inicia numa página estreita, como o Llama Chat carregado escondido na abertura. O aviso do app ("Enviar mensagem com: Enter") só gravava quando o valor mudava e podia chegar antes disso. Agora o app grava a escolha sempre (`ia-sh/estado.js`). O problema vinha de antes desta versão.
+- **Sem modelos, o menu de modelos diz por quê** ("Servidor desligado", "Sem modelos disponíveis") e não quebra mais com as setas do teclado.
+- **No Agente, sem nenhum modelo com ferramentas,** o botão diz "Nenhum modelo com ferramentas" e o envio recusa antes de mandar, com o motivo. Antes ele escolhia um modelo que não rodava.
+- **O submenu Motor marca os motores que não rodam** ("não instalado · veja Modelos e agentes"), pelo diagnóstico, que agora manda a lista (`missing`) no item dos motores. Um motor só em outra versão continua usável.
+- **Um pedido de permissão ou de memória com a janela na bandeja** mostra a janela, sem tirar o foco de outro programa, e pisca na barra de tarefas. Antes ele ficava invisível até vencer o prazo e ser negado.
+- **A saída do app não espera uma sessão de agente travada:** as sessões fecham juntas, em 10 s no máximo.
+- **Uma segunda abertura do app não abre os bancos da primeira:** o backend nasce depois da checagem de instância única.
+- **Sem o WebView2 ou sem a pasta do usuário,** o app mostra uma mensagem em vez de fechar calado.
+- **Os erros de rede em português,** sem o texto cru da biblioteca: "o servidor demorou demais para responder", "a resposta chegou incompleta ou ilegível", "a conexão falhou".
+- **Uma lista de modelos que falha avisa uma vez,** não a cada 3 s.
+- **Com a janela escondida, o app para de consultar o servidor** a cada 2 e 3 s, e consulta de novo quando ela aparece. No WebView2, isso só passou a valer com a rodada de estabilização (acima).
+- **A bandeja segue o "Reduzir movimento"** do app e diz "teste" ou "estável" no lugar de "canary" ou "final". Um motivo que o app não conhece aparece como "motivo desconhecido", com o código na dica. Ociosa, ela diz "Nenhum modelo carregado", como o painel.
+- **"Pesquisa na web" some com a interface personalizada,** que não a tem.
+- **Ajustes por modelo:** um "Automático (até 256k)" só, no lugar de "Padrão (automático)" e "Automático", que faziam a mesma coisa.
+- **Textos:** a página de um projeto sem conversas não cita mais o "+" que saiu em 05/12, "Nenhum modelo disponível" diz como iniciar o servidor, e a inicial do nome não quebra um emoji.
+- **O instalador leva as licenças** do Llama Chat (llama.cpp, MIT) e do Marked, na pasta `licencas`, e diz o editor (Sitr3n01).
+- **Os guias** não citam mais "Configurações → Preferências": agora é Geral.
+
+### Os modelos no agente
 
 - **No Agente, um modelo sem ferramentas no servidor aparece desativado,** com "Ainda sem ferramentas no servidor". O servidor recusa os pedidos dos motores para um modelo sem `function_calling`: escolhê-lo dava erro a cada mensagem. Hoje só o Gemma 4 12B QAT tem as ferramentas ligadas. O gpt-oss 20B e os dois Qwen 4 esperam a qualificação da rodada com GPU. Quando o servidor ligar as ferramentas de um modelo, ele fica disponível sozinho, sem mudar o app.
 - **O Gemma 4 12B Uncensored entra no agente, a pedido do dono,** pela mesma regra: até a sonda de ferramentas passar e o servidor ligar o `function_calling` dele, aparece desativado. Uma regra só para esse arquivo; outra variante sem censura continua só no chat.
 
-## Não publicado: imagens, ajustes e título no Llama Chat (10/12)
+### O que o teste da build achou
 
 Achados do dono testando a build das três rodadas.
 
@@ -22,7 +57,7 @@ Achados do dono testando a build das três rodadas.
 - **O menu de modelos mostra o nome curto** ("Gemma 4 12B QAT", não "Gemma 4 12B QAT | UD-Q4_K_XL | 256k context"), o mesmo das telas do servidor, da bandeja e do Llama Chat. Os dois Qwen 4 35B ficam "· IQ3" e "· IQ1". O A33 dizia isso, mas no app real o nome inteiro do servidor vencia o corte.
 - **O menu da conversa cabe em português:** a seta de "Mover para um grupo" saía da borda do menu de 192 px fixos. Os menus dessa largura agora crescem até caber o texto.
 
-## Não publicado: servidor, bandeja, conversa e menus (10/12)
+### O resto do app
 
 A terceira rodada do pedido do dono: o resto do app, com o mesmo rigor. As notas de cada ponto estão em `docs/historico/RESULTADOS-RESTO-20261210.md`.
 
@@ -42,7 +77,7 @@ A terceira rodada do pedido do dono: o resto do app, com o mesmo rigor. As notas
 - **Avisos em fila**, com a duração pelo tamanho do texto. "Clique" no lugar de "toque".
 - **Saiu o código morto:** o seletor de modo escondido desde 05/12 e as regras `[hidden]` locais.
 
-## Não publicado: chat, agente, barra lateral e modelos (10/12)
+### O chat, o agente e a barra lateral
 
 Pedido do dono, depois das configurações, com os mesmos objetivos. As notas de cada ponto estão em `docs/historico/RESULTADOS-CHAT-AGENTE-20261210.md`.
 
@@ -59,7 +94,7 @@ Pedido do dono, depois das configurações, com os mesmos objetivos. As notas de
 - **O tema do Llama Chat** não fica mais no antigo quando ele aparece pela primeira vez depois de carregar escondido.
 - **O Ctrl+K começa uma conversa nova também dentro do Llama Chat** (ele usava o atalho para a busca).
 
-## Não publicado: configurações sem redundância (10/12)
+### As configurações
 
 Pedido do dono: conta, personalização e memória estavam redundantes e confusas. O plano, a pesquisa e a nota de cada ponto estão em `docs/historico/RESULTADOS-CONFIGURACOES-20261210.md`.
 

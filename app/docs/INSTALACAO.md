@@ -30,7 +30,7 @@ Na pasta `app/` do repositório, num PowerShell:
 A instalação atual vira a "anterior" (a pasta de destino com o sufixo `.anterior`, ao lado), então rodar de novo desfaz a volta. O script guarda só uma versão anterior. Os dados do app não voltam junto: se uma versão migrou o banco de conversas, a anterior pode não abri-lo.
 
 ## Abrir com o Windows e iniciar o servidor junto
-Em Configurações → Preferências:
+Em Configurações → Geral:
 
 - **Abrir o Local AI com o Windows:** grava o app na chave `Run` do seu usuário, com `--bandeja`. Ele sobe no logon só com o ícone perto do relógio, sem abrir a janela. Também desabilita a entrada de inicialização do servidor (`cia-tray`), para não haver duas. Desligar a opção tira a entrada e devolve a do servidor; o desinstalador faz o mesmo (`local-ai.exe --desinstalar`).
 - **Iniciar o servidor junto** (ligada por padrão): quando o app abre, ele sobe o servidor se estiver instalado e parado. Nenhum modelo carrega: o modelo carrega na primeira mensagem ou pela bandeja.

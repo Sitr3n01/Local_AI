@@ -2,9 +2,16 @@
   "$schema": "https://schema.tauri.app/config/2",
   "bundle": {
     "active": true,
+    "publisher": "Sitr3n01",
+    "copyright": "Copyright 2026 Sitr3n01",
+    "shortDescription": "Modelos de IA locais no Windows: chat, agentes de código e memória pessoal, sem mandar seus dados para fora do computador.",
     "targets": ["nsis"],
     "icon": ["icons/icon.png", "icons/icon.ico"],
     "externalBin": ["binaries/central-mcp"],
+    "resources": {
+      "llama-chat/LICENSE": "licencas/llama.cpp-webui-LICENSE.txt",
+      "ui/vendor/marked-LICENSE.txt": "licencas/marked-LICENSE.txt"
+    },
     "windows": {
       "nsis": {
         "installMode": "currentUser",

@@ -172,6 +172,12 @@
       event.preventDefault(); event.stopImmediatePropagation();
       newConversation();
     }, true);
+    // Ctrl+, abre as configurações do app, não os ajustes do próprio Llama Chat (mesma regra).
+    window.addEventListener("keydown", event => {
+      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.key !== ",") return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      tellApp({ tipo: "configuracoes", pagina: "geral" });
+    }, true);
   }
   async function applySidebar(expanded) {
     if (settingsOnly) return;
@@ -508,7 +514,7 @@
       if (group.nextElementSibling !== footer) group.after(footer);
     }
     if (!footer) return;
-    const initial = profileName.charAt(0).toLocaleUpperCase("pt-BR") || "U";
+    const initial = ([...profileName][0] || "").toLocaleUpperCase("pt-BR") || "U";
     const avatar = footer.querySelector("[data-ia-sh-avatar]");
     const name = footer.querySelector("[data-ia-sh-nome]");
     if (avatar.textContent !== initial) avatar.textContent = initial;

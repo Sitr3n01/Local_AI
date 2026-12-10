@@ -38,7 +38,8 @@ pub enum EdgeError {
     /// Resposta que não segue o formato esperado.
     #[error("Resposta inesperada do servidor local: {0}")]
     Protocol(String),
-    /// Qualquer outra falha de rede.
+    /// Qualquer outra falha de rede; o texto é uma frase curta em português (veja
+    /// [`network_reason`]), nunca a mensagem crua do `reqwest`.
     #[error("Falha de rede ao falar com o servidor local: {0}")]
     Network(String),
 }
@@ -117,8 +118,21 @@ impl From<reqwest::Error> for EdgeError {
         if e.is_connect() {
             EdgeError::NotRunning
         } else {
-            EdgeError::Network(e.without_url().to_string())
+            EdgeError::Network(network_reason(&e).to_owned())
         }
+    }
+}
+
+/// A causa de uma falha de rede em poucas palavras, em português.
+fn network_reason(e: &reqwest::Error) -> &'static str {
+    if e.is_timeout() {
+        "o servidor demorou demais para responder."
+    } else if e.is_decode() || e.is_body() {
+        "a resposta chegou incompleta ou ilegível."
+    } else if e.is_request() || e.is_builder() {
+        "não foi possível enviar o pedido."
+    } else {
+        "a conexão falhou."
     }
 }
 
@@ -141,6 +155,28 @@ pub(crate) fn excerpt(body: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn network_errors_are_short_portuguese_phrases() {
+        // Corpo que promete mais bytes do que entrega: o erro é de leitura do corpo.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            use tokio::io::{AsyncReadExt, AsyncWriteExt};
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let _ = socket.read(&mut [0u8; 1024]).await;
+            let _ = socket
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 50\r\n\r\nabc")
+                .await;
+        });
+        let response = reqwest::get(format!("http://127.0.0.1:{port}/"))
+            .await
+            .unwrap();
+        let err: EdgeError = response.bytes().await.unwrap_err().into();
+        let text = err.to_string();
+        assert!(text.contains("incompleta ou ilegível"), "{text}");
+        assert!(!text.contains("error decoding"), "{text}");
+    }
 
     #[test]
     fn a_capacity_refusal_keeps_the_edge_text() {

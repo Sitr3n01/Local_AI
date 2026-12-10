@@ -82,6 +82,10 @@ pub struct DiagnosticItem {
     /// O conserto que a interface oferece, quando há um.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fix: Option<DiagnosticFix>,
+    /// Só no item dos motores: os que não rodam ("OpenCode", "Claude", "Codex"), que o submenu
+    /// Motor desativa. Um motor só em outra versão ainda roda e não entra.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub missing: Vec<String>,
 }
 
 /// O conserto de um item do diagnóstico.

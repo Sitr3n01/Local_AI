@@ -143,7 +143,7 @@
   let demoEnginesInstalled = false;
   async function demoDiagnostics() {
     const workdir = (await demoSettingsGet()).agentWorkdir;
-    const item = (id, label, ok, detail, agentOnly, fix) => ({ id, label, ok, detail, agentOnly, ...(fix ? { fix } : {}) });
+    const item = (id, label, ok, detail, agentOnly, fix, missing) => ({ id, label, ok, detail, agentOnly, ...(fix ? { fix } : {}), ...(missing ? { missing } : {}) });
     return [
       item("server", "Servidor de IA", true, "Instalado em C:\\IA\\local-ai-v2, ambiente canary, respondendo.", false),
       item("tasks", "Tarefas do Windows", true, "Roteador e edge registrados.", false),
@@ -153,7 +153,7 @@
       demoEnginesInstalled
         ? item("engines", "Motores do agente", true, "OpenCode 1.19.6, Claude 0.115.0, Codex 2.13.0, nas versões presas.", true)
         : item("engines", "Motores do agente", false,
-          "Faltam ou estão em outra versão: Claude 0.115.0; Codex 2.13.0. Instalar baixa as versões presas do npm.", true, { kind: "installEngines" }),
+          "Faltam ou estão em outra versão: Claude 0.115.0; Codex 2.13.0. Instalar baixa as versões presas do npm.", true, { kind: "installEngines" }, ["Claude", "Codex"]),
       item("bridge", "Ponte de memória", true, "central-mcp.exe ao lado do app.", true),
       workdir
         ? item("workdir", "Pasta de trabalho do agente", true, workdir + ".", true)

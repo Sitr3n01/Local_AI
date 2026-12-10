@@ -7,7 +7,7 @@ Comece por **Configurações → Modelos e agentes** no app: o diagnóstico no t
 | O que aparece | Por quê | O que fazer |
 |---|---|---|
 | **Servidor de IA: Não encontrado em C:\IA\local-ai-v2** | O servidor não está instalado lá | Instale ([Instalar](INSTALL.pt-BR.md#o-servidor)). Para outra pasta, defina `IA_SH_SERVER_ROOT` antes de abrir o app |
-| **Servidor desligado** no painel | As tarefas do roteador e do edge não estão rodando | Ícone da bandeja → **Iniciar o servidor**, ou ligue **Iniciar o servidor junto** em **Configurações → Preferências** |
+| **Servidor desligado** no painel | As tarefas do roteador e do edge não estão rodando | Ícone da bandeja → **Iniciar o servidor**, ou ligue **Iniciar o servidor junto** em **Configurações → Geral** |
 | **Não cabe agora** numa resposta | O degrau pede mais VRAM, RAM ou commit do que há livre agora; o servidor recusa em vez de transbordar para a memória compartilhada e deixar o PC todo lento | Feche o que ocupa a memória da GPU (navegador com aceleração de hardware, jogos, editores de vídeo) e tente de novo, ou use **Tentar com** um degrau menor |
 | **Na fila** por muito tempo | Outro cliente (Claude Desktop, Codex, outro chat) está com a única vaga de inferência | Espere, ou pare a outra rodada; a fila atende por ordem de chegada |
 | **Lendo o contexto** por minutos | Uma conversa ou um arquivo muito longo está sendo lido; centenas de milhares de tokens levam muitos minutos | Espere, ou aperte Esc e comece uma conversa mais curta |

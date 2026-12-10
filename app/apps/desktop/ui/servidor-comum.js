@@ -105,7 +105,8 @@ window.ServidorComum = (function () {
           detail: "pede " + one(c.requiredVramGiB) + " de " + one(c.deviceVramGiB) + " GiB: é o perfil, não o momento" };
       default: {
         const unavailable = String(model.reason || "").startsWith("artifact");
-        return { tone: "danger", tag: unavailable ? "Indisponível" : "Não cabe", text: reasons[model.reason] || model.reason || "", detail: "" };
+        const unknown = Boolean(model.reason) && !reasons[model.reason]; // o código cru vai no title, não no texto
+        return { tone: "danger", tag: unavailable ? "Indisponível" : "Não cabe", text: unknown ? "motivo desconhecido" : reasons[model.reason] || "", detail: "", raw: unknown ? model.reason : "" };
       }
     }
   }
@@ -208,7 +209,7 @@ window.ServidorComum = (function () {
       case "busy": return ["Em uso", "A vaga está com " + (view.queue.client || "outro app") + "."];
       default:
         if (active) return ["Pronto", active + " carregado."];
-        return ["Ocioso", tray ? "Nenhum modelo na memória. O primeiro pedido carrega um modelo."
+        return ["Ocioso", tray ? "Nenhum modelo carregado. O primeiro pedido carrega um."
           : "Nenhum modelo carregado. " + (selectedName ? "O " + selectedName : "O modelo escolhido") + " carrega no primeiro pedido."];
     }
   }

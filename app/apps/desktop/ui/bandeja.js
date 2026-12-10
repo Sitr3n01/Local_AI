@@ -49,6 +49,11 @@
   }
   applyTheme();
   systemDark.addEventListener("change", applyTheme);
+  // "Reduzir movimento" é do app (as configurações); a bandeja lê a mesma escolha
+  function applyMotion() {
+    Api.settingsGet().then(s => { document.documentElement.dataset.reduceMotion = String(Boolean(s && s.reduceMotion)); }).catch(() => {});
+  }
+  applyMotion();
   window.addEventListener("storage", event => { if (event.key === themeKey) applyTheme(); });
 
   /* ---- Leitura: só com a janela à vista ---- */
@@ -73,7 +78,7 @@
   }
   function stopPolling() { clearInterval(timer); timer = null; }
   function opened() {
-    applyTheme(); refreshClaude(false);
+    applyTheme(); applyMotion(); refreshClaude(false);
     // o que sobrou da visita anterior não vale: o aviso de uma ação que terminou com a janela
     // fechada aparece agora, uma vez; o resto (toast, erro antigo) some
     $("#tray-toast").hidden = true;
@@ -111,7 +116,7 @@
     const health = snapshot.health;
     if (health && !health.upstreamReady) return ["Servidor degradado", "O servidor responde, mas o roteador de modelos não."];
     if (health && !health.ready && health.capacityReason) return ["O modelo não cabe agora",
-      "Motivo: " + (ServidorComum.reasons[health.capacityReason] || health.capacityReason) + ". Feche programas que usam muita memória."];
+      "Motivo: " + (ServidorComum.reasons[health.capacityReason] || "motivo desconhecido") + ". Feche programas que usam muita memória."];
     if (health && !health.ready) return ["Servidor não está pronto", "O servidor ainda não aceita pedidos."];
     return ServidorComum.phaseText(snapshot, { tray: true });
   }
@@ -201,12 +206,15 @@
     if (known(snapshot.publicModel)) return snapshot.publicModel;
     return snapshot.models[0] ? snapshot.models[0].id : null;
   }
+  const environmentLabels = { canary: "teste", final: "estável" };
   const environmentNotes = { canary: "versão de teste", final: "versão estável" };
   function renderHero() {
     const [phase, detail] = phaseText();
     const phaseNode = $("#tray-phase");
     if (phaseNode.textContent !== phase) { phaseNode.textContent = phase; phaseNode.classList.remove("is-new"); void phaseNode.offsetWidth; phaseNode.classList.add("is-new"); }
     $("#tray-detail").textContent = detail;
+    const reason = snapshot && snapshot.health && snapshot.health.capacityReason;
+    $("#tray-detail").title = reason && !ServidorComum.reasons[reason] ? reason : ""; // o código cru de um motivo que o app não conhece
     // o selo do cabeçalho só fica quando acrescenta algo: se o cartão grande já diz o mesmo, sai
     const [pillText, tone] = pill();
     const repeated = Boolean(action) || phase.toLowerCase().includes(pillText.toLowerCase());
@@ -215,7 +223,7 @@
     $("#tray-status").dataset.tone = tone;
     const environment = snapshot && snapshot.health && snapshot.health.environment;
     $("#tray-env").hidden = !environment;
-    $("#tray-env").textContent = environment || "";
+    $("#tray-env").textContent = environmentLabels[environment] || environment || "";
     $("#tray-env").title = environment ? "Ambiente do servidor: " + environment + (environmentNotes[environment] ? " — " + environmentNotes[environment] : "") : "";
     const load = $("#tray-load");
     const measured = Boolean(snapshot && snapshot.phase === "loading" && isNum(snapshot.loadProgress));

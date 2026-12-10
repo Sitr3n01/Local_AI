@@ -80,6 +80,7 @@
   }
   function show(next) {
     items = next;
+    document.dispatchEvent(new CustomEvent("ia:diagnostics", { detail: next })); // o menu Motor marca os que faltam
     list.replaceChildren(...items.map(row));
     const missing = items.filter(i => !i.ok);
     const blocking = missing.filter(i => !i.agentOnly);

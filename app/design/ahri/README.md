@@ -1,5 +1,27 @@
 # Prévia da interface Ahri
 
+## Refino: a verificação de lançamento (10/12/2026, 1.2.0)
+
+A passada a limpo para o lançamento, com nota por ponto. As notas estão em [`RESULTADOS-LANCAMENTO-20261210.md`](../../docs/historico/RESULTADOS-LANCAMENTO-20261210.md).
+
+- **O submenu Motor mostra desativados os motores que não estão instalados,** com "não instalado · veja Modelos e agentes" na linha de baixo.
+- **Sem modelos, o menu de modelos mostra a mesma frase do botão** ("Servidor desligado", "Sem modelos disponíveis") em vez de abrir vazio.
+- **No Agente, sem nenhum modelo com ferramentas,** o botão diz "Nenhum modelo com ferramentas".
+- **Ajustes por modelo:** um "Automático (até 256k)" só no contexto.
+- **A bandeja** segue o "Reduzir movimento" do app e diz "teste" ou "estável".
+- **"Pesquisa na web" some** com a interface personalizada.
+- **Na rodada de estabilização** (no app nativo):
+  - quando o Llama Chat não responde, "Tentar de novo" fica ao lado de "Usar a interface personalizada", com o mesmo estilo;
+  - a faixa sob a caixa de texto do Llama Chat tem a cor do fundo, sem a conversa aparecendo por baixo.
+
+As duas primeiras capturas são da prévia; a terceira, do app nativo em demonstração. Todas usam os dados de demonstração.
+
+![O submenu Motor com o Claude Agent e o Codex desativados: "não instalado · veja Modelos e agentes"](evidencias/lancamento-20261210/motor-nao-instalado.jpg)
+
+![O menu de modelos sem modelos: "Sem modelos disponíveis" no lugar da lista](evidencias/lancamento-20261210/menu-sem-modelos.jpg)
+
+![O Llama Chat fora do ar, no tema escuro: "O Llama Chat não respondeu.", com "Tentar de novo" e "Usar a interface personalizada"](evidencias/lancamento-20261210/llama-nao-respondeu.png)
+
 ## Refino: os ajustes e o título do Llama Chat (10/12/2026)
 
 Achados do dono testando a build das três rodadas.

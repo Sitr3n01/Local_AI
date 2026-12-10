@@ -125,11 +125,11 @@
       case "op_expired": return ["A confirmação expirou", "nada foi feito"];
       case "request_failed": return ["Requisição recusada" + (isNum(e.value) ? " (" + e.value + ")" : ""), name + (e.detail ? " · " + e.detail : "")];
       case "vram_pressure": return [e.detail === "pressured" ? "VRAM cheia: paginando pela PCIe" : e.detail === "elevated" ? "VRAM quase cheia" : "VRAM normal de novo", e.model ? name : ""];
-      case "capacity_changed": return [name + (e.value === 1 ? " voltou a caber" : " deixou de caber"), e.value === 1 ? "" : ServidorComum.reasons[e.detail] || e.detail || ""];
+      case "capacity_changed": return [name + (e.value === 1 ? " voltou a caber" : " deixou de caber"), e.value === 1 ? "" : ServidorComum.reasons[e.detail] || (e.detail ? "motivo desconhecido" : "")];
       case "external_started": return [(e.source || "Outra ferramenta") + " carregou um modelo", e.model || ""];
       case "external_stopped": return [(e.source || "Outra ferramenta") + " liberou o modelo", ""];
-      case "advisory_raised": return ["Aviso: " + (advisoryLabels[e.detail] || e.detail), plain(e.source)];
-      case "advisory_cleared": return ["Resolvido: " + (advisoryLabels[e.detail] || e.detail), plain(e.source)];
+      case "advisory_raised": return ["Aviso: " + (advisoryLabels[e.detail] || "aviso do servidor"), plain(e.source)];
+      case "advisory_cleared": return ["Resolvido: " + (advisoryLabels[e.detail] || "aviso do servidor"), plain(e.source)];
       default: return [e.code || "Evento", e.detail || ""];
     }
   }

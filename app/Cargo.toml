@@ -13,7 +13,7 @@ members = [
 
 [workspace.package]
 edition = "2024"
-version = "1.1.2"
+version = "1.2.0"
 license = "Apache-2.0"
 repository = "https://github.com/Sitr3n01/Local_AI"
 publish = false

@@ -235,7 +235,7 @@
   function renderConversations(list) {
     convList.replaceChildren();
     if (!list.length) {
-      K.setState(convState, "Nenhuma conversa neste projeto ainda. Comece uma aqui, pelo + do projeto na barra lateral, ou mova uma conversa pelo menu dela.");
+      K.setState(convState, "Nenhuma conversa neste projeto ainda. No modo agente, escolha o projeto no botão da pasta sob a caixa de texto, use Nova conversa aqui ou mova uma conversa pelo menu dela.");
       return;
     }
     K.setState(convState, "");

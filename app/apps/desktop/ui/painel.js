@@ -228,7 +228,7 @@ document.querySelectorAll(".composer-menu").forEach(menu => {
       positionMenu(menu, trigger);
       triggers.forEach(button => button.setAttribute("aria-expanded", String(button === trigger)));
       const options = menuItems(menu);
-      (options.find(item => item.getAttribute("aria-checked") === "true") || options[0]).focus();
+      (options.find(item => item.getAttribute("aria-checked") === "true") || options[0] || menu).focus();
     }
     trigger.addEventListener("click", event => {
       event.preventDefault();
@@ -251,6 +251,7 @@ document.querySelectorAll(".composer-menu").forEach(menu => {
       event.preventDefault(); document.activeElement.click(); return;
     }
     const options = menuItems(menu);
+    if (!options.length) return;
     const index = options.indexOf(document.activeElement);
     let next;
     if (event.key === "ArrowDown") next = (index + 1) % options.length;
@@ -274,6 +275,23 @@ document.querySelectorAll("[data-engine-option]").forEach(option => option.addEv
   select.dispatchEvent(new Event("change", { bubbles: true }));
   closeComposerMenu("#engine-menu", "#model-engine");
 }));
+/* Motores que o diagnóstico diz que não rodam (o campo `missing` do item "engines") ficam desativados no
+   submenu Motor; um motor só em outra versão roda e não entra. Se o diagnóstico falhar, ficam como estão. */
+const engineByName = { OpenCode: "OpenCode", Claude: "Claude Agent", Codex: "Codex" };
+let enginesChecked = false;
+function markMissingEngines(items) {
+  const entry = (items || []).find(item => item.id === "engines");
+  const missing = new Set(((entry && entry.missing) || []).map(name => engineByName[name]).filter(Boolean));
+  [...document.querySelector("#engine-select").options].forEach(option => { option.disabled = missing.has(option.value); });
+  syncEnvironment();
+}
+function checkEngines() {
+  if (enginesChecked) return;
+  enginesChecked = true;
+  Api.diagnostics().then(markMissingEngines).catch(() => { enginesChecked = false; });
+}
+document.querySelector("#engine-menu").addEventListener("toggle", event => { if (event.newState === "open") checkEngines(); });
+document.addEventListener("ia:diagnostics", event => { enginesChecked = true; markMissingEngines(event.detail); });
 document.querySelector("[data-engine-back]").addEventListener("click", () => closeComposerMenu("#engine-menu", "#model-engine"));
 
 document.querySelectorAll("[data-model-option]").forEach(option => option.addEventListener("click", () => {
@@ -367,7 +385,7 @@ function syncEnvironment() {
     option.setAttribute("aria-disabled", String(off));
     // só o motor que não dá para usar ganha uma linha de nota; os outros ficam só com o nome
     const note = option.querySelector("small");
-    if (off && !note) { const small = document.createElement("small"); small.textContent = "Indisponível"; option.firstElementChild.append(small); }
+    if (off && !note) { const small = document.createElement("small"); small.textContent = source ? "não instalado · veja Modelos e agentes" : "Indisponível"; option.firstElementChild.append(small); }
     else if (!off && note) note.remove();
   });
   document.querySelectorAll(".model-name").forEach(el => { el.textContent = model; el.title = model; });

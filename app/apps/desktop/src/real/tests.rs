@@ -1065,13 +1065,17 @@ async fn memory_is_denied_with_no_run_and_a_late_answer_is_ignored() {
     assert_eq!(asked.timeout_secs, 0, "o prazo de teste é de 400 ms");
 
     // a resposta que chega depois do prazo não libera nada: o próximo pedido pergunta de novo
-    h.backend
+    let late = h
+        .backend
         .memory_grant_answer(MemoryGrantAnswer {
             request_id: asked.id.clone(),
             scopes: vec![MemoryScope::Profile],
         })
-        .await
-        .unwrap();
+        .await;
+    assert_eq!(
+        late.unwrap_err(),
+        "Esse pedido já tinha vencido: a leitura foi negada."
+    );
     assert_eq!(client.ask(&request).await.decision, Decision::Deny);
     let count = events
         .all()
@@ -1080,6 +1084,66 @@ async fn memory_is_denied_with_no_run_and_a_late_answer_is_ignored() {
         .count();
     assert_eq!(count, 2);
     h.backend.shutdown().await;
+}
+
+#[tokio::test]
+async fn the_backend_refuses_answers_to_unknown_or_expired_requests() {
+    let h = harness(Scenario::Text, None).await;
+    let inner = h.backend.inner();
+    let tool = |id: &str| PermissionAnswer {
+        request_id: id.into(),
+        decision: PermissionDecision::Once,
+    };
+    let memory = |id: &str| MemoryGrantAnswer {
+        request_id: id.into(),
+        scopes: vec![MemoryScope::Profile],
+    };
+
+    // id desconhecido: recusa nos dois canais
+    assert!(h.backend.permission_answer(tool("perm-x")).await.is_err());
+    assert!(
+        h.backend
+            .memory_grant_answer(memory("mem-x"))
+            .await
+            .is_err()
+    );
+
+    // pedido esperando: a resposta é aceita uma vez só
+    let waiter = inner.permissions.register("perm-1".into());
+    h.backend.permission_answer(tool("perm-1")).await.unwrap();
+    assert_eq!(
+        waiter.wait(Duration::from_secs(1)).await,
+        Some(PermissionDecision::Once)
+    );
+    assert!(h.backend.permission_answer(tool("perm-1")).await.is_err());
+
+    let waiter = inner.grants.pending.register("mem-1".into());
+    h.backend
+        .memory_grant_answer(memory("mem-1"))
+        .await
+        .unwrap();
+    assert_eq!(
+        waiter.wait(Duration::from_secs(1)).await,
+        Some(vec![MemoryScope::Profile])
+    );
+    assert!(
+        h.backend
+            .memory_grant_answer(memory("mem-1"))
+            .await
+            .is_err()
+    );
+
+    // pedido vencido (o motor desistiu e largou a espera): recusa
+    drop(inner.permissions.register("perm-2".into()));
+    let error = h
+        .backend
+        .permission_answer(tool("perm-2"))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error,
+        "Esse pedido já tinha vencido: o motor recebeu a recusa."
+    );
 }
 
 // ---- Agente --------------------------------------------------------------------------------

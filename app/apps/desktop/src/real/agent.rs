@@ -183,9 +183,8 @@ impl Inner {
 
     pub(super) async fn close_agents(&self) {
         let entries = self.agents.lock().await.drain();
-        for entry in entries {
-            self.close_entry(entry).await;
-        }
+        // Todas ao mesmo tempo: uma sessão travada não faz as outras esperarem a vez.
+        futures::future::join_all(entries.into_iter().map(|entry| self.close_entry(entry))).await;
     }
 
     /// Daqui a `idle_timeout`, fecha as sessões que continuarem paradas desde então. Chamado a

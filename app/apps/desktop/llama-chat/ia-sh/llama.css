@@ -77,6 +77,8 @@ aside {
    a seta de ir para o fim funciona. Uma altura fixa com overflow: hidden aqui cortava a conversa
    maior que a janela, e a rolagem automática dela levava a barra lateral junto (10/12). */
 [data-ia-sh-layout] { display: flex; flex-direction: row; min-height: 100dvh; }
+/* A faixa de 16 px sob o compositor flutuante não era pintada: a conversa rolada aparecia ali. */
+[class*="group/chat-form-host"]::after { content: ""; position: absolute; top: 100%; left: 0; right: 0; height: 16px; background: var(--ahri-canvas); pointer-events: none; }
 [data-ia-sh-layout] > aside { position: sticky; top: 0; align-self: flex-start; }
 [data-ia-sh-conversa] { transform: none !important; touch-action: auto; min-height: 100dvh !important; min-width: 0; }
 /* Os selos de estatística (tokens, tempo, velocidade) só mostram: o clique copiava o texto deles em

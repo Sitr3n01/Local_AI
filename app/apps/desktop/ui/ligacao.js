@@ -118,11 +118,20 @@ function renderModels(models) {
   modelsByName.clear(); visible.forEach(model => modelsByName.set(model.name, model));
   const select = document.querySelector("#model-select");
   // "Servidor desligado" só quando o árbitro diz que está desligado; a lista pode faltar por outro motivo
-  const placeholder = allModels.length ? "Nenhum modelo para este modo" : serverWasOnline === false ? "Servidor desligado" : "Sem modelos disponíveis";
-  select.replaceChildren(...(visible.length ? visible.map(model => new Option(model.name, model.name)) : [new Option(placeholder, placeholder)]));
+  // no modo agente, sem nenhum modelo com ferramentas, nenhum fica escolhido: o envio recusa antes de mandar
+  const noTools = visible.length > 0 && !visible.some(usableNow);
+  const placeholder = noTools ? "Nenhum modelo com ferramentas" : allModels.length ? "Nenhum modelo para este modo" : serverWasOnline === false ? "Servidor desligado" : "Sem modelos disponíveis";
+  select.replaceChildren(...(visible.length && !noTools ? visible.map(model => new Option(model.name, model.name)) : [new Option(placeholder, placeholder)]));
   const menu = document.querySelector("#model-menu");
-  menu.querySelectorAll("[data-model-option]").forEach(option => option.remove());
+  menu.querySelectorAll("[data-model-option], [data-model-empty]").forEach(option => option.remove());
   const anchor = menu.querySelector("#model-context");
+  if (!visible.length) {
+    // o menu não fica uma caixa vazia: a mesma frase do botão, sem foco
+    const empty = document.createElement("div");
+    empty.className = "composer-menu__heading"; empty.setAttribute("role", "presentation"); empty.dataset.modelEmpty = "";
+    empty.textContent = placeholder;
+    menu.insertBefore(empty, anchor);
+  }
   visible.forEach(model => {
     const option = modelOptionTemplate.cloneNode(true);
     option.dataset.modelOption = model.name;
@@ -141,16 +150,18 @@ function renderModels(models) {
     menu.insertBefore(option, anchor);
   });
   const wanted = savedSettings && (inAgentMode() ? savedSettings.agentModel : savedSettings.model);
-  const pick = visible.find(model => model.id === wanted && usableNow(model)) || visible.find(usableNow) || visible[0];
+  const pick = visible.find(model => model.id === wanted && usableNow(model)) || visible.find(usableNow);
   if (pick) select.value = pick.name;
   syncEnvironment();
   markLoadedModel();
 }
+let lastModelsError = null; // a falha já mostrada: a nova tentativa, a cada 3 s, só avisa quando a mensagem muda
 function loadModels() {
-  return Api.modelsList().then(models => { modelsLoaded = true; renderModels(models); }).catch(error => {
+  return Api.modelsList().then(models => { modelsLoaded = true; lastModelsError = null; renderModels(models); }).catch(error => {
     modelsLoaded = false;
     if (!allModels.length) renderModels([]);
-    failure(error);
+    const message = typeof error === "string" ? error : (error && error.message) || "Algo deu errado.";
+    if (message !== lastModelsError) { lastModelsError = message; failure(error); }
   });
 }
 // o modo mudou (setMode, em painel.js): a lista de modelos é a do novo modo
@@ -205,7 +216,9 @@ function startRun({ mode, route, conversationId, text, target, projectId = null,
   const run = { id: Api.newRunId(), target, fresh: true, mode, route, conversationId, text, attachments, answer: "", reasoning: null };
   if (!model) {
     // o texto na própria resposta é o aviso: sem toast repetido
-    target.textContent = "Nenhum modelo disponível. Verifique se o servidor local está rodando.";
+    target.textContent = mode === "agent" && modelsByName.size
+      ? "Nenhum modelo com ferramentas no servidor. O agente só roda com um modelo que as use."
+      : "Nenhum modelo disponível. Verifique se o servidor local está rodando: ele inicia pelo ícone do Local AI na bandeja do Windows, perto do relógio.";
     refreshConversations(); return;
   }
   activeRun = run; setRunning(true);
@@ -445,9 +458,13 @@ function hidePermission() {
 }
 permissionDock.querySelectorAll("[data-permission]").forEach(el => el.addEventListener("click", () => {
   const decision = el.dataset.permission;
-  if (pendingPermissionId) Api.permissionAnswer(pendingPermissionId, decision).catch(failure);
-  hidePermission();
-  toast(decision === "deny" ? "Negado." : decision === "session" ? "Permitido nesta sessão." : "Permitido uma vez.");
+  const id = pendingPermissionId;
+  hidePermission(); // some já: um segundo clique não manda outra resposta
+  if (!id) return;
+  // o aviso só vem depois que o backend aceita: um pedido vencido não pode mostrar "Permitido"
+  Api.permissionAnswer(id, decision).then(
+    () => toast(decision === "deny" ? "Negado." : decision === "session" ? "Permitido nesta sessão." : "Permitido uma vez."),
+    failure);
 }));
 
 /* Leitura da memória: um pedido por vez, os outros esperam na fila */
@@ -497,9 +514,10 @@ memoryDock.querySelectorAll("[data-memory-request]").forEach(button => button.ad
   // "Ver o que está salvo" só abre a página: o pedido continua esperando a resposta
   if (choice === "see") { openSettings(memoryPages[request.scopes[0]] || "memoria"); return; }
   const allow = choice === "allow";
-  Api.memoryGrantAnswer(request.id, allow ? request.scopes : []).catch(failure);
-  toast(allow ? "Leitura permitida nesta sessão." : "Leitura negada.");
-  dropMemoryRequest(request);
+  dropMemoryRequest(request); // some já: um segundo clique não manda outra resposta
+  Api.memoryGrantAnswer(request.id, allow ? request.scopes : []).then(
+    () => toast(allow ? "Leitura permitida nesta sessão." : "Leitura negada."),
+    failure);
 }));
 
 /* ---- Persistência das configurações ---- */
@@ -525,4 +543,5 @@ Api.settingsGet().then(applySettings).catch(failure);
 loadModels();
 Api.noticesTake().then(notices => { if (notices.length) toast(notices.join(" ")); }).catch(() => {});
 pollModeState();
-setInterval(pollModeState, 3000);
+setInterval(() => { if (!document.hidden) pollModeState(); }, 3000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) pollModeState(); });

@@ -10,6 +10,7 @@ mod backend;
 mod commands;
 mod demo;
 mod icons;
+mod main_window;
 mod real;
 mod server_control;
 mod server_view;
@@ -58,12 +59,13 @@ fn fatal(message: &str) {
     eprintln!("{message}");
 }
 
-/// Escolhe o backend: real, ou demonstração com `IA_SH_DEMO=1`.
-fn build_backend() -> SharedBackend {
+/// Escolhe o backend: real, ou demonstração com `IA_SH_DEMO=1`. Só roda depois da checagem de
+/// instância única (no `setup`): uma segunda abertura não pode mexer nos bancos da primeira.
+fn build_backend() -> Result<SharedBackend, String> {
     if demo_mode() {
-        return Arc::new(demo::DemoBackend::new());
+        return Ok(Arc::new(demo::DemoBackend::new()));
     }
-    let deps = real::Deps::production().expect("não foi possível preparar o Local AI");
+    let deps = real::Deps::production()?;
     let backend = real::RealBackend::new(deps);
     let memory = backend.clone();
     tauri::async_runtime::spawn(async move {
@@ -78,7 +80,7 @@ fn build_backend() -> SharedBackend {
             let _ = chat.serve_chat_ui(listener).await;
         });
     }
-    Arc::new(backend)
+    Ok(Arc::new(backend))
 }
 
 fn main() {
@@ -90,9 +92,6 @@ fn main() {
         return;
     }
     migrate_dirs(demo_mode());
-    let backend = build_backend();
-    let on_exit = Arc::clone(&backend);
-    let on_launch = Arc::clone(&backend);
     // Aberto pelo Windows no logon: o app fica só na bandeja, sem mostrar a janela.
     let in_tray = std::env::args().any(|arg| arg == system::TRAY_ARG);
     tauri::Builder::default()
@@ -103,17 +102,29 @@ fn main() {
         }))
         // Só o comando `workdir_pick` usa o plugin; nenhuma permissão `dialog:*` é concedida à UI.
         .plugin(tauri_plugin_dialog::init())
-        .manage(backend)
         // A barra nasce clara; a interface a acerta com o tema salvo assim que carrega.
         .setup(move |app| {
             use tauri::Manager;
+            // O plugin de instância única já agiu (ele encerra a segunda abertura ao subir), então
+            // só a primeira chega aqui e abre os bancos.
+            let backend = match build_backend() {
+                Ok(backend) => backend,
+                Err(message) => {
+                    fatal(&message);
+                    std::process::exit(1);
+                }
+            };
+            let on_launch = Arc::clone(&backend);
+            app.manage(backend);
             if let Some(window) = app.get_webview_window("main") {
                 let _ = title_bar::paint(&window, false);
                 // o ícone da escala da tela, em vez do de 16 px ampliado pelo Windows
                 let _ = icons::apply(&window.as_ref().window());
                 // a janela nasce oculta (tauri.conf.json) e só aparece quando não foi o logon
-                if !in_tray {
-                    let _ = window.show();
+                if in_tray {
+                    main_window::hide(&window);
+                } else {
+                    main_window::show(&window);
                 }
             }
             // o ícone na bandeja do Windows e a janela da central do servidor (oculta)
@@ -134,7 +145,9 @@ fn main() {
             match event {
                 tauri::WindowEvent::CloseRequested { api, .. } => {
                     api.prevent_close();
-                    let _ = window.hide();
+                    if let Some(main) = window.app_handle().get_webview_window("main") {
+                        main_window::hide(&main);
+                    }
                 }
                 // outro monitor, outra escala: o ícone do tamanho novo
                 tauri::WindowEvent::ScaleFactorChanged { .. } => {
@@ -191,10 +204,19 @@ fn main() {
             commands::tray_hide,
         ])
         .build(tauri::generate_context!())
-        .expect("falha ao iniciar o Local AI")
-        .run(move |_app, event| {
+        .unwrap_or_else(|e| {
+            fatal(&format!(
+                "Não foi possível abrir a janela do Local AI: {e}\n\nConfira se o Microsoft Edge WebView2 está instalado."
+            ));
+            std::process::exit(1);
+        })
+        .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
-                tauri::async_runtime::block_on(on_exit.shutdown());
+                use tauri::Manager;
+                // O backend só existe se o `setup` chegou a criá-lo.
+                if let Some(backend) = app.try_state::<SharedBackend>() {
+                    tauri::async_runtime::block_on(backend.shutdown());
+                }
             }
         });
 }

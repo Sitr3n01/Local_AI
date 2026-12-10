@@ -5,9 +5,9 @@ A interface de chat do app é o **Llama Chat**, a interface web do `llama-server
 usá-la como o modo chat em 05/12; a interface própria do app ficou como "Interface personalizada".
 
 ## De onde veio
-- **Versão:** a do runtime oficial `b12973` (`C:\IA\runtimes\llama.cpp\b12973-rocm-10.0`,
+- **Versão:** a do runtime oficial `b12973` (build `b12973-rocm-10.0` do llama.cpp,
   `build_info` `b12973-59b716523`, `_app/version.json` `1796340525191`).
-- **Como:** copiada em 05/12 do `llama-server.exe` desse runtime, que serve a interface embutida.
+- **Como:** copiada em 05/12 do `llama-server.exe` desse build, que serve a interface embutida.
   O script seguiu as referências a partir do `index.html` (módulos, CSS, fontes e ícones). Ficaram
   de fora só as imagens de abertura do iPhone (`apple-splash-*`), que uma janela embutida não usa.
 - **Arquivos:** `b12973/`, sem nenhuma mudança no disco. O que o app acrescenta fica em `ia-sh/`

@@ -81,6 +81,7 @@ body.tray-body { margin: 0; overflow: hidden; background: var(--canvas); color: 
   .server-pill[data-tone='active'] .server-pill__dot { animation: tray-pulse 1.2s ease-in-out infinite; }
   .tray-toast:not([hidden]) { animation: tray-in var(--motion-base) var(--ease-out); }
 }
+html[data-reduce-motion='true'] *, html[data-reduce-motion='true'] *::before, html[data-reduce-motion='true'] *::after { animation: none !important; transition: none !important; }
 @keyframes tray-in { from { opacity: 0; translate: 0 3px; } }
 @keyframes tray-run { from { translate: -110% 0; } to { translate: 300% 0; } }
 @keyframes tray-pulse { 50% { opacity: .35; } }

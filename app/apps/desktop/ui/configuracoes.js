@@ -48,7 +48,7 @@ dialog.addEventListener("close", () => {
 function renderProfile() {
   document.querySelectorAll("[data-profile-nickname]").forEach(element => { element.textContent = currentNickname; });
   document.querySelectorAll("[data-profile-avatar]").forEach(element => {
-    element.textContent = currentNickname.charAt(0).toLocaleUpperCase("pt-BR") || "U";
+    element.textContent = ([...currentNickname][0] || "").toLocaleUpperCase("pt-BR") || "U";
   });
 }
 

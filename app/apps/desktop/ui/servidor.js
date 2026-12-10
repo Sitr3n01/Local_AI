@@ -33,11 +33,12 @@ const serverPanel = (function () {
     openButton.setAttribute("aria-expanded", String(open));
     if (remember && wide()) { try { localStorage.setItem(storeKey, open ? "1" : "0"); } catch { /* sem armazenamento */ } }
     clearInterval(pollTimer); pollTimer = null;
-    if (open) { refresh(); pollTimer = setInterval(refresh, 2000); }
+    if (open) { refresh(); pollTimer = setInterval(() => { if (!document.hidden) refresh(); }, 2000); }
     else pickedModel = null;
     if (focus) (open ? closeButton : openButton).focus();
   }
   const isOpen = () => app.classList.contains("server-open");
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && isOpen()) refresh(); });
   openButton.addEventListener("click", () => setOpen(true, { focus: true }));
   closeButton.addEventListener("click", () => setOpen(false, { focus: true }));
   scrim.addEventListener("click", () => setOpen(false));
@@ -120,7 +121,7 @@ const serverPanel = (function () {
     list.replaceChildren(...snapshot.models.map(model => {
       const verdict = fit(model);
       const row = el("button", { type: "button", class: "server-model", "data-model-id": model.id, "aria-pressed": String(Boolean(focus && focus.id === model.id)),
-        title: "Ver os recursos para este modelo" },
+        title: "Ver os recursos para este modelo" + (verdict.raw ? " (motivo: " + verdict.raw + ")" : "") },
         el("span", { class: "server-model__top" }, el("span", { class: "server-model__name", text: model.name || model.id }),
           el("span", { class: "server-tag", "data-tone": verdict.tone, text: verdict.tag })),
         fitLine(verdict) ? el("span", { class: "server-model__note", text: fitLine(verdict) }) : null);
@@ -183,7 +184,8 @@ const serverPanel = (function () {
       const verdict = fit(model);
       const tag = document.querySelector("#server-fit-tag");
       tag.textContent = verdict.tag; tag.dataset.tone = verdict.tone;
-      document.querySelector("#server-fit-text").textContent = verdict.text;
+      const fitText = document.querySelector("#server-fit-text");
+      fitText.textContent = verdict.text; fitText.title = verdict.raw || "";
     }
     renderBars(model);
     renderSensors();

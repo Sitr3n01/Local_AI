@@ -35,7 +35,7 @@ const WAIT_MARGIN: Duration = Duration::from_secs(5);
 
 /// Quem decide os pedidos de memória.
 pub struct UiGrantDecider {
-    pending: Arc<Pending<Vec<MemoryScope>>>,
+    pub(super) pending: Arc<Pending<Vec<MemoryScope>>>,
     active: Arc<ActiveSink>,
     /// O prazo do corretor: é ele que nega sem resposta, e é o que a interface mostra.
     decide_timeout: Duration,
@@ -51,9 +51,9 @@ impl UiGrantDecider {
         }
     }
 
-    /// Resposta da interface a um pedido. Pedido já expirado: nada a fazer, o corretor já negou.
-    pub fn answer(&self, answer: MemoryGrantAnswer) {
-        self.pending.resolve(&answer.request_id, answer.scopes);
+    /// Resposta da interface a um pedido. `false`: o pedido já expirou e o corretor já negou.
+    pub fn answer(&self, answer: MemoryGrantAnswer) -> bool {
+        self.pending.resolve(&answer.request_id, answer.scopes)
     }
 }
 
