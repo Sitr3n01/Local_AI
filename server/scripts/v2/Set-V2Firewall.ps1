@@ -4,7 +4,7 @@ param(
     [string]$ManifestPath = 'C:\IA\local-ai-v2\config\models.yaml',
     [string]$SchemaPath = 'C:\IA\local-ai-v2\config\models.schema.json',
     [string]$SchemaValidatorPath = 'C:\IA\local-ai-v2\bin\cia-manifest.exe',
-    # The Python whose inbound allow rules are disabled; by default the one on PATH.
+    # The Python whose inbound allow rules are disabled; by default every python.exe on PATH.
     [string]$PythonPath = '',
     [switch]$Apply
 )
@@ -28,7 +28,14 @@ $programs = [System.Collections.Generic.List[string]]::new()
 Get-ChildItem -LiteralPath (Join-Path $resolvedRoot 'bin') -Filter '*.exe' -File | ForEach-Object {
     $programs.Add($_.FullName)
 }
-foreach ($runtime in @($manifest.runtimes)) {
+# Egress is blocked for the runtimes a deployment can start: those of the models
+# that belong to one. A runtime only retired models reference is never launched,
+# and need not exist on this machine (a fresh install has none of them), so it
+# gets no rule. A deployable model's runtime must exist: Resolve-Path fails closed.
+$deployedRuntimeIds = @($manifest.models | Where-Object {
+        [string]$_.state -ne 'retired' -and @($_.deployments).Count -gt 0
+    } | ForEach-Object { [string]$_.runtime } | Sort-Object -Unique)
+foreach ($runtime in @($manifest.runtimes | Where-Object { [string]$_.id -in $deployedRuntimeIds })) {
     $programs.Add((Resolve-Path -LiteralPath $runtime.artifact.path -ErrorAction Stop).Path)
 }
 $programs = @($programs | Sort-Object -Unique)
@@ -44,16 +51,18 @@ $plannedRules = for ($index = 0; $index -lt $programs.Count; $index++) {
     }
 }
 
-if (-not $PythonPath) {
-    $pythonCommand = Get-Command python.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($null -ne $pythonCommand) { $PythonPath = $pythonCommand.Source }
+# Every python.exe on PATH, not only the first: a virtual environment early on
+# PATH must not hide the installed Python whose broad inbound rules this removes.
+$pythonCandidates = if ($PythonPath) { @($PythonPath) } else {
+    @(Get-Command python.exe -CommandType Application -All -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.Source })
 }
+$resolvedPythons = @($pythonCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } |
+        ForEach-Object { (Resolve-Path -LiteralPath $_).Path } | Sort-Object -Unique)
 $pythonInbound = @()
-if ($PythonPath -and (Test-Path -LiteralPath $PythonPath -PathType Leaf)) {
-    $resolvedPython = (Resolve-Path -LiteralPath $PythonPath).Path
+if ($resolvedPythons.Count -gt 0) {
     $pythonInbound = @(Get-NetFirewallRule -Direction Inbound -Action Allow -Enabled True -ErrorAction SilentlyContinue | Where-Object {
-        $application = $_ | Get-NetFirewallApplicationFilter
-        [string]::Equals($application.Program, $resolvedPython, [StringComparison]::OrdinalIgnoreCase)
+        $program = [string]($_ | Get-NetFirewallApplicationFilter).Program
+        @($resolvedPythons | Where-Object { [string]::Equals($program, $_, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
     })
 }
 
