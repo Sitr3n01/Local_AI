@@ -155,7 +155,7 @@ Os modelos que pensam levam `reasoning_budget: 6144` abaixo do teto de saída do
 
 Os três modelos rodam no build ROCm `b13042-mix` da Unsloth. O zip oficial b12973 vem sem o `hipblas.dll` e não lista a GPU; na mesma máquina, a mix empatou com os runtimes antigos do Gemma e do gpt-oss em todas as suítes e foi mais rápida (decode de 58,8 → 65,5 tok/s no Gemma e de 75,1 → 80,6 no gpt-oss). Trocar o runtime invalida a qualificação, então o Gemma volta a `candidate` até a rodada ao vivo do app se repetir nele. No Qwen 4, em 32k e 128k, parte das 40 camadas de especialistas fica na CPU (24 no UD-IQ1_M, 30 no UD-IQ3_XXS), e de 256k para cima todas ficam.
 
-Fora do elenco, o Gemma 4 12B Uncensored (só chat, sem recusas) e o Gemma 4 12B Coding-Monkey (um LoRA de código) seguem como candidatos no canary. Os perfis anteriores (o Qwen3.8 27B Deep e Agent de outubro, o Qwen3.6 35B-A3B Huge e os candidatos de 28/11/2026) estão `retired`; a evidência deles fica nos [relatórios](server/docs/history/reports/).
+Fora do elenco, o Gemma 4 12B Uncensored (sem recusas; também no agente desde 10/12/2026, quando as ferramentas dele passarem pelo edge) segue como candidato no canary, e o Gemma 4 12B Coding-Monkey (um LoRA de código) foi aposentado em 09/12/2026. Os perfis anteriores (o Qwen3.8 27B Deep e Agent de outubro, o Qwen3.6 35B-A3B Huge e os candidatos de 28/11/2026) estão `retired`; a evidência deles fica nos [relatórios](server/docs/history/reports/).
 
 <details>
 <summary>Captura: os cartões dos modelos no monitor, com as capacidades e a admissão</summary>

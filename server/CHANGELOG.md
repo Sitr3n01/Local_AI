@@ -7,6 +7,15 @@ pre-releases (`2.0.0-canary.N`).
 
 ## [Unreleased]
 
+### Changed
+
+- The Gemma 12B Uncensored declares `function_calling`, at the owner's request
+  to use it in the agent: `edge_contract.py` straight on `llama-server` gave 9/9
+  on the mix at 32k. The round trip through the edge, which the flag cannot
+  have while it is false, runs right after the deployment; a failure turns the
+  flag back off (`docs/MODEL_PROMOTION.md`). The Codex and OpenCode catalogs
+  follow it.
+
 ### Fixed
 
 - The context estimate priced an image's base64 as prompt text: one photo of a
