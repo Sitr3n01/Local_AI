@@ -2,6 +2,14 @@
 
 Formato livre, do mais novo para o mais antigo. Datas em dia/mês de 2026.
 
+## 1.1.1 (10/12)
+
+Os motores do agente atualizados (PR #42 do Dependabot).
+
+- **As versões presas:** o OpenCode 1.19.6 (era 1.18.4), o adaptador do Claude 0.115.0 (era 0.113.0, com o Agent SDK 0.3.333) e o do Codex 2.13.0 (era 2.12.1; o Codex segue no 0.172.0). O `allowScripts` do `ferramentas/package.json` acompanha a versão nova do OpenCode: sem isso, o npm 11 bloquearia o script de instalação dele e o OpenCode ficaria sem o executável.
+- **Quem já tem os motores da 1.1.0:** o diagnóstico mostra "Faltam ou estão em outra versão" e o botão "Instalar" troca os três pelas versões novas.
+- **O OpenCode da pasta do app passa a ter a versão conferida,** como os adaptadores. Antes bastava ele existir, e uma atualização só do OpenCode passaria despercebida. Um OpenCode de fora (`IA_SH_OPENCODE` ou o PATH) continua valendo como está.
+
 ## 1.1.0 (09/12)
 
 O lançamento do Local AI (pedido do dono, 09/12): o app pronto para quem instala, sem pendências provisórias na tela.

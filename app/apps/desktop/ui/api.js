@@ -147,9 +147,9 @@
       item("keys", "Chaves do servidor", true, "Inferência e Claude no Gerenciador de Credenciais.", false),
       item("node", "Node.js", true, "Versão 22.14.0, no PATH.", true),
       demoEnginesInstalled
-        ? item("engines", "Motores do agente", true, "OpenCode 1.18.4, Claude 0.113.0, Codex 2.12.1, nas versões presas.", true)
+        ? item("engines", "Motores do agente", true, "OpenCode 1.19.6, Claude 0.115.0, Codex 2.13.0, nas versões presas.", true)
         : item("engines", "Motores do agente", false,
-          "Faltam ou estão em outra versão: Claude 0.113.0; Codex 2.12.1. Instalar baixa as versões presas do npm.", true, { kind: "installEngines" }),
+          "Faltam ou estão em outra versão: Claude 0.115.0; Codex 2.13.0. Instalar baixa as versões presas do npm.", true, { kind: "installEngines" }),
       item("bridge", "Ponte de memória", true, "central-mcp.exe ao lado do app.", true),
       workdir
         ? item("workdir", "Pasta de trabalho do agente", true, workdir + ".", true)
