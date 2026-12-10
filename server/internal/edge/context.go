@@ -90,12 +90,16 @@ const (
 	// coldMargin is the extra room a tier gets when a load is paid for anyway:
 	// sizing it to the bare estimate would buy a reload at the next turn.
 	coldMargin = 1.25
-	// imageTokenAllowance is what one image is assumed to cost in prompt
-	// tokens. The edge does not decode images: vision encoders turn one into a
-	// few hundred tokens (fixed grids) to a few thousand (dynamic resolution),
-	// so the allowance sits at the generous end, where running high only asks
-	// for a slightly larger tier.
-	imageTokenAllowance = 4096
+	// defaultImageTokens is what one image is assumed to cost in prompt tokens
+	// when the model's profile states no image_tokens. The edge does not decode
+	// images, and encoders differ by an order of magnitude: Gemma 4 spends a
+	// fixed 292 tokens per photo, Qwen 4 35B A3B 795 at 1024 px and 1,755 at
+	// 1536 px (measured 08/12, the largest size the app sends). 2048 is the
+	// worst measured photo, rounded up. Overestimating is not free: a prompt
+	// priced above its tier silently buys a reload at a larger window, whereas
+	// an underestimate is recovered by the overflow retry with the runtime's
+	// real count. A model whose cost is known should state it as image_tokens.
+	defaultImageTokens = 2048
 )
 
 // promptEstimate is the token cost of a request body before the model sees it.
@@ -782,8 +786,8 @@ func (s *Server) learnFromTrack(track *inferenceTrack, plan contextPlan) {
 
 // planContext gathers what tier selection reads for one request. The estimate
 // is the text of the body the runtime will be sent, over the model's learned
-// bytes per token, plus an allowance per image; the reserve is the completion
-// room the request needs.
+// bytes per token, plus the model's image allowance per image; the reserve is
+// the completion room the request needs.
 func (s *Server) planContext(r *http.Request, model Model, body []byte, maxTokens int, stream bool) contextPlan {
 	request := parseContextRequest(r.Header.Get(contextHeader), model)
 	if request.Unknown {
@@ -793,7 +797,7 @@ func (s *Server) planContext(r *http.Request, model Model, body []byte, maxToken
 	return contextPlan{
 		model:     model,
 		request:   request,
-		estimate:  s.estimator.estimate(model.ID, textBytes).plus(images * imageTokenAllowance),
+		estimate:  s.estimator.estimate(model.ID, textBytes).plus(images * model.imageTokens()),
 		reserve:   outputReserve(maxTokens, model.maxOutputTokens()),
 		bodyBytes: len(body),
 		images:    images,

@@ -991,6 +991,66 @@ func TestImagesArePricedAsImagesNotAsText(t *testing.T) {
 	}
 }
 
+// imagesBody is a request with n tiny image parts and a short question.
+func imagesBody(model string, n int) string {
+	parts := ""
+	for i := 0; i < n; i++ {
+		parts += `{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA"}},`
+	}
+	return fmt.Sprintf(`{"model":%q,"max_tokens":100,"messages":[{"role":"user","content":[%s{"type":"text","text":"o que ha nas fotos?"}]}]}`, model, parts)
+}
+
+// A model that states image_tokens is priced by it: sixteen frames at 320 stay
+// inside the 32k tier already loaded, with no reload; the same request on a
+// model without the field is priced at defaultImageTokens, does not fit, and
+// grows the tier.
+func TestImageTokensProfileKeepsTheLoadedTier(t *testing.T) {
+	const images = 16
+	cheap := tieredTestModel("cheap", k32, k64, k128)
+	cheap.Capabilities.Vision = true
+	imageTokens := 320
+	cheap.Profile.ImageTokens = &imageTokens
+	plain := tieredTestModel("plain", k32, k64, k128)
+	plain.Capabilities.Vision = true
+
+	cheapRouter := newFakeRouter(t, cheap)
+	cheapServer, _ := newTierServer(t, cheapRouter, nil, cheap)
+	cheapRouter.setRunning("cheap--32k")
+	response := post(t, cheapServer, "/v1/chat/completions", imagesBody("cheap", images), nil)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", response.Code, response.Body.String())
+	}
+	if got := contextHeaders(response); got != "32k/32768/none" {
+		t.Fatalf("headers = %s, want 32k/32768/none", got)
+	}
+	if got := fmt.Sprint(cheapRouter.log()); got != "[chat:cheap--32k]" {
+		t.Fatalf("router saw %s, want no reload", got)
+	}
+
+	plainRouter := newFakeRouter(t, plain)
+	plainServer, _ := newTierServer(t, plainRouter, nil, plain)
+	plainRouter.setRunning("plain--32k")
+	response = post(t, plainServer, "/v1/chat/completions", imagesBody("plain", images), nil)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", response.Code, response.Body.String())
+	}
+	if got := contextHeaders(response); got != "64k/65536/grow" {
+		t.Fatalf("headers = %s, want 64k/65536/grow (%d images x %d default)", got, images, defaultImageTokens)
+	}
+}
+
+func TestImageTokensDefaultAndProfile(t *testing.T) {
+	if got := (Model{}).imageTokens(); got != defaultImageTokens || defaultImageTokens != 2048 {
+		t.Fatalf("default = %d", got)
+	}
+	n := 320
+	m := Model{}
+	m.Profile.ImageTokens = &n
+	if got := m.viewOf(Tier{Name: "32k"}).imageTokens(); got != 320 {
+		t.Fatalf("a tier view lost image_tokens: %d", got)
+	}
+}
+
 // A model without tiers loads when its first byte is forwarded, so the reloading
 // mark is shown only while the edge can see that load end: a streamed answer
 // starts with the first token, a buffered one arrives whole.

@@ -179,8 +179,8 @@ func TestPromptShapeSetsImagesApart(t *testing.T) {
 			t.Errorf("%s: %d bytes of text and %d images, want %d and %d", test.name, text, images, len(test.body)-test.imageBytes, test.images)
 		}
 	}
-	if got := estimateFromRatio(3, 3000).plus(2 * imageTokenAllowance); got.Mid != 1000+2*imageTokenAllowance ||
-		got.Lo != 700+2*imageTokenAllowance || got.Hi != 1300+2*imageTokenAllowance {
+	if got := estimateFromRatio(3, 3000).plus(2 * defaultImageTokens); got.Mid != 1000+2*defaultImageTokens ||
+		got.Lo != 700+2*defaultImageTokens || got.Hi != 1300+2*defaultImageTokens {
 		t.Fatalf("two images on 3000 bytes of text estimated %+v", got)
 	}
 	if got := estimateFromRatio(3, 3000).plus(0); got != estimateFromRatio(3, 3000) {

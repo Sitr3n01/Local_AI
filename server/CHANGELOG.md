@@ -23,8 +23,14 @@ pre-releases (`2.0.0-canary.N`).
   of over a million tokens, refused before the queue ("O prompt tem 1417774
   tokens") or, when it fit, sized onto the largest tier, with a reload
   (2026-12-10). Image parts (Chat Completions `image_url`, Responses
-  `input_image`) now cost a fixed allowance of 4096 tokens each, and a request
-  that carries images no longer teaches the model's bytes-per-token ratio.
+  `input_image`) now cost a fixed allowance each, and a request that carries
+  images no longer teaches the model's bytes-per-token ratio. The allowance is
+  per model: the optional profile field `image_tokens` (1 to 16384) states the
+  worst measured cost of one image, and 2048 applies when it is absent. A flat
+  4096 was 14 times what Gemma 4 spends (292 per photo) and priced an
+  eight-frame video at 32768 tokens, enough to force a reload at a larger tier;
+  the vision profiles now declare 320 (Gemma 4 12B QAT) and 1792 (Qwen 4 35B
+  A3B, 1,755 measured at 1536 px).
 - `Set-V2Firewall.ps1` resolved the path of every runtime in the manifest, the
   retired ones included, and failed when one did not exist: the 2026-12-09
   deployment of `2.0.0-canary.2` failed on the retired Unsloth runtime and

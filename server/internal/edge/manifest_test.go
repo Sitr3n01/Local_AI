@@ -380,6 +380,7 @@ models:
     runtime: rt
     context_tokens: 262144
     max_output_tokens: 32768
+    image_tokens: 320
     n_predict: 32768
     reasoning_budget: 24576
     compact_threshold_tokens: 221184
@@ -426,6 +427,9 @@ models:
 			t.Errorf("%s is nil, want it reported", name)
 		}
 	}
+	if huge.ImageTokens == nil || *huge.ImageTokens != 320 {
+		t.Errorf("image_tokens = %v, want 320", huge.ImageTokens)
+	}
 	if huge.ReasoningBudget != nil && *huge.ReasoningBudget != 24576 {
 		t.Errorf("reasoning_budget = %d, want 24576", *huge.ReasoningBudget)
 	}
@@ -434,7 +438,7 @@ models:
 	// absent rather than as zero: unset and "zero tokens of thinking" are
 	// different configurations and omitempty has to be able to tell them apart.
 	plain := models[1].Profile
-	if plain.NPredict != nil || plain.ReasoningBudget != nil || plain.CompactThreshold != nil {
+	if plain.NPredict != nil || plain.ReasoningBudget != nil || plain.CompactThreshold != nil || plain.ImageTokens != nil {
 		t.Errorf("undeclared optional fields surfaced as set: %+v", plain)
 	}
 	if plain.Weights != "other" {
