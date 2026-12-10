@@ -14,6 +14,20 @@ Every candidate records:
 
 Missing resource values or untested capabilities remain `null`/`false`; they must not be inferred from a model card.
 
+## The Gemma 12B Uncensored in the agent (2026-12-10)
+
+The owner asked for the Uncensored in the agent as well. `edge_contract.py`
+straight on `llama-server`, on the `amd-rocm-b13042-mix` runtime at 32k, gave
+9/9, and the three informational probes passed too (the app's
+[`RESULTADOS-FASE-3.md`](../../app/docs/historico/RESULTADOS-FASE-3.md)).
+That is the Qwen 4's evidence, not yet the round trip the table below asks for,
+and that round trip cannot run while the flag is false: the edge refuses tools
+first. So this change raises `function_calling` ahead of it, and the round trip
+through `internal/edge/namespace.go` runs right after the deployment, before
+the agent uses the model; a failure turns the flag back off. The model's card
+did not test tool calls, and its refusals are trained out: with it, the agent
+should run in the Ask permission mode.
+
 ## Roster changes from the night of 2026-12-09
 
 The validation night of the definitive roster (below) ran outside the edge, on

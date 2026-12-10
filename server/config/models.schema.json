@@ -691,6 +691,12 @@
           "type": "integer",
           "minimum": 1
         },
+        "image_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384,
+          "$comment": "Prompt tokens one image costs this model, the worst measured case at the sizes clients send. The edge reads it to size the context tier of a request with images (images x image_tokens). Omitted, the edge assumes 2048. Set it only on a vision model with a measured cost: too high buys model reloads, too low is recovered by the overflow retry."
+        },
         "n_predict": {
           "type": "integer",
           "minimum": -1,

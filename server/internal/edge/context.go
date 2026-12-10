@@ -90,6 +90,16 @@ const (
 	// coldMargin is the extra room a tier gets when a load is paid for anyway:
 	// sizing it to the bare estimate would buy a reload at the next turn.
 	coldMargin = 1.25
+	// defaultImageTokens is what one image is assumed to cost in prompt tokens
+	// when the model's profile states no image_tokens. The edge does not decode
+	// images, and encoders differ by an order of magnitude: Gemma 4 spends a
+	// fixed 292 tokens per photo, Qwen 4 35B A3B 795 at 1024 px and 1,755 at
+	// 1536 px (measured 08/12, the largest size the app sends). 2048 is the
+	// worst measured photo, rounded up. Overestimating is not free: a prompt
+	// priced above its tier silently buys a reload at a larger window, whereas
+	// an underestimate is recovered by the overflow retry with the runtime's
+	// real count. A model whose cost is known should state it as image_tokens.
+	defaultImageTokens = 2048
 )
 
 // promptEstimate is the token cost of a request body before the model sees it.
@@ -149,6 +159,70 @@ func (e *ratioEstimator) learn(model string, bodyBytes, tokens int) {
 		current = seedBytesPerToken
 	}
 	e.ratios[model] = clampRatio(current + ratioSmoothing*(observed-current))
+}
+
+// plus adds tokens that the ratio does not price (the images) to every bound.
+func (p promptEstimate) plus(tokens int) promptEstimate {
+	if tokens <= 0 {
+		return p
+	}
+	return promptEstimate{Mid: p.Mid + tokens, Lo: p.Lo + tokens, Hi: p.Hi + tokens}
+}
+
+// promptShape splits a request body into the bytes the ratio may price and
+// the images it carries. An image travels as a data URL whose base64 is not
+// prompt text: priced as text, a 4 MB photo in the history made every turn
+// look like a prompt of over a million tokens (2026-12-10). Chat Completions
+// parts (image_url) and Responses items or parts (input_image) count; a body
+// that is not JSON is priced whole.
+func promptShape(body []byte) (textBytes, images int) {
+	textBytes = len(body)
+	var payload struct {
+		Messages []struct {
+			Content json.RawMessage `json:"content"`
+		} `json:"messages"`
+		Input json.RawMessage `json:"input"`
+	}
+	if json.Unmarshal(body, &payload) != nil {
+		return textBytes, 0
+	}
+	type part struct {
+		Type     string          `json:"type"`
+		ImageURL json.RawMessage `json:"image_url"`
+		Content  json.RawMessage `json:"content"`
+	}
+	take := func(p part) bool {
+		if !isImagePartType(p.Type) {
+			return false
+		}
+		images++
+		textBytes -= len(p.ImageURL)
+		return true
+	}
+	parts := func(raw json.RawMessage) {
+		var list []part
+		if json.Unmarshal(raw, &list) != nil {
+			return
+		}
+		for _, p := range list {
+			take(p)
+		}
+	}
+	for _, message := range payload.Messages {
+		parts(message.Content)
+	}
+	var items []part
+	if json.Unmarshal(payload.Input, &items) == nil {
+		for _, item := range items {
+			if !take(item) {
+				parts(item.Content)
+			}
+		}
+	}
+	if textBytes < 0 {
+		textBytes = 0
+	}
+	return textBytes, images
 }
 
 func clampRatio(ratio float64) float64 {
@@ -340,7 +414,10 @@ type contextPlan struct {
 	estimate  promptEstimate
 	reserve   int
 	bodyBytes int
-	stream    bool
+	// images is how many images the body carries: their bytes are not priced
+	// as text, and a request with any teaches the ratio nothing.
+	images int
+	stream bool
 }
 
 // contextState follows one admitted request through its tier: which tier
@@ -356,6 +433,7 @@ type contextState struct {
 
 	capacity  capacityStatus
 	bodyBytes int
+	images    int
 	stream    bool
 	// endReload closes the gate's reloading mark; calling it twice is safe.
 	endReload func()
@@ -434,7 +512,7 @@ func (s *Server) admitContext(ctx context.Context, plan contextPlan) admitOutcom
 		return admitOutcome{state: &contextState{
 			model: plan.model, view: view, tier: candidate, event: event,
 			auto:    s.cfg.ContextAuto && !plan.request.Manual && plan.model.hasTiers(),
-			reserve: plan.reserve, capacity: capacity, bodyBytes: plan.bodyBytes, stream: plan.stream,
+			reserve: plan.reserve, capacity: capacity, bodyBytes: plan.bodyBytes, images: plan.images, stream: plan.stream,
 			endReload: func() {},
 		}}
 	}
@@ -654,7 +732,7 @@ func (s *Server) interceptOverflow(
 			return overflowResolution{response: response}, nil
 		}
 		_ = response.Body.Close()
-		if state != nil && info.Prompt > 0 {
+		if state != nil && state.images == 0 && info.Prompt > 0 {
 			s.estimator.learn(state.model.ID, len(body), info.Prompt)
 		}
 		if round == 0 {
@@ -695,30 +773,34 @@ func (s *Server) postUpstream(ctx context.Context, path string, body []byte, acc
 }
 
 // learnFromTrack folds the runtime's own prompt-token count for an answered
-// request into the model's bytes-per-token ratio.
-func (s *Server) learnFromTrack(track *inferenceTrack, modelID string, bodyBytes int) {
-	if track == nil {
+// request into the model's bytes-per-token ratio. A request with images is
+// left out: its count holds the images' tokens, which no byte of text paid for.
+func (s *Server) learnFromTrack(track *inferenceTrack, plan contextPlan) {
+	if track == nil || plan.images > 0 {
 		return
 	}
 	if tokens := track.promptTokens(); tokens != nil {
-		s.estimator.learn(modelID, bodyBytes, *tokens)
+		s.estimator.learn(plan.model.ID, plan.bodyBytes, *tokens)
 	}
 }
 
 // planContext gathers what tier selection reads for one request. The estimate
-// is the body the runtime will be sent, over the model's learned bytes per
-// token; the reserve is the completion room the request needs.
+// is the text of the body the runtime will be sent, over the model's learned
+// bytes per token, plus the model's image allowance per image; the reserve is
+// the completion room the request needs.
 func (s *Server) planContext(r *http.Request, model Model, body []byte, maxTokens int, stream bool) contextPlan {
 	request := parseContextRequest(r.Header.Get(contextHeader), model)
 	if request.Unknown {
 		s.metrics.contextUnknownRequests.Add(1)
 	}
+	textBytes, images := promptShape(body)
 	return contextPlan{
 		model:     model,
 		request:   request,
-		estimate:  s.estimator.estimate(model.ID, len(body)),
+		estimate:  s.estimator.estimate(model.ID, textBytes).plus(images * model.imageTokens()),
 		reserve:   outputReserve(maxTokens, model.maxOutputTokens()),
 		bodyBytes: len(body),
+		images:    images,
 		stream:    stream,
 	}
 }

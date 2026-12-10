@@ -151,7 +151,7 @@
                                                  "mode":  "tokens",
                                                  "limit":  10000
                                              },
-                       "supports_parallel_tool_calls":  false,
+                       "supports_parallel_tool_calls":  true,
                        "supports_image_detail_original":  false,
                        "context_window":  262144,
                        "max_context_window":  262144,

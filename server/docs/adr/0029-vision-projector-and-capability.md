@@ -78,6 +78,12 @@ frames in the app's shape.
   and the tier resources must be measured with it loaded; with `offload: false`
   it lives in host memory, image encoding is slower, and the VRAM envelope is
   unchanged.
+- **The context estimate prices an image by the model.** The edge does not
+  decode images, so the optional profile field `image_tokens` (1 to 16384) states
+  the prompt tokens one image costs, the worst measured case at the sizes clients
+  send (Gemma 4 12B QAT 320, Qwen 4 35B A3B 1792). Without it the edge assumes
+  2048. Too high buys reloads at a larger tier; too low is recovered by the
+  overflow retry.
 - **Video stays a client concern.** The edge and llama-server only ever see
   images; IA_SH_2 extracts the frames.
 - **The request size limit applies.** Images travel base64 in the JSON body,

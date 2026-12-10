@@ -165,6 +165,15 @@ func (l *inferenceLog) begin(model Model, route string, stream, coldStart bool) 
 	return track
 }
 
+// imageTokens is the prompt tokens one image is priced at for this model: the
+// profile's image_tokens, else defaultImageTokens.
+func (m Model) imageTokens() int {
+	if m.Profile.ImageTokens != nil && *m.Profile.ImageTokens > 0 {
+		return *m.Profile.ImageTokens
+	}
+	return defaultImageTokens
+}
+
 // outputCeiling is the most tokens the runtime will emit for this profile:
 // n_predict when the manifest pins it, else the advertised output budget.
 func outputCeiling(model Model) *int {

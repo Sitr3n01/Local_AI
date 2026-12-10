@@ -560,7 +560,7 @@ func (s *Server) handleInference(w http.ResponseWriter, r *http.Request) {
 	r = r.WithContext(withInferenceTrack(r.Context(), track))
 	defer func() {
 		track.end(responseStatus(w), r.Context().Err() != nil)
-		s.learnFromTrack(track, modelConfig.ID, len(body))
+		s.learnFromTrack(track, plan)
 	}()
 
 	if err := s.proxy(w, r, outbound, namespaceRewrite, state); err != nil {
