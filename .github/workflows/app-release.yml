@@ -78,11 +78,19 @@ jobs:
           $dir = (Resolve-Path 'target/release/bundle/nsis').Path
           $files = @(Get-ChildItem -LiteralPath $dir -Filter '*.exe')
           if ($files.Count -ne 1) { throw "Expected one installer in $dir, found $($files.Count)." }
-          $files | ForEach-Object {
-            '{0}  {1}' -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name
-          } | Set-Content -Encoding ascii -LiteralPath (Join-Path $dir 'SHA256SUMS')
+          # GitHub turns the spaces of a release asset's name into dots ("Local AI_" becomes
+          # "Local.AI_"): the installer takes that name first, so SHA256SUMS and the
+          # attestation name the file people download.
+          $installer = $files[0]
+          $assetName = $installer.Name -replace ' ', '.'
+          if ($assetName -ne $installer.Name) {
+            $installer = Rename-Item -LiteralPath $installer.FullName -NewName $assetName -PassThru
+          }
+          # LF line endings, so `sha256sum -c SHA256SUMS` also works outside Windows.
+          $sum = '{0}  {1}' -f (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $installer.Name
+          [IO.File]::WriteAllText((Join-Path $dir 'SHA256SUMS'), "$sum`n", [Text.Encoding]::ASCII)
           Get-Content -LiteralPath (Join-Path $dir 'SHA256SUMS')
-          "installer=$($files[0].FullName)" >> $env:GITHUB_OUTPUT
+          "installer=$($installer.FullName)" >> $env:GITHUB_OUTPUT
           "dir=$dir" >> $env:GITHUB_OUTPUT
 
       - name: Attest build provenance

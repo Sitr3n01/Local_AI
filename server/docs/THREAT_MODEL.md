@@ -101,8 +101,8 @@ The v1 Python panel logged complete request headers and undecodable compressed b
 
 `Set-V2Acl.ps1` is preview-only by default and operates only on exact,
 non-reparse targets beneath `C:\IA\local-ai-v2`. It makes the built-in
-Administrators group the owner, grants `Sitr3n` read/execute access to the
-installation, and grants that user `Modify` only beneath `state` and `logs`;
+Administrators group the owner, grants the serving user (the account the serving
+tasks run as) read/execute access to the installation, and grants that user `Modify` only beneath `state` and `logs`;
 `Administrators` and `SYSTEM` retain `FullControl` for elevated recovery. Apply
 requires an elevated shell plus `-Apply`, creates a pre-change SDDL recovery
 record, and verifies every target afterward. `-Audit` is read-only and fails on
@@ -120,7 +120,7 @@ egress rules.
 
 ## Residual risks
 
-- A process already running as `Sitr3n` can access loopback and the user's Credential Manager.
+- A process already running as the serving user can access loopback and that user's Credential Manager.
 - A SOTA harness may include more context than necessary in an explicitly
   delegated call. The adapter bounds bytes and stores nothing, but the harness
   and user remain responsible for minimizing the text sent to the local model.

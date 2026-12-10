@@ -169,9 +169,11 @@ func TestGateAppliesEachClientsOwnWait(t *testing.T) {
 }
 
 // A ticket that times out leaves the line without reordering anyone behind it.
+// The front ticket's wait is long enough for the two behind it to queue first,
+// even on a slow runner; a few milliseconds were not.
 func TestGateTimedOutTicketLeavesTheOrderIntact(t *testing.T) {
 	g := newGate(1, 4, 30*time.Second)
-	g.waits = clientWaits{interactive: 30 * time.Second, overrides: map[string]time.Duration{"impatient": 30 * time.Millisecond}}
+	g.waits = clientWaits{interactive: 30 * time.Second, overrides: map[string]time.Duration{"impatient": time.Second}}
 	holder, _ := g.acquire(context.Background())
 
 	results := make(chan string, 3)

@@ -7,6 +7,27 @@ pre-releases (`2.0.0-canary.N`).
 
 ## [Unreleased]
 
+### Fixed
+
+- `Set-V2Firewall.ps1` resolved the path of every runtime in the manifest, the
+  retired ones included, and failed when one did not exist: the 2026-12-09
+  deployment of `2.0.0-canary.2` failed on the retired Unsloth runtime and
+  rolled back, and on a clean machine, which has none of the retired runtimes,
+  every first installation would have failed the same way. Egress rules now
+  cover the runtimes of the models that belong to a deployment, the only ones
+  the router can start; a missing one still fails closed. `Test-V2Firewall.ps1`
+  checks it in CI.
+- `Test-V2Installation.ps1`, the deployment's last check, required the file of
+  every runtime in the manifest, which would have failed the same deployment
+  next and every clean installation. Like the models, a runtime is required
+  when a non-retired model uses it.
+- `Set-V2Firewall.ps1` disabled the broad inbound rules of the first
+  `python.exe` on PATH only, since its default stopped naming one user's
+  Python: a virtual environment early on PATH hid the installed Python. It now
+  takes every `python.exe` on PATH, or the one `-PythonPath` names.
+
+## [2.0.0-canary.2] - 2026-12-09
+
 ### Changed
 
 - The deployable roster runs on one runtime: the Gemma 12B Uncensored, the only
@@ -251,6 +272,12 @@ pre-releases (`2.0.0-canary.N`).
 
 ### Fixed
 
+- `Set-V2Acl.ps1` no longer names one user: the serving user it grants the
+  installation to is the account the serving tasks run as (the user who
+  registered them), or the current user before the tasks exist, and an explicit
+  `-ServingUser` must be that same account. On any machine but the original one,
+  the deployment would have tried to grant access to an account that does not
+  exist.
 - `TestRepositoryManifestExposesCanaryModels` listed four canary models while
   the manifest had five since the Eigent roster (dfa7668); it now lists the ten
   current ones in manifest order.
@@ -1401,5 +1428,6 @@ The detailed entries below are kept in the order they landed during the canary.
   launcher defaults to `local-coding` any more; pass `-Model` or rely on the
   defaults described under Changed.
 
-[Unreleased]: https://github.com/Sitr3n01/local-ai-provider/compare/v2.0.0-canary.1...HEAD
+[Unreleased]: https://github.com/Sitr3n01/Local_AI/compare/server-v2.0.0-canary.2...HEAD
+[2.0.0-canary.2]: https://github.com/Sitr3n01/Local_AI/releases/tag/server-v2.0.0-canary.2
 [2.0.0-canary.1]: https://github.com/Sitr3n01/local-ai-provider/releases/tag/v2.0.0-canary.1
