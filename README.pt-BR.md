@@ -410,6 +410,7 @@ As versões do servidor têm a tag `server-v*` e levam os binários Windows, um 
 
 | Versão do app | Data | O que mudou |
 |---|---|---|
+| [1.1.1](https://github.com/Sitr3n01/Local_AI/releases/tag/app-v1.1.1) | 10/12/2026 | Os motores do agente atualizados: o OpenCode 1.19.6 e os adaptadores do Claude 0.115.0 e do Codex 2.13.0. O diagnóstico oferece **Instalar** a quem está com os motores da 1.1.0 e agora confere também a versão do OpenCode da pasta do app. |
 | [1.1.0](https://github.com/Sitr3n01/Local_AI/releases/tag/app-v1.1.0) | 09/12/2026 | O lançamento: os motores do agente se instalam pelo app, sem lembretes de configuração no início, sem o Hermes, o `local-ai.exe` com um desinstalador que desliga a abertura com o Windows, os clientes do servidor só no loopback, e o app agora mora neste repositório. |
 | [1.0.1](https://github.com/Sitr3n01/IA_SH_2/releases/tag/v1.0.1) | 07/12/2026 | O ícone do app fica nítido nos tamanhos pequenos: de 16 a 48 px só a cabeça, e a janela e a bandeja pedem ao Windows o quadro da escala da tela. |
 | [1.0.0](https://github.com/Sitr3n01/IA_SH_2/releases/tag/v1.0.0) | 07/12/2026 | Primeira versão pública: o chat pelo Llama Chat, os agentes pelo ACP, a memória com concessão, a bandeja, o painel do servidor, o diagnóstico e o instalador NSIS por usuário. |

@@ -410,6 +410,7 @@ Server releases are tagged `server-v*` and carry the Windows binaries, an SBOM a
 
 | App version | Date | What changed |
 |---|---|---|
+| [1.1.1](https://github.com/Sitr3n01/Local_AI/releases/tag/app-v1.1.1) | Dec 10, 2026 | The agent engines updated: OpenCode 1.19.6, the Claude adapter 0.115.0 and the Codex adapter 2.13.0. The diagnostic offers **Instalar** to anyone on the 1.1.0 engines, and it now checks the version of the OpenCode in the app's folder too. |
 | [1.1.0](https://github.com/Sitr3n01/Local_AI/releases/tag/app-v1.1.0) | Dec 9, 2026 | The launch: the agent engines install from the app, no setup reminders on the home screen, Hermes removed, `local-ai.exe` with an uninstaller that turns off the Windows startup entry, loopback-only server clients, and the app now lives in this repository. |
 | [1.0.1](https://github.com/Sitr3n01/IA_SH_2/releases/tag/v1.0.1) | Dec 7, 2026 | The app icon stays sharp at small sizes: head-only frames from 16 to 48 px, and the window and tray ask Windows for the frame that matches the display scale. |
 | [1.0.0](https://github.com/Sitr3n01/IA_SH_2/releases/tag/v1.0.0) | Dec 7, 2026 | First public release: chat through Llama Chat, agents over ACP, consent-gated memory, tray, server panel, diagnostics and a per-user NSIS installer. |

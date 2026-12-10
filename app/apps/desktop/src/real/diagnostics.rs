@@ -156,7 +156,9 @@ pub(super) fn items(input: &Inputs<'_>) -> Vec<DiagnosticItem> {
         .iter()
         .filter(|a| {
             if a.package == OPENCODE_PACKAGE {
-                facts.opencode.is_none()
+                // O da pasta do app tem de estar na versão presa, senão uma atualização só do
+                // OpenCode passaria despercebida; um de fora (IA_SH_OPENCODE, PATH) basta existir.
+                facts.opencode.is_none() || a.found.as_deref().is_some_and(|v| v != a.pinned)
             } else {
                 a.found.as_deref() != Some(a.pinned.as_str())
             }
@@ -387,6 +389,41 @@ mod tests {
         assert!(!get("workdir").ok, "a pasta escolhida sumiu");
         assert_eq!(get("workdir").fix, Some(DiagnosticFix::PickWorkdir));
         assert!(get("node").ok && get("node").detail.contains("22.14.0"));
+    }
+
+    #[test]
+    fn an_opencode_in_the_app_folder_must_be_the_pinned_version() {
+        let mut facts = facts();
+        for adapter in &mut facts.adapters {
+            adapter.found = Some(adapter.pinned.clone());
+        }
+        let opencode = facts
+            .adapters
+            .iter_mut()
+            .find(|a| a.package == "opencode-ai")
+            .unwrap();
+        opencode.found = Some("1.18.0".into());
+        let view = online(true);
+        let list = items(&Inputs {
+            facts: &facts,
+            view: &view,
+            keys: [true, true],
+            central_mcp: Some(Path::new(r"C:\app\central-mcp.exe")),
+            workdir: None,
+        });
+        let engines = list.iter().find(|i| i.id == "engines").unwrap();
+        assert!(
+            !engines.ok,
+            "um OpenCode antigo na pasta do app: {engines:?}"
+        );
+        assert!(
+            engines
+                .detail
+                .contains("OpenCode 1.18.0 (a presa é 1.18.4)"),
+            "{}",
+            engines.detail
+        );
+        assert_eq!(engines.fix, Some(DiagnosticFix::InstallEngines));
     }
 
     #[test]

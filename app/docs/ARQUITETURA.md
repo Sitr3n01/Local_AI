@@ -156,9 +156,9 @@ Escrita como proposta em 27/11/2026 e implementada nas fases seguintes; as decis
 - **D2, decidida em 28/11:** o Claude carrega as suas skills e hooks. Eles são importados para uma pasta de configuração do próprio app; o login do claude.ai nunca é usado. O CLAUDE.md fica de fora por padrão. Veja `docs/historico/RESULTADOS-FASE-2.md`.
 - **D6, decidida em 28/11:** a casca da interface é o Tauri 2, que reaproveita o protótipo HTML do Pergaminho.
 - **D7, decidida em 28/11:** a interface definitiva é a Ahri (guia em `design/ahri/README.md`, implementação em `apps/desktop/ui/`), sobre os tokens do Pergaminho. A fase 5 ("UI definitiva") passa a ser só de refinos.
-- **D3, decidida em 27/11:** OK para baixar os adaptadores. Estão instalados em `.tools/` (fora do git):
-  - `@agentclientprotocol/claude-agent-acp` 0.113.0, que é o novo nome do `@zed-industries/claude-agent-acp` e traz o `claude.exe` do Agent SDK;
-  - `@agentclientprotocol/codex-acp` 2.12.1.
+- **D3, decidida em 27/11:** OK para baixar os adaptadores. Estão instalados em `.tools/` (fora do git), nas versões presas em `ferramentas/package.json`:
+  - `@agentclientprotocol/claude-agent-acp`, que é o novo nome do `@zed-industries/claude-agent-acp` e traz o `claude.exe` do Agent SDK;
+  - `@agentclientprotocol/codex-acp`, que traz o Codex.
 - **D4, decidida em 27/11:** testes com GPU só quando você autorizar, porque você vai revisar os modelos antes. Enquanto isso, tudo roda contra o LLM falso (`crates/mock-llm`).
 - **D5, decidida em 27/11:** o Hermes Agent entra como quarto motor, pelo `hermes-acp` do venv dele. **Revogada em 09/12/2026:** o Hermes saiu do app; ele travava no Windows depois de uma escrita aprovada e nunca ficou ativo.
 - **Primeiro motor:** OpenCode.

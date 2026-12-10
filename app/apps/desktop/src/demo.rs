@@ -952,7 +952,7 @@ impl Backend for DemoBackend {
                 "engines",
                 "Motores do agente",
                 true,
-                "OpenCode 1.18.4, Claude 0.113.0, Codex 2.12.1, nas versões presas.",
+                "OpenCode 1.19.6, Claude 0.115.0, Codex 2.13.0, nas versões presas.",
                 true,
             )
         } else {
@@ -960,7 +960,7 @@ impl Backend for DemoBackend {
                 "engines",
                 "Motores do agente",
                 false,
-                "Faltam ou estão em outra versão: Claude 0.113.0; Codex 2.12.1. Instalar baixa as versões presas do npm.",
+                "Faltam ou estão em outra versão: Claude 0.115.0; Codex 2.13.0. Instalar baixa as versões presas do npm.",
                 true,
             )
         };
