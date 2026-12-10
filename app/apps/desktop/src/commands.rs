@@ -280,6 +280,15 @@ pub async fn server_action(
     backend.server_action(action).await
 }
 
+/// Tira o modelo da memória (o botão de ejetar do painel do servidor, pedido do dono de 10/12).
+/// É a única ação no servidor que a janela principal pede; as outras são só da bandeja.
+#[tauri::command]
+pub async fn server_unload(backend: State<'_, SharedBackend>, model: String) -> Result<(), String> {
+    backend
+        .server_action(crate::server_control::ServerAction::Unload { model })
+        .await
+}
+
 /// O Claude Desktop como a bandeja do servidor o vê.
 #[tauri::command]
 pub async fn server_claude(

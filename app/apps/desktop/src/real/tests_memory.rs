@@ -391,6 +391,10 @@ fn every_command_has_a_permission_and_the_audit_has_only_a_reader() {
     }
     let audit: Vec<_> = commands.iter().filter(|c| c.contains("audit")).collect();
     assert_eq!(audit, [&"audit_recent"], "só existe leitura da auditoria");
+    // A janela principal tira o modelo da memória (o botão de ejetar do painel, 10/12) por um
+    // comando só dele; carregar, trocar, iniciar e encerrar seguem só da bandeja.
+    assert!(main.contains(&"allow-server-unload".to_owned()));
+    assert!(!tray.contains(&"allow-server-unload".to_owned()));
     // As ações no servidor (carregar, encerrar, Claude Desktop) são só da janela da bandeja, e ela
     // só lê o servidor e age nele: nada de memória, conversas ou configurações.
     let tray_only = [

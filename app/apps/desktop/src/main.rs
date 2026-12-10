@@ -184,6 +184,7 @@ fn main() {
             commands::server_snapshot,
             commands::server_detail,
             commands::server_action,
+            commands::server_unload,
             commands::server_claude,
             commands::window_theme,
             commands::tray_open,

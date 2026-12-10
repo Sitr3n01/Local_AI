@@ -196,7 +196,7 @@ candidate ──▶ qualified ──▶ enabled ──▶ retired
   </tr>
   <tr>
     <td align="center"><sub>Chat: o Llama Chat dentro do app, aqui contra o mock de teste.</sub></td>
-    <td align="center"><sub>O painel do servidor só lê.</sub></td>
+    <td align="center"><sub>O painel do servidor: recursos, sensores e modelos.</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="app/docs/images/settings-memory-light.png" alt="Configurações, Memória: o que os agentes podem ler (sobre você, projetos, memórias salvas), tudo desligado, e as memórias salvas"></td>
@@ -221,12 +221,12 @@ O app fala com o servidor e cumpre quatro promessas:
 
 | | |
 |---|---|
-| **Chat** | Fala direto com o servidor local. A interface é o [Llama Chat](app/apps/desktop/llama-chat/ORIGEM.md), a interface web do `llama-server`. O app serve o Llama Chat com o próprio tema, em português, ligado à mesma vaga na GPU e às mesmas preferências de modelo. Fotos e vídeos vão para os modelos que leem imagens. A pesquisa na web passa pelo Exa, ligada por padrão e desligável em Configurações → Chat. |
+| **Chat** | Fala direto com o servidor local. A interface é o [Llama Chat](app/apps/desktop/llama-chat/ORIGEM.md), a interface web do `llama-server`. O app serve o Llama Chat com o próprio tema, em português, ligado à mesma vaga na GPU e às mesmas preferências de modelo. Fotos e vídeos vão para os modelos que leem imagens. A pesquisa na web passa pelo Exa, desligada até você ligar em Configurações → Chat. |
 | **Agente** | Usa harnesses de código prontos pelo [Agent Client Protocol](https://agentclientprotocol.com): **OpenCode**, **Claude Agent** e **Codex**, trocados no menu de modelos. Cada motor roda com uma pasta de configuração própria e nunca vê as suas credenciais. No Claude Agent, o app importa só as suas skills, os hooks e o `CLAUDE.md` (uma chave nas Configurações). |
 | **Projetos** | Um projeto é uma pasta do computador. As conversas dele ficam embaixo dele na barra lateral, e o agente trabalha dentro dela. |
 | **Linha de estado** | Enquanto a resposta não mostra nada novo, uma linha discreta diz o que o servidor faz: carregando o modelo (com a porcentagem), lendo o contexto, pensando ou na fila. |
 | **"Não cabe agora"** | Quando o servidor recusa um modelo por falta de VRAM, RAM ou commit, a recusa aparece na resposta com os números do servidor. Um botão repete a rodada num contexto que cabe. |
-| **Painel do servidor** | Um painel lateral e uma página completa, só de leitura: velocidade, anel de contexto, GPU, VRAM, RAM, temperatura e energia. |
+| **Painel do servidor** | Um painel lateral e uma página completa: velocidade, anel de contexto, GPU, VRAM, RAM, temperatura e energia. O botão de ejetar do painel lateral tira da memória o modelo carregado. |
 | **Bandeja** | O app fica na bandeja do Windows e pode abrir com o Windows. Uma janela pequena carrega, troca e descarrega modelos e inicia ou encerra o servidor. |
 | **Diagnóstico** | Nove itens (servidor, tarefas agendadas, monitor, chaves, Node, OpenCode, adaptadores, ponte da memória e pasta de trabalho), cada um com o conserto. |
 
@@ -410,6 +410,7 @@ As versões do servidor têm a tag `server-v*` e levam os binários Windows, um 
 
 | Versão do app | Data | O que mudou |
 |---|---|---|
+| [1.1.2](https://github.com/Sitr3n01/Local_AI/releases/tag/app-v1.1.2) | 10/12/2026 | Correções do primeiro uso de verdade: o chat volta a rolar, o Llama Chat não cai mais sozinho na interface personalizada, os selos de tokens não copiam ao clicar e usam um formato só, a pesquisa na web vem desligada. Novidades: o botão de ejetar no painel do servidor e o botão de tema na barra do Llama Chat. |
 | [1.1.1](https://github.com/Sitr3n01/Local_AI/releases/tag/app-v1.1.1) | 10/12/2026 | Os motores do agente atualizados: o OpenCode 1.19.6 e os adaptadores do Claude 0.115.0 e do Codex 2.13.0. O diagnóstico oferece **Instalar** a quem está com os motores da 1.1.0 e agora confere também a versão do OpenCode da pasta do app. |
 | [1.1.0](https://github.com/Sitr3n01/Local_AI/releases/tag/app-v1.1.0) | 09/12/2026 | O lançamento: os motores do agente se instalam pelo app, sem lembretes de configuração no início, sem o Hermes, o `local-ai.exe` com um desinstalador que desliga a abertura com o Windows, os clientes do servidor só no loopback, e o app agora mora neste repositório. |
 | [1.0.1](https://github.com/Sitr3n01/IA_SH_2/releases/tag/v1.0.1) | 07/12/2026 | O ícone do app fica nítido nos tamanhos pequenos: de 16 a 48 px só a cabeça, e a janela e a bandeja pedem ao Windows o quadro da escala da tela. |

@@ -29,6 +29,10 @@
   const statusPill = document.querySelector("#llama-status");
   const statusPillText = document.querySelector("#llama-status-text");
   const searchNote = document.querySelector("#chat-search-note");
+  const loadingText = document.querySelector("#llama-loading-text");
+  const useCustom = document.querySelector("#llama-use-custom");
+  /** Sem o aperto de mão nesse tempo, o iframe recarrega uma vez; depois, o dono escolhe. */
+  const SLOW_MS = 10000;
   let chatUi = { url: null, reason: null };
   let llamaOrigin = null;
   let loaded = false;
@@ -42,6 +46,9 @@
   let settingsLoaded = false;
   let settingsChanged = false; // os ajustes do chat mudaram: o Llama Chat relê ao fechar o balão
   let settingsScroll = null;
+  let attempts = 0; // recargas do iframe sem resposta
+  let slowTimer = null;
+  let gaveUp = false; // o dono escolheu a interface personalizada nesta sessão
 
   const stored = key => { try { return localStorage.getItem(key); } catch { return null; } };
   const store = (key, value) => { try { localStorage.setItem(key, value); } catch { /* segue sem lembrar */ } };
@@ -55,20 +62,58 @@
   function tell(message) {
     if (loaded && llamaOrigin && frame.contentWindow) frame.contentWindow.postMessage(message, llamaOrigin);
   }
+  /** "abrindo", "lento", "falhou" ou "pronto": até o pronto, o chat diz que está abrindo. */
+  function setChatState(state, text) {
+    surface.dataset.chatState = state;
+    if (text) loadingText.textContent = text;
+    useCustom.hidden = state !== "falhou";
+  }
+  function frameUrl() {
+    return chatUi.url + "/?tema=" + themeName() + "&barra=" + (sidebarExpanded ? "aberta" : "recolhida") +
+      (attempts ? "&tentativa=" + attempts : "") + llamaHash;
+  }
+  /** O relógio só corre com a janela à vista: aberto na bandeja, o WebView pode adiar a carga. */
+  function armSlowTimer() {
+    clearTimeout(slowTimer);
+    if (!loaded || connected || gaveUp || document.visibilityState !== "visible") return;
+    slowTimer = setTimeout(onSlow, SLOW_MS);
+  }
+  document.addEventListener("visibilitychange", armSlowTimer);
+  // O iframe não informa ao pai quando a conexão é recusada. Sem o aperto de mão, ele recarrega uma
+  // vez e depois o chat oferece a interface personalizada; um pronto que chegue depois ainda vale
+  // (até 10/12, a reserva era automática e valia até o app fechar).
+  function onSlow() {
+    if (connected || gaveUp) return;
+    if (attempts < 1) {
+      attempts++;
+      setChatState("lento", "O chat está demorando para abrir. Tentando de novo…");
+      frame.src = frameUrl();
+      armSlowTimer();
+      return;
+    }
+    setChatState("falhou", "O Llama Chat não respondeu.");
+  }
+  useCustom.addEventListener("click", () => {
+    gaveUp = true;
+    warned = true; // a tela já disse por quê
+    chatUi = { url: null, reason: "O Llama Chat não respondeu." };
+    document.querySelectorAll("[data-llama-setting]").forEach(row => { row.hidden = true; });
+    goChat();
+  });
+  /** O Llama Chat desenhou: sai o "Abrindo o chat…". */
+  function showDrawn() {
+    if (gaveUp) return;
+    clearTimeout(slowTimer);
+    setChatState("pronto");
+    focusLlama();
+  }
   /** Carrega o Llama Chat uma vez; depois ele fica na página, mesmo escondido. */
   function load() {
     if (loaded || !chatUi.url) return;
     loaded = true;
-    frame.src = chatUi.url + "/?tema=" + themeName() + "&barra=" + (sidebarExpanded ? "aberta" : "recolhida") + llamaHash;
-    // O iframe não informa ao pai quando a conexão é recusada. Sem o aperto de mão, a reserva
-    // precisa aparecer, em vez de deixar a janela vazia com o seletor de Chat aceso.
-    setTimeout(() => {
-      if (connected) return;
-      chatUi = { url: null, reason: "O Llama Chat não respondeu." };
-      llamaOrigin = null;
-      document.querySelectorAll("[data-llama-setting]").forEach(row => { row.hidden = true; });
-      if (onLlama) goChat();
-    }, 10000);
+    setChatState("abrindo", "Abrindo o chat…");
+    frame.src = frameUrl();
+    armSlowTimer();
   }
   /** O botão aceso: o Llama Chat é chat; na interface do app, vale o modo de agora. */
   function mark() {
@@ -173,8 +218,16 @@
     }
     surfaceTimer = setTimeout(() => { delete app.dataset.surfaceEnter; app.classList.remove("surface-changing"); }, 220);
   }));
-  // trocar de tela pela interface do app (barra lateral, bandeja, menu) tira o Llama Chat
-  document.addEventListener("ia:route", () => { if (onLlama) setLlama(false); mark(); });
+  // Trocar de tela pela interface do app (a página do servidor, uma conversa do app) tira o Llama
+  // Chat; voltar ao início no modo Chat o traz de volta: o Voltar, a bandeja e apagar uma conversa
+  // não deixam mais a interface personalizada com o Chat aceso (10/12).
+  document.addEventListener("ia:route", () => {
+    const view = routes[activeRoute] && routes[activeRoute].view;
+    const chatHome = view === "inicio" && mode !== "Agente" && chatInterface() === "llama" && Boolean(chatUi.url);
+    if (chatHome && !onLlama) { load(); setLlama(true); focusLlama(); }
+    else if (!chatHome && onLlama) setLlama(false);
+    mark();
+  });
   new MutationObserver(mark).observe(document.querySelector("[data-composer-mode]"), { attributes: true, attributeFilter: ["data-mode"] });
 
   // "Novo" (e o Ctrl+K do app) com o Llama Chat na tela começa uma conversa nele
@@ -195,9 +248,14 @@
     }
     if ((data.tipo === "rota" || data.tipo === "pronto") && typeof data.hash === "string" && data.hash.length < 200) llamaHash = data.hash;
     if (data.tipo === "estado") showLlamaStatus(data);
+    if (data.tipo === "desenhado") showDrawn();
     if (data.tipo === "pronto") {
       connected = true;
       ready = true;
+      clearTimeout(slowTimer);
+      // um llama.js sem o "desenhado" (ou uma página que não chegou a desenhar a barra) não prende
+      // o "Abrindo o chat…" para sempre
+      if (surface.dataset.chatState !== "pronto") setTimeout(showDrawn, 3000);
       showLlamaStatus({}); // recarregado: nenhum pedido dele está em andamento
       // abriu (ou recarregou): o tema é o de agora, não o do endereço com que abriu
       tell(themeMessage());
@@ -215,6 +273,8 @@
     // o botão de configurações da barra do Llama Chat (e o atalho dele) abre o balão do app, no Chat
     if (data.tipo === "configuracoes") openSettings("chat");
     if (data.tipo === "aviso" && typeof data.texto === "string") toast(data.texto);
+    // o botão de tema da barra do Llama Chat: o mesmo do rodapé do app, que grava a preferência
+    if (data.tipo === "tema-alternar") document.querySelector("#ahri-theme").click();
   });
   // os ajustes do chat, dentro do balão: as partes viram abas, e o quadro tem a altura do conteúdo
   window.addEventListener("message", event => {
@@ -341,6 +401,12 @@
 
   /* ---- Abertura: a última interface escolhida (o chat na primeira vez) ---- */
   renderSidebar();
+  // Quando é o Llama Chat que vai abrir, o "Abrindo o chat…" aparece já, sem a interface do app por
+  // baixo enquanto o endereço dele não chega.
+  if (stored(SURFACE_KEY) !== "agente" && chatInterface() === "llama" && !location.hash.startsWith("#c-")) {
+    setChatState("abrindo", "Abrindo o chat…");
+    setLlama(true);
+  }
   Api.chatUi().then(info => {
     if (info) chatUi = info;
     try { llamaOrigin = chatUi.url ? new URL(chatUi.url).origin : null; } catch { llamaOrigin = null; }
@@ -350,7 +416,7 @@
     // carregado escondido, o Llama Chat abre na hora quando o seletor trocar para o chat
     if (chatUi.url && chatInterface() === "llama") setTimeout(load, 1200);
     // aberto no endereço de uma conversa do app (a janela recarregou): fica nela
-    if (location.hash.startsWith("#c-")) { mark(); renderSidebar(); return; }
+    if (location.hash.startsWith("#c-")) { setLlama(false); mark(); renderSidebar(); return; }
     if (stored(SURFACE_KEY) === "agente") goAgent(); else goChat();
     renderSidebar();
   });

@@ -52,7 +52,7 @@
 <symbol id="i-chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
 <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
 <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
-<symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1"/></symbol><symbol id="i-eject" viewBox="0 0 24 24"><path d="M12 5 5 13h14Z"/><path d="M5 18h14"/></symbol>
 <symbol id="i-send" viewBox="0 0 24 24"><path d="m4 4 17 8-17 8 3-8zM7 12h14"/></symbol>
 <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V3H3v13h5"/></symbol>
 <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 5v16M12 5C9 2 5 2 2 3v16c4-1 7-1 10 2 3-3 6-3 10-2V3c-3-1-7-1-10 2Z"/></symbol>
@@ -147,6 +147,10 @@
     </div>
     <section class="llama-surface" id="llama-surface" aria-label="Chat" hidden>
       <iframe id="llama-frame" title="Chat" allow="clipboard-write" referrerpolicy="no-referrer"></iframe>
+      <div class="llama-loading" id="llama-loading" role="status">
+        <p id="llama-loading-text">Abrindo o chat…</p>
+        <button type="button" class="pg-btn" id="llama-use-custom" hidden>Usar a interface personalizada</button>
+      </div>
     </section>
     <div class="conversation-footer" id="conversation-footer" hidden>
         <form class="pg-composer ahri-composer" id="thread-form">
@@ -183,6 +187,7 @@
   <aside class="server-panel" id="server-panel" aria-labelledby="server-title">
     <div class="server-head">
       <h2 id="server-title">Servidor</h2>
+      <button class="pg-icon-btn server-unload" id="server-unload" type="button" aria-label="Tirar o modelo da memória" title="Tirar o modelo da memória" hidden><svg class="pg-icon" aria-hidden="true"><use href="#i-eject"/></svg></button>
       <button class="pg-icon-btn" id="close-server" type="button" aria-label="Fechar o painel do servidor" title="Fechar"><svg class="pg-icon mirror" aria-hidden="true"><use href="#i-panel"/></svg></button>
     </div>
     <section class="server-state" aria-live="polite">

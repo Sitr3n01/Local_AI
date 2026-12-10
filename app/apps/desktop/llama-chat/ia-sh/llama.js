@@ -2,7 +2,8 @@
 /*
  * O Local AI dentro do Llama Chat. Roda antes da interface dele (script comum no <head>):
  * - o tema segue o do app (?tema=claro|escuro e as mensagens da janela do app);
- * - na primeira visita, a pesquisa na web pelo Exa fica ligada (MCP direto do navegador);
+ * - a pesquisa na web pelo Exa (MCP direto do navegador) fica na lista, desligada: o interruptor de
+ *   Configurações → Chat a liga (decisão do dono, 10/12);
  * - as conversas do Llama Chat (IndexedDB) são copiadas para o conversas.db do app;
  * - a página conta ao app onde a conversa começa (a barra lateral aberta ou fechada), para o
  *   cabeçalho do app ficar no mesmo lugar dos dois lados do seletor Chat | Agente;
@@ -83,10 +84,24 @@
     }
   }
 
-  /* ---- Primeira visita: a pesquisa na web ---- */
+  /* ---- A pesquisa na web: desligada até o dono ligar (decisão do dono, 10/12) ----
+     Ligada, as perguntas saem para o Exa. Na primeira visita ele entra na lista, desligado. A 1.1.0 e a
+     1.1.1 o ligavam sem perguntar: ele desliga uma vez, a não ser que o interruptor do app o tenha ligado. */
+  const SEARCH_CHOSEN_KEY = "IaSh.pesquisaEscolhida";
+  const SEARCH_RESET_KEY = "IaSh.pesquisaDesligadaPorPadrao";
   if (localStorage.getItem(CONFIG_KEY) === null) {
-    writeJson(CONFIG_KEY, { enableMcp: true, mcpServers: JSON.stringify([EXA]) });
+    writeJson(CONFIG_KEY, { enableMcp: true, mcpServers: JSON.stringify([{ ...EXA, enabled: false }]) });
+  } else if (localStorage.getItem(SEARCH_RESET_KEY) === null && localStorage.getItem(SEARCH_CHOSEN_KEY) === null) {
+    const config = readJson(CONFIG_KEY, {});
+    const list = servers(config);
+    const exa = list.find(s => s.id === EXA.id);
+    if (exa && exa.enabled !== false) {
+      exa.enabled = false;
+      config.mcpServers = JSON.stringify(list);
+      writeJson(CONFIG_KEY, config);
+    }
   }
+  try { localStorage.setItem(SEARCH_RESET_KEY, "1"); } catch { /* segue sem lembrar */ }
   const tema = new URLSearchParams(location.search).get("tema");
   if (tema === "claro" || tema === "escuro") applyTheme(tema, false);
 
@@ -100,6 +115,7 @@
     return config.enableMcp !== false && Boolean(exa) && exa.enabled !== false;
   }
   function setSearch(on) {
+    try { localStorage.setItem(SEARCH_CHOSEN_KEY, on ? "ligada" : "desligada"); } catch { /* segue sem lembrar */ }
     const config = readJson(CONFIG_KEY, {});
     const list = servers(config);
     const exa = list.find(s => s.id === EXA.id || s.url === EXA.url);
@@ -136,6 +152,7 @@
     const { tipo } = event.data;
     if (tipo === "tema") {
       applyTheme(event.data.tema, true);
+      placeThemeButton();
       document.documentElement.dataset.reduceMotion = String(Boolean(event.data.reduzirMovimento));
       if (typeof event.data.enviarComEnter === "boolean") {
         stateBridge().then(state => state.setSendOnEnter(event.data.enviarComEnter)).catch(() => {
@@ -190,9 +207,64 @@
       tellApp({ tipo: "configuracoes" });
     }, true);
   }
+  /* ---- O tema do app, na barra lateral (pedido do dono, 10/12) ----
+     No Chat, a barra do app (com o botão de tema no rodapé) dá lugar à do Llama Chat: o mesmo botão
+     fica ao lado de "Configurações". O app troca o tema, grava e o devolve pela mensagem "tema". */
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  function svgNode(name, attributes) {
+    const node = document.createElementNS(SVG_NS, name);
+    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+    return node;
+  }
+  /** Lua no claro (vai para o escuro) e sol no escuro, como o botão do app. */
+  function themeIcon(dark) {
+    const svg = svgNode("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" });
+    if (dark) {
+      svg.append(svgNode("circle", { cx: "12", cy: "12", r: "4" }),
+        svgNode("path", { d: "M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" }));
+    } else {
+      svg.append(svgNode("path", { d: "M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z" }));
+    }
+    return svg;
+  }
+  function placeThemeButton() {
+    if (settingsOnly || window.parent === window) return;
+    const settings = [...document.querySelectorAll("aside button")].find(isSettingsButton);
+    if (!settings || !settings.parentElement) return;
+    const row = settings.parentElement;
+    let button = row.querySelector(":scope > [data-ia-sh-tema]");
+    if (!button) {
+      button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("data-ia-sh-tema", "");
+      button.addEventListener("click", () => tellApp({ tipo: "tema-alternar" }));
+      row.setAttribute("data-ia-sh-rodape", "");
+      row.append(button);
+    }
+    const dark = appTheme === "escuro";
+    if (button.dataset.escuro === String(dark)) return;
+    button.dataset.escuro = String(dark);
+    button.replaceChildren(themeIcon(dark));
+    const label = dark ? "Usar tema claro" : "Usar tema escuro";
+    button.setAttribute("aria-label", label);
+    button.title = label;
+  }
   // pronto: a janela do app responde com o tema de agora (o ?tema= do endereço pode ser velho
   // depois de um recarregar) e fica sabendo se a pesquisa na web está ligada
   window.addEventListener("DOMContentLoaded", () => tellApp({ tipo: "pronto", hash: location.hash, pesquisa: searchOn() }));
+  // desenhado: a tela já existe (a barra lateral), e o app tira o "Abrindo o chat…" de cima dela.
+  // Um MutationObserver, não requestAnimationFrame, que para com a janela fora da vista.
+  if (!settingsOnly) {
+    const drawn = () => {
+      if (!document.querySelector("aside")) return false;
+      tellApp({ tipo: "desenhado" });
+      return true;
+    };
+    if (!drawn()) {
+      const watcher = new MutationObserver(() => { if (drawn()) watcher.disconnect(); });
+      watcher.observe(document.documentElement, { childList: true, subtree: true });
+    }
+  }
   // os ajustes mudaram na outra cópia (o balão das configurações): o app pede para reler ao fechar
   window.addEventListener("storage", event => {
     if (!settingsOnly && event.key === CONFIG_KEY) tellApp({ tipo: "ajustes-mudaram" });
@@ -430,7 +502,7 @@
     reportModal();
     if (pending) return;
     pending = true;
-    requestAnimationFrame(() => { pending = false; hideSettingsButton(); reportEdge(); offerRetry(); });
+    requestAnimationFrame(() => { pending = false; hideSettingsButton(); reportEdge(); offerRetry(); placeThemeButton(); });
   }).observe(document.documentElement, { childList: true, subtree: true,
     attributes: true, attributeFilter: ["data-state", "open", "hidden"] });
   // o painel que aparece ao passar o mouse muda uma variável no estilo do <html>

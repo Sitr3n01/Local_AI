@@ -649,6 +649,26 @@ Pedido do dono: trocar o ícone do app pela imagem que ele escolheu, para a vers
 
 ![O ícone novo em todos os tamanhos do icon.ico, nos fundos claro e escuro](evidencias/icone-20261207.png)
 
+## Refino: ejetar o modelo no painel e o tema no Llama Chat (10/12/2026, 1.1.2)
+
+Pedidos do dono depois do primeiro uso do app instalado:
+
+- **No painel lateral do servidor, um botão para tirar o modelo da memória, só com o ícone.**
+  - O ícone de ejetar (`#i-eject`) fica no cabeçalho, ao lado do fechar.
+  - Ele aparece com um modelo carregado e chama a mesma ação da bandeja.
+  - Com um pedido em andamento, fica desligado e diz por quê.
+  - O painel deixa de ser só de leitura; a página completa continua só lendo.
+- **Na barra lateral do Llama Chat, o botão de tema do app:** a lua no claro e o sol no escuro, ao lado de "Configurações", o mesmo do rodapé da barra do app. O tema vale para o app inteiro e fica gravado.
+
+Junto, as correções do Llama Chat da 1.1.2:
+- a página rola, com a barra lateral presa no topo;
+- "Abrindo o chat…" enquanto ele não desenha;
+- os selos de estatística sem a cópia no clique.
+
+![O painel do servidor com o botão de ejetar e a barra do Llama Chat com o botão de tema, no tema claro](evidencias/descarregar-e-tema-claro-20261210.jpg)
+
+![O mesmo no tema escuro](evidencias/descarregar-e-tema-escuro-20261210.jpg)
+
 ## Refino: o ícone nítido nos tamanhos pequenos (07/12/2026, 1.0.1)
 
 Pedido do dono: conferir se o ícone ficava pixelizado no app. Conferido no app em demonstração, numa tela em 125%: não havia serrilhado, mas o ícone ficava borrado e o rosto sumia.

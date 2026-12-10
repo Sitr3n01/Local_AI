@@ -381,6 +381,12 @@
           "markdownDescription": "Enables the server_snapshot command without any pre-configured scope."
         },
         {
+          "description": "Enables the server_unload command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-server-unload",
+          "markdownDescription": "Enables the server_unload command without any pre-configured scope."
+        },
+        {
           "description": "Enables the settings_get command without any pre-configured scope.",
           "type": "string",
           "const": "allow-settings-get",
@@ -631,6 +637,12 @@
           "type": "string",
           "const": "deny-server-snapshot",
           "markdownDescription": "Denies the server_snapshot command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the server_unload command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-server-unload",
+          "markdownDescription": "Denies the server_unload command without any pre-configured scope."
         },
         {
           "description": "Denies the settings_get command without any pre-configured scope.",

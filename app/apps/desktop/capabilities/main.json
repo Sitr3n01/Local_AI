@@ -34,6 +34,7 @@
     "allow-workdir-pick",
     "allow-diagnostics-run",
     "allow-engines-install",
+    "allow-server-unload",
     "allow-startup-get",
     "allow-startup-set",
     "allow-model-prefs-get",

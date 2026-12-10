@@ -1098,6 +1098,27 @@ const MODULE_PATCHES: &[(&str, &str, &str)] = &[
         "function v(){k(c,{...JC.config},!0)}",
         "function v(){iaShBaseline={...JC.config};k(c,{...JC.config},!0)}",
     ),
+    // Os selos de estatística da resposta copiavam o próprio texto ("456 tokens") ao clicar, sem
+    // nenhum sinal de cópia (10/12): o clique não faz nada, e a classe deixa o `llama.css` tirar o
+    // cursor de mão. A dica do selo segue no hover.
+    (MAIN, "function r(){Zw(String(t.value))}", "function r(){}"),
+    (
+        MAIN,
+        "function p$(e,t){T(t,!0);let n=z(t,`class`,3,``)",
+        "function p$(e,t){T(t,!0);let n=()=>`ia-sh-estatistica ${t.class??``}`",
+    ),
+    // Os números num formato só: o tempo saía com ponto ("7.0s") ao lado da velocidade com vírgula
+    // ("65,05 t/s"), e a velocidade era "t/s" na resposta e "tokens/s" no prompt.
+    (
+        MAIN,
+        "`${t.toFixed(1)}s`",
+        "`${t.toLocaleString(void 0,{minimumFractionDigits:1,maximumFractionDigits:1})} s`",
+    ),
+    (
+        MAIN,
+        "return`${G(e)??``} t/s`",
+        "return`${G(e)??``} tokens/s`",
+    ),
 ];
 
 /// Rótulos e descrições dos ajustes, com o contexto original completo, presos ao b12973.

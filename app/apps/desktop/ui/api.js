@@ -676,6 +676,8 @@
     serverDetail: async () => inTauri ? call("server_detail") : demoServerDetail(),
     /** Uma ação no servidor (ServerAction); resolve quando ela termina e rejeita com o motivo. */
     serverAction: action => inTauri ? call("server_action", { action }) : demoServerAction(action),
+    // o botão de ejetar do painel do servidor: a única ação no servidor da janela principal
+    serverUnload: model => inTauri ? call("server_unload", { model }) : demoServerAction({ kind: "unload", model }),
     /** O Claude Desktop como a bandeja do servidor o vê (ClaudeView). */
     serverClaude: async () => inTauri ? call("server_claude") : { known: true, available: true, gatewayOk: true, detail: null },
     /** Da bandeja do Windows: mostra a janela principal e, com `route` (como "servidor"), abre essa tela. */
