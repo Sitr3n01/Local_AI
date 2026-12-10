@@ -158,7 +158,7 @@ func (s *Server) handleAnthropicMessages(w http.ResponseWriter, r *http.Request)
 	r = r.WithContext(withInferenceTrack(r.Context(), track))
 	defer func() {
 		track.end(responseStatus(w), r.Context().Err() != nil)
-		s.learnFromTrack(track, model.ID, len(converted.body))
+		s.learnFromTrack(track, plan)
 	}()
 	if err := s.proxyAnthropic(w, r, converted, outbound, state); err != nil {
 		s.metrics.upstreamFailures.Add(1)

@@ -965,6 +965,32 @@ func TestRatioIsLearnedFromRuntimeUsage(t *testing.T) {
 	}
 }
 
+// A photo in the history is not a prompt of a million tokens (2026-12-10): it
+// is priced as one image, so the request goes to the smallest tier instead of
+// being refused, and it teaches the ratio nothing.
+func TestImagesArePricedAsImagesNotAsText(t *testing.T) {
+	model := tieredTestModel("tiered", k32, k64, k128)
+	model.Capabilities.Vision = true
+	router := newFakeRouter(t, model)
+	// the runtime counts an image as a few tokens, not as its base64
+	router.bytesPerToken = 1000
+	server, _ := newTierServer(t, router, nil, model)
+	photo := "data:image/png;base64," + strings.Repeat("A", 900000)
+	body := fmt.Sprintf(`{"model":"tiered","max_tokens":100,"messages":[`+
+		`{"role":"user","content":[{"type":"image_url","image_url":{"url":%q}},{"type":"text","text":"quem é?"}]},`+
+		`{"role":"assistant","content":"uma personagem"},{"role":"user","content":"e agora?"}]}`, photo)
+	response := post(t, server, "/v1/chat/completions", body, nil)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", response.Code, response.Body.String())
+	}
+	if got := contextHeaders(response); got != "32k/32768/cold" {
+		t.Fatalf("headers = %s, want 32k/32768/cold", got)
+	}
+	if got := server.estimator.ratio("tiered"); got != seedBytesPerToken {
+		t.Fatalf("a request with an image moved the ratio to %v", got)
+	}
+}
+
 // A model without tiers loads when its first byte is forwarded, so the reloading
 // mark is shown only while the edge can see that load end: a streamed answer
 // starts with the first token, a buffered one arrives whole.

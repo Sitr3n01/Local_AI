@@ -9,6 +9,13 @@ pre-releases (`2.0.0-canary.N`).
 
 ### Fixed
 
+- The context estimate priced an image's base64 as prompt text: one photo of a
+  few megabytes in a chat's history made every later turn look like a prompt
+  of over a million tokens, refused before the queue ("O prompt tem 1417774
+  tokens") or, when it fit, sized onto the largest tier, with a reload
+  (2026-12-10). Image parts (Chat Completions `image_url`, Responses
+  `input_image`) now cost a fixed allowance of 4096 tokens each, and a request
+  that carries images no longer teaches the model's bytes-per-token ratio.
 - `Set-V2Firewall.ps1` resolved the path of every runtime in the manifest, the
   retired ones included, and failed when one did not exist: the 2026-12-09
   deployment of `2.0.0-canary.2` failed on the retired Unsloth runtime and

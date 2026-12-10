@@ -2,6 +2,7 @@ package edge
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -151,6 +152,39 @@ func TestPromptEstimateSeedClampAndBoundaries(t *testing.T) {
 	}
 	if got := estimateFromRatio(99, 1000); got.Mid != 200 {
 		t.Fatalf("ratio above the ceiling estimated %+v", got)
+	}
+}
+
+// An image is priced as an image, not as the base64 that carries it.
+func TestPromptShapeSetsImagesApart(t *testing.T) {
+	photo := `"data:image/jpeg;base64,` + strings.Repeat("Q", 5000) + `"`
+	object := `{"url":` + photo + `}`
+	for _, test := range []struct {
+		name       string
+		body       string
+		images     int
+		imageBytes int
+	}{
+		{"chat part", `{"messages":[{"role":"user","content":[{"type":"text","text":"oi"},{"type":"image_url","image_url":` + object + `}]}]}`, 1, len(object)},
+		{"chat part with a bare URL", `{"messages":[{"role":"user","content":[{"type":"image_url","image_url":` + photo + `}]}]}`, 1, len(photo)},
+		{"images across the history", `{"messages":[{"role":"user","content":[{"type":"image_url","image_url":` + object + `}]},{"role":"assistant","content":"um gato"},{"role":"user","content":[{"type":"image_url","image_url":` + object + `},{"type":"text","text":"e este?"}]}]}`, 2, 2 * len(object)},
+		{"Responses part", `{"input":[{"role":"user","content":[{"type":"input_image","image_url":` + photo + `}]}]}`, 1, len(photo)},
+		{"Responses item", `{"input":[{"type":"input_image","image_url":` + photo + `}]}`, 1, len(photo)},
+		{"plain text", `{"messages":[{"role":"user","content":"oi"}]}`, 0, 0},
+		{"Responses text", `{"input":"oi"}`, 0, 0},
+		{"not JSON", `nope`, 0, 0},
+	} {
+		text, images := promptShape([]byte(test.body))
+		if images != test.images || text != len(test.body)-test.imageBytes {
+			t.Errorf("%s: %d bytes of text and %d images, want %d and %d", test.name, text, images, len(test.body)-test.imageBytes, test.images)
+		}
+	}
+	if got := estimateFromRatio(3, 3000).plus(2 * imageTokenAllowance); got.Mid != 1000+2*imageTokenAllowance ||
+		got.Lo != 700+2*imageTokenAllowance || got.Hi != 1300+2*imageTokenAllowance {
+		t.Fatalf("two images on 3000 bytes of text estimated %+v", got)
+	}
+	if got := estimateFromRatio(3, 3000).plus(0); got != estimateFromRatio(3, 3000) {
+		t.Fatalf("no images changed the estimate to %+v", got)
 	}
 }
 
