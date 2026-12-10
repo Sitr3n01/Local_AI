@@ -14,7 +14,8 @@ The chat is Llama Chat, the web interface of `llama-server`, inside the app. Cho
 
 - **Photos and videos:** the **+** to the left of the box attaches them, for a model that reads images (Gemma 4 12B QAT and both Qwen 4 files). The app shrinks a photo and takes up to eight frames from a video.
 - **Reasoning effort:** in the model menu, for the models that think.
-- **Web search** goes through Exa and can be turned off in **Configurações → Chat**.
+- **Web search** goes through Exa. It is off until you turn it on in **Configurações → Chat**; it works only with a model that uses tools.
+- **Theme:** the moon or sun button at the bottom of the sidebar, next to **Configurações**, switches between light and dark.
 
 ### Agent
 
@@ -51,7 +52,7 @@ If a tier does not fit in the memory free right now, the server refuses it inste
 ## The tray and the server panel
 
 - **The tray icon** opens a small window with the server: the loaded model, memory use, load, switch or unload a model, start or stop the server. Closing the main window keeps the app in the tray; **Sair** (quit) in the icon's menu closes it.
-- **The server panel** (the button at the top right) shows, read-only, the model, speed, context, GPU, VRAM, RAM, temperature and power, with a full page for the details.
+- **The server panel** (the button at the top right) shows the model, speed, context, GPU, VRAM, RAM, temperature and power, with a full page for the details. The eject button at its top takes the loaded model out of memory; it waits while a request is running.
 
 ## Other clients
 

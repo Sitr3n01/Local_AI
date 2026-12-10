@@ -45,6 +45,7 @@ const COMMANDS: &[&str] = &[
     "server_snapshot",
     "server_detail",
     "server_action",
+    "server_unload",
     "server_claude",
     "tray_open",
     "tray_hide",

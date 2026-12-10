@@ -73,8 +73,22 @@ aside {
   pointer-events: none;
   transition: width var(--ahri-motion-sidebar) var(--ahri-ease-out), visibility 0s var(--ahri-motion-sidebar);
 }
-[data-ia-sh-layout] { display: flex; flex-direction: row; height: 100dvh; overflow: hidden; }
+/* Quem rola é a página, como no Llama Chat original: o compositor fica preso embaixo (sticky) e
+   a seta de ir para o fim funciona. Uma altura fixa com overflow: hidden aqui cortava a conversa
+   maior que a janela, e a rolagem automática dela levava a barra lateral junto (10/12). */
+[data-ia-sh-layout] { display: flex; flex-direction: row; min-height: 100dvh; }
+[data-ia-sh-layout] > aside { position: sticky; top: 0; align-self: flex-start; }
 [data-ia-sh-conversa] { transform: none !important; touch-action: auto; min-height: 100dvh !important; min-width: 0; }
+/* Os selos de estatística (tokens, tempo, velocidade) só mostram: o clique copiava o texto deles em
+   silêncio (o MODULE_PATCHES do chat_ui.rs tira a cópia; a dica segue no hover). 10/12. */
+.ia-sh-estatistica { cursor: default !important; }
+/* O tema do app ao lado de "Configurações", só o ícone, como no rodapé do app (10/12) */
+[data-ia-sh-rodape] { display: flex; align-items: center; gap: 4px; }
+[data-ia-sh-rodape] > button:first-child { flex: 1; min-width: 0; }
+[data-ia-sh-tema] { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--surface-row-radius, 8px); background: transparent; color: inherit; cursor: pointer; }
+[data-ia-sh-tema]:hover { background: var(--action-ghost-hover); }
+[data-ia-sh-tema]:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+[data-ia-sh-tema] svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 aside > * { width: var(--ahri-sidebar-width); min-width: var(--ahri-sidebar-width); align-self: flex-end; flex-shrink: 0; }
 aside > div:first-child > div:first-child { height: 64px; min-height: 64px; }
 /* Mesma primeira linha de ação do app: topo em 72 px e alvo de 40 px. */

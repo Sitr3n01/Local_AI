@@ -196,7 +196,7 @@ candidate ──▶ qualified ──▶ enabled ──▶ retired
   </tr>
   <tr>
     <td align="center"><sub>Chat: Llama Chat inside the app, here against the test mock.</sub></td>
-    <td align="center"><sub>The server panel only reads.</sub></td>
+    <td align="center"><sub>The server panel: resources, sensors and models.</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="app/docs/images/settings-memory-light.png" alt="Settings, Memory: what agents may read (about you, projects, saved memories), all off, and the saved memories"></td>
@@ -221,12 +221,12 @@ The app talks to the server and keeps four promises:
 
 | | |
 |---|---|
-| **Chat** | Talks straight to the local server. The chat UI is [Llama Chat](app/apps/desktop/llama-chat/ORIGEM.md), the web UI of `llama-server`, served by the app, themed like the rest of it, translated to Portuguese and wired to the same GPU slot and model preferences. Photos and videos attach to models that read images. Web search goes through Exa, on by default and off in Settings → Chat. |
+| **Chat** | Talks straight to the local server. The chat UI is [Llama Chat](app/apps/desktop/llama-chat/ORIGEM.md), the web UI of `llama-server`, served by the app, themed like the rest of it, translated to Portuguese and wired to the same GPU slot and model preferences. Photos and videos attach to models that read images. Web search goes through Exa, off until you turn it on in Settings → Chat. |
 | **Agent** | Runs ready-made coding harnesses over the [Agent Client Protocol](https://agentclientprotocol.com): **OpenCode**, **Claude Agent** and **Codex**, switchable from the model menu. Each engine runs with its own config folder and never sees your credentials. For Claude Agent, the app imports only your skills, hooks and `CLAUDE.md` (a switch in Settings). |
 | **Projects** | A project is a folder on disk. Its conversations live under it in the sidebar, and the agent works inside it. |
 | **Status line** | While an answer shows nothing new, one quiet line says what the server is doing: loading the model (with a percentage), reading the context, thinking, or queued. |
 | **"Doesn't fit right now"** | When the server refuses a model for lack of VRAM, RAM or commit, the refusal shows up in the answer with the server's numbers and a one-click retry at a context size that fits. |
-| **Server panel** | A read-only side panel and full page: speed, context ring, GPU, VRAM, RAM, temperature and power. |
+| **Server panel** | A side panel and a full page: speed, context ring, GPU, VRAM, RAM, temperature and power. The side panel's eject button takes the loaded model out of memory. |
 | **Tray** | The app lives in the Windows tray, can start with Windows, and has a small window to load, swap and unload models and to start or stop the server. |
 | **Diagnostics** | Nine checks (server, scheduled tasks, monitor, keys, Node, OpenCode, adapters, memory bridge, work folder), each with its fix. |
 
@@ -410,6 +410,7 @@ Server releases are tagged `server-v*` and carry the Windows binaries, an SBOM a
 
 | App version | Date | What changed |
 |---|---|---|
+| [1.1.2](https://github.com/Sitr3n01/Local_AI/releases/tag/app-v1.1.2) | Dec 10, 2026 | Fixes from the first real use: the chat scrolls again, Llama Chat no longer falls back to the custom interface by itself, the token badges stop copying on click and use one number format, web search is off by default. New: an eject button in the server panel and the theme button in Llama Chat's sidebar. |
 | [1.1.1](https://github.com/Sitr3n01/Local_AI/releases/tag/app-v1.1.1) | Dec 10, 2026 | The agent engines updated: OpenCode 1.19.6, the Claude adapter 0.115.0 and the Codex adapter 2.13.0. The diagnostic offers **Instalar** to anyone on the 1.1.0 engines, and it now checks the version of the OpenCode in the app's folder too. |
 | [1.1.0](https://github.com/Sitr3n01/Local_AI/releases/tag/app-v1.1.0) | Dec 9, 2026 | The launch: the agent engines install from the app, no setup reminders on the home screen, Hermes removed, `local-ai.exe` with an uninstaller that turns off the Windows startup entry, loopback-only server clients, and the app now lives in this repository. |
 | [1.0.1](https://github.com/Sitr3n01/IA_SH_2/releases/tag/v1.0.1) | Dec 7, 2026 | The app icon stays sharp at small sizes: head-only frames from 16 to 48 px, and the window and tray ask Windows for the frame that matches the display scale. |

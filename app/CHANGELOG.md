@@ -2,6 +2,25 @@
 
 Formato livre, do mais novo para o mais antigo. Datas em dia/mês de 2026.
 
+## 1.1.2 (10/12)
+
+O que o primeiro uso de verdade mostrou (análise de 10/12) e dois pedidos do dono.
+
+- **O chat volta a rolar.** O `llama.css` prendia a página do Llama Chat em `100dvh` com `overflow: hidden`, mas é a página que rola nele. A conversa maior que a janela ficava cortada, e a rolagem automática levava junto a barra lateral e o compositor. Agora a página rola, a barra lateral fica presa no topo e o compositor embaixo.
+- **O Llama Chat não cai mais sozinho na interface personalizada:**
+  - Enquanto ele não desenha, o chat mostra "Abrindo o chat…" no lugar da interface do app.
+  - Sem resposta em 10 s, o iframe recarrega uma vez. Se nem assim responder, o chat diz "O Llama Chat não respondeu." e oferece "Usar a interface personalizada". Antes, a troca era automática e valia até o app fechar.
+  - Um "pronto" que chegue depois ainda vale.
+  - Voltar ao início no modo Chat (o Voltar, a bandeja, apagar uma conversa) traz o Llama Chat de volta.
+  - O relógio só corre com a janela à vista.
+- **Os selos de tokens, tempo e velocidade só mostram.** O clique copiava o texto deles ("456 tokens") em silêncio. Agora os números saem num formato só: "7,0 s", "65,05 tokens/s".
+- **A pesquisa na web pelo Exa vem desligada:**
+  - liga no interruptor de Configurações → Chat;
+  - na 1.1.0 e na 1.1.1 ela vinha ligada sem ninguém escolher, e desliga uma vez, a não ser que o interruptor do app a tenha ligado;
+  - com ela desligada, sai também o aviso "não valeu" da primeira mensagem.
+- **Tirar o modelo da memória pelo painel do servidor** (pedido do dono): um botão só com o ícone de ejetar, ao lado do fechar. É a mesma ação da bandeja: aparece com um modelo carregado e espera o servidor terminar o que está fazendo. A janela principal ganha só este comando (`server_unload`); carregar, trocar, iniciar e encerrar seguem só da bandeja (`server_action`), e um teste confere isso. O painel deixa de ser só de leitura.
+- **O tema do app na barra do Llama Chat** (pedido do dono): o botão da lua ou do sol, ao lado de "Configurações", o mesmo do rodapé da barra do app.
+
 ## 1.1.1 (10/12)
 
 Os motores do agente atualizados (PR #42 do Dependabot).

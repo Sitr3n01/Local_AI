@@ -12,7 +12,8 @@ O chat é o Llama Chat, a interface web do `llama-server`, dentro do app. Escolh
 
 - **Fotos e vídeos:** o **+** à esquerda da caixa anexa, para um modelo que lê imagens (o Gemma 4 12B QAT e os dois arquivos do Qwen 4). O app reduz a foto e tira até oito quadros do vídeo.
 - **Esforço do raciocínio:** no menu de modelos, para os modelos que pensam.
-- **Pesquisa na web:** passa pelo Exa e pode ser desligada em **Configurações → Chat**.
+- **Pesquisa na web:** passa pelo Exa. Fica desligada até você ligar em **Configurações → Chat**, e só funciona com um modelo que usa ferramentas.
+- **Tema:** o botão da lua ou do sol, embaixo da barra lateral, ao lado de **Configurações**, troca entre claro e escuro.
 
 ### Agente
 
@@ -49,7 +50,7 @@ Se um degrau não cabe na memória livre agora, o servidor recusa em vez de deix
 ## A bandeja e o painel do servidor
 
 - **O ícone na bandeja** abre uma janela pequena com o servidor: o modelo carregado, o uso de memória, carregar, trocar ou descarregar um modelo, iniciar ou encerrar o servidor. Fechar a janela principal deixa o app na bandeja; **Sair**, no menu do ícone, fecha.
-- **O painel do servidor** (o botão no canto superior direito) mostra, só para leitura, o modelo, a velocidade, o contexto, a GPU, a VRAM, a RAM, a temperatura e a potência, com uma página completa para os detalhes.
+- **O painel do servidor** (o botão no canto superior direito) mostra o modelo, a velocidade, o contexto, a GPU, a VRAM, a RAM, a temperatura e a potência, com uma página completa para os detalhes. O botão de ejetar, no alto do painel, tira da memória o modelo carregado; com um pedido em andamento, ele espera.
 
 ## Outros clientes
 

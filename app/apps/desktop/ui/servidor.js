@@ -260,7 +260,38 @@ const serverPanel = (function () {
     }));
     if (focusedModel) list.querySelector(`[data-model-id="${CSS.escape(focusedModel)}"]`)?.focus({ preventScroll: true });
   }
+  /* ---- Tirar o modelo da memória (pedido do dono, 10/12): a mesma ação da bandeja ----
+     Só aparece com um modelo carregado, e espera o servidor terminar o que está fazendo: com um
+     pedido no meio, o servidor recusaria. */
+  const unloadButton = document.querySelector("#server-unload");
+  const BUSY_PHASES = ["loading", "prompt", "generating", "queued", "busy", "maintenance"];
+  let unloading = false;
+  function renderUnload() {
+    const id = snapshot && snapshot.online ? snapshot.activeModel : null;
+    unloadButton.hidden = !id;
+    if (!id) return;
+    const name = nameOfView(id, snapshot);
+    const busy = BUSY_PHASES.includes(snapshot.phase);
+    unloadButton.disabled = unloading || busy;
+    const label = unloading ? "Tirando o " + name + " da memória…"
+      : busy ? "Espere o servidor terminar para tirar o " + name + " da memória"
+      : "Tirar o " + name + " da memória";
+    unloadButton.setAttribute("aria-label", label);
+    unloadButton.title = label;
+  }
+  unloadButton.addEventListener("click", () => {
+    const id = snapshot && snapshot.online ? snapshot.activeModel : null;
+    if (!id || unloading) return;
+    const name = nameOfView(id, snapshot);
+    unloading = true;
+    renderUnload();
+    Api.serverUnload(id)
+      .then(() => toast(name + " saiu da memória."))
+      .catch(error => toast(typeof error === "string" ? error : (error && error.message) || "Não foi possível tirar o modelo da memória."))
+      .finally(() => { unloading = false; refresh(); });
+  });
   function render() {
+    renderUnload();
     const [phase, detail] = phaseText();
     document.querySelector("#server-phase").textContent = phase;
     document.querySelector("#server-phase-detail").textContent = detail;
