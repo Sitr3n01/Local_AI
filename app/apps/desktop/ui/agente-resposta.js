@@ -24,6 +24,13 @@ const AgentAnswer = (() => {
         case "br":
           parent.append(document.createElement("br"));
           break;
+        case "link": {
+          // sem âncora e sem navegação: o texto e, entre parênteses, o endereço
+          const label = String(token.text ?? "");
+          if (token.tokens?.length) inline(parent, token.tokens); else parent.append(label);
+          if (token.href && token.href !== label) parent.append(" (" + token.href + ")");
+          break;
+        }
         case "text":
         case "escape":
           parent.append(token.text);
@@ -54,6 +61,13 @@ const AgentAnswer = (() => {
           list.append(line);
         }
         return list;
+      }
+      case "blockquote": {
+        const quote = document.createElement("blockquote");
+        for (const child of token.tokens || []) {
+          if (child.type !== "space") quote.append(block(child));
+        }
+        return quote;
       }
       case "heading":
       case "paragraph":

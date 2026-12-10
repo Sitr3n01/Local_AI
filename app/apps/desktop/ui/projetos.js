@@ -1,12 +1,12 @@
 "use strict";
 /*
- * Projetos, nas configurações (Ambiente → Projetos): a lista dos projetos e, ao abrir um, a página
+ * Projetos, nas configurações (Projetos): a lista dos projetos e, ao abrir um, a página
  * dele, com "Sobre o projeto" (nome e descrição, o que um agente lê), a pasta de trabalho, as
  * conversas, as memórias e a exclusão. Um projeto nasce de uma pasta do computador: "Novo projeto"
  * abre o seletor de pastas do Windows, e o projeto leva o nome da pasta (decisão do dono, 04/12). A barra lateral (conversas.js) lista as conversas de cada
  * projeto; o botão da pasta no compositor (pasta.js) escolhe o projeto do agente.
  * "Nova conversa" num projeto abre o início com o projeto marcado (window.ProjectHome): a conversa
- * nasce nele. O projeto não entra no prompt; um agente só lê a memória com a concessão do dono.
+ * nasce nele. O projeto não entra no prompt; um agente só lê a memória com a permissão do dono.
  * Os dados vêm do MemoryKit (memoria.js). Todo texto entra no DOM por textContent.
  */
 (() => {
@@ -256,6 +256,8 @@
     if (activeRoute !== "inicio") return;
     document.querySelector("#page-title").textContent = homeProject ? `Nova conversa em ${homeProject.name}` : routes.inicio.title;
   }
+  // o Llama Chat saiu da tela: o título do início volta a dizer em que projeto a conversa nasce
+  document.addEventListener("ia:titulo", markHome);
   function setHome(project) {
     homeProject = project ? { id: project.id, name: project.name } : null;
     markHome();

@@ -780,6 +780,12 @@ O `edge_contract.py` do servidor (worktree do elenco) contra o `llama-server` de
   - **Falta só o contrato inteiro pelo edge,** depois do deploy, antes de ligar o `function_calling` do gpt-oss.
 - **O que isso libera:** o `function_calling` nos dois Qwen 4, junto com a ida e volta de ferramentas pelo app (`ao-vivo-qwen4`, depois do deploy). Os 9/9 do Qwen 4 contrastam com o 14/16 da qualidade de 08/12, em que ele omitia o `exclude` opcional dentro de `filters`: o contrato não testa argumento opcional aninhado.
 
+### O Gemma 4 12B Uncensored (`sonda-ferramentas-uncensored`, 10/12)
+O dono pediu o Uncensored também no agente e deu o "start" desta sonda. A mesma sonda, só nele, no runtime do manifesto (`amd-rocm-b13042-mix`, `HIP_VISIBLE_DEVICES=1`), a 32k: **PASS 9/9**, medição válida, em 1 min. As três informativas também passaram (o `developer` depois de conteúdo, o `tool_choice` em forma de objeto e a imagem recusada). Relatório em `C:\IA\tmp\noite-uncensored-20261210\`.
+
+- **O que isso libera:** o mesmo degrau do Qwen 4. Falta ligar o `function_calling` dele no manifesto, fazer o deploy e rodar o contrato pelo edge (`MODEL_PROMOTION.md`). Depois disso, o app o mostra ativo no agente, sem outra mudança (card A35).
+- **O que a sonda não mede:** a segurança. O modelo teve as recusas removidas no treino. No agente, o modo Perguntar é o recomendado com ele.
+
 ## O 1M experimental do Gemma (`janela-gemma-1m`)
 O perfil do elenco no degrau `1024k` (YaRN com fator 4 sobre a janela de treino de 262.144), no runtime dele (b10225). A sonda sobe, lê o `/props` e o `/slots` e desce.
 

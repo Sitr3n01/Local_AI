@@ -2,7 +2,7 @@
 /*
  * Chat | Agente (decisão do dono, 05/12): o seletor do cabeçalho troca de interface, como no
  * Claude Desktop. O chat é o Llama Chat (a interface do llama.cpp, servida pelo app em
- * 127.0.0.1) ou, em Preferências, a interface personalizada (a do próprio app); o agente é
+ * 127.0.0.1) ou, em Configurações → Chat, a interface personalizada (a do próprio app); o agente é
  * sempre a do app. O modo de uma conversa nova vem daqui: o seletor de modo saiu do compositor.
  *
  * Sem a sensação de "um app dentro do outro" (decisão do dono, 05/12): o Llama Chat ocupa a janela
@@ -41,6 +41,8 @@
   let llamaModalOpen = false;
   let warned = false;
   let lastModel = null;
+  const pageTitle = document.querySelector("#page-title");
+  let llamaTitle = null; // o título que o Llama Chat contou (null: conversa nova)
   let ready = false; // o Llama Chat abriu e respondeu (pronto)
   let connected = false; // o aperto de mão já aconteceu, mesmo durante uma atualização de ajustes
   let settingsLoaded = false;
@@ -151,15 +153,47 @@
     for (const node of document.querySelectorAll(".app-top, .sidebar-controls, #server-panel")) node.inert = open;
     if (open) closeComposerMenus();
   }
+  /** O cabeçalho mostra o título da conversa do Llama Chat enquanto ele está na tela. */
+  function applyLlamaTitle() {
+    if (!pageTitle) return;
+    if (onLlama) { pageTitle.textContent = llamaTitle || "Nova conversa"; return; }
+    // de volta à interface do app: o título é o da tela dela (o início avisa projetos.js, que sabe
+    // se a conversa nova nasce num projeto)
+    pageTitle.textContent = (routes[activeRoute] && routes[activeRoute].title) || "Nova conversa";
+    document.dispatchEvent(new CustomEvent("ia:titulo"));
+  }
+  /** Retângulo do iframe (coordenadas do iframe) para a janela do app; null se vier inválido. */
+  function pageRect(rect) {
+    if (!rect || typeof rect !== "object") return null;
+    const { left, top, right, bottom } = rect;
+    if (![left, top, right, bottom].every(n => Number.isFinite(n) && Math.abs(n) < 100000)) return null;
+    const origin = frame.getBoundingClientRect();
+    return { left: left + origin.left, top: top + origin.top, right: right + origin.left, bottom: bottom + origin.top };
+  }
+  /** O app diz ao Llama Chat o modelo escolhido (com o mapa id -> nome) e o nome do usuário. */
+  function sendModel() {
+    const names = {};
+    if (typeof allModels !== "undefined") for (const model of allModels) if (model && model.id && model.name) names[model.id] = model.name;
+    const picked = typeof selectedModel === "function" ? selectedModel() : null;
+    const select = document.querySelector("#model-select");
+    const name = (select && select.value) || (picked && picked.name) || "";
+    if (name) tell({ tipo: "modelo", nome: String(name), nomes: names });
+  }
+  function sendProfile() {
+    tell({ tipo: "perfil", nome: typeof currentNickname === "string" && currentNickname ? currentNickname : "Usuário" });
+  }
   /** Põe o Llama Chat no lugar da conversa do app, ou o tira. */
   function setLlama(on) {
     if (on === onLlama && app.dataset.surface) return;
     onLlama = on;
     app.dataset.surface = on ? "llama" : "app";
     surface.hidden = !on;
+    // um tema trocado enquanto o Llama Chat carregava pode não ter chegado: ao aparecer, ele recebe o de agora
+    if (on) tell(themeMessage());
     mark();
     renderSidebar();
     renderModal();
+    applyLlamaTitle();
   }
 
   /** Vai para o início já, no mesmo quadro da troca: pelo endereço (navigate), a troca de tela
@@ -227,8 +261,9 @@
     if (chatHome && !onLlama) { load(); setLlama(true); focusLlama(); }
     else if (!chatHome && onLlama) setLlama(false);
     mark();
+    applyLlamaTitle();
   });
-  new MutationObserver(mark).observe(document.querySelector("[data-composer-mode]"), { attributes: true, attributeFilter: ["data-mode"] });
+  document.addEventListener("ia:mode", mark); // setMode (painel.js) avisa a troca de modo
 
   // "Novo" (e o Ctrl+K do app) com o Llama Chat na tela começa uma conversa nele
   document.addEventListener("click", event => {
@@ -259,6 +294,8 @@
       showLlamaStatus({}); // recarregado: nenhum pedido dele está em andamento
       // abriu (ou recarregou): o tema é o de agora, não o do endereço com que abriu
       tell(themeMessage());
+      sendModel();
+      sendProfile();
       tell({ tipo: "barra-definir", aberta: sidebarExpanded });
       searchSwitch.checked = Boolean(data.pesquisa);
       searchSwitch.disabled = false;
@@ -268,10 +305,24 @@
     if (data.tipo === "barra" && typeof data.aberta === "boolean" && data.aberta !== sidebarExpanded) {
       tell({ tipo: "barra-definir", aberta: sidebarExpanded });
     }
-    // os ajustes do chat mudaram (no balão das configurações): ele relê quando o balão fechar
-    if (data.tipo === "ajustes-mudaram") settingsChanged = true;
+    // os ajustes do chat mudaram (no balão das configurações): ele relê quando o balão fechar; a
+    // gravação que o fechamento pede chega com o balão já fechado, e aí ele relê na hora
+    if (data.tipo === "ajustes-mudaram") {
+      if (dialog.open) settingsChanged = true;
+      else tell({ tipo: "recarregar" });
+    }
     // o botão de configurações da barra do Llama Chat (e o atalho dele) abre o balão do app, no Chat
-    if (data.tipo === "configuracoes") openSettings("chat");
+    if (data.tipo === "configuracoes") openSettings(data.pagina === "geral" ? "geral" : "chat");
+    // o título da conversa dele, para o cabeçalho
+    if (data.tipo === "titulo" && (data.texto === null || (typeof data.texto === "string" && data.texto.length <= 300))) {
+      llamaTitle = data.texto && data.texto.trim() ? data.texto.trim() : null;
+      applyLlamaTitle();
+    }
+    // o modelo e o menu do usuário abrem no app, ancorados no botão que o Llama Chat desenhou
+    if (data.tipo === "menu" && (data.qual === "modelo" || data.qual === "usuario") && typeof openMenuAt === "function") {
+      const rect = pageRect(data.rect);
+      if (rect) openMenuAt(data.qual === "modelo" ? "model-menu" : "user-menu", rect, frame);
+    }
     if (data.tipo === "aviso" && typeof data.texto === "string") toast(data.texto);
     // o botão de tema da barra do Llama Chat: o mesmo do rodapé do app, que grava a preferência
     if (data.tipo === "tema-alternar") document.querySelector("#ahri-theme").click();
@@ -319,6 +370,8 @@
     .observe(document.querySelector("#settings-chat"), { attributes: true, attributeFilter: ["hidden"] });
   // fechar o balão com os ajustes do chat mudados: o Llama Chat da conversa relê a configuração
   dialog.addEventListener("close", () => {
+    // a mudança que ainda não saiu do campo (um texto sendo digitado) é gravada agora
+    if (settingsLoaded && llamaOrigin && settingsFrame.contentWindow) settingsFrame.contentWindow.postMessage({ tipo: "salvar" }, llamaOrigin);
     if (!settingsChanged) return;
     settingsChanged = false;
     tell({ tipo: "recarregar" });
@@ -327,6 +380,8 @@
   // O atalho de envio também é único: a preferência salva vale nos dois compositores.
   document.addEventListener("ia:settings", () => {
     tell(themeMessage());
+    sendProfile();
+    sendModel();
     if (settingsLoaded && llamaOrigin) settingsFrame.contentWindow.postMessage(themeMessage(), llamaOrigin);
   });
   new MutationObserver(() => {
@@ -343,6 +398,7 @@
   });
   // outro modelo de chat: o Llama Chat relê o modelo (o pedido já usa o novo de qualquer jeito)
   document.addEventListener("ia:model", () => {
+    sendModel();
     const picked = mode !== "Agente" && typeof selectedModel === "function" ? selectedModel() : null;
     if (!picked || picked.id === lastModel) return;
     const first = lastModel === null;

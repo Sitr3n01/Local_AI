@@ -82,13 +82,46 @@ aside {
 /* Os selos de estatística (tokens, tempo, velocidade) só mostram: o clique copiava o texto deles em
    silêncio (o MODULE_PATCHES do chat_ui.rs tira a cópia; a dica segue no hover). 10/12. */
 .ia-sh-estatistica { cursor: default !important; }
-/* O tema do app ao lado de "Configurações", só o ícone, como no rodapé do app (10/12) */
-[data-ia-sh-rodape] { display: flex; align-items: center; gap: 4px; }
-[data-ia-sh-rodape] > button:first-child { flex: 1; min-width: 0; }
-[data-ia-sh-tema] { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--surface-row-radius, 8px); background: transparent; color: inherit; cursor: pointer; }
-[data-ia-sh-tema]:hover { background: var(--action-ghost-hover); }
-[data-ia-sh-tema]:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
-[data-ia-sh-tema] svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* O b12973 pinta a opção marcada por [data-checked], que o componente dele não põe (ele põe
+   data-state="checked"): a marcada saía como um anel vazio, menor que a desmarcada, e não dava para
+   ver qual valia (10/12). Aqui ela fica como a caixa marcada: preenchida, com o ponto no meio. */
+[data-slot="radio-group-item"][data-state="checked"] {
+  background-color: var(--action-primary);
+  border-color: var(--action-primary);
+  color: var(--fg-on-action);
+}
+/* A contagem de tokens fica só com o número: sai o ícone "ab" na frente dela (pedido do dono, 10/12). */
+.ia-sh-estatistica .lucide-whole-word { display: none; }
+/* Os botões "ghost" do Llama Chat ganhavam sombra no hover e desfocavam o que estava atrás. Nos de
+   embaixo da resposta (Copiar, Editar…) o fundo do hover sai (hover:bg-transparent) e sobrava só a
+   sombra: um halo cinza em volta de um botão invisível, 5 vezes mais forte no tema escuro (10/12).
+   Aqui eles ficam como os botões de ícone do app: sem sombra nem desfoque, com o fundo liso no hover. */
+button[class*="hover:shadow-(--button-shadow)"] { -webkit-backdrop-filter: none; backdrop-filter: none; }
+button[class*="hover:shadow-(--button-shadow)"]:hover { box-shadow: none; }
+button[class*="hover:shadow-(--button-shadow)"][class*="hover:bg-transparent"]:hover { background-color: var(--ahri-canvas-raised); }
+/* Os menus de 192 px fixos (w-48) cortavam os rótulos em português: em "Mover para um grupo", a seta
+   passava 14 px da borda do item (10/12). Eles crescem até caber, com um teto. */
+[data-slot="dropdown-menu-content"].w-48 { width: max-content; min-width: 12rem; max-width: 18rem; }
+/* Os ícones de traço que o llama.js desenha (o mesmo traço do app) */
+[data-ia-sh-icone] { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+/* A primeira linha: a dica de atalho à direita, como o kbd do app (o do Llama Chat fica escondido) */
+[data-ia-sh-kbd] { margin-left: auto; padding-left: 8px; font-family: var(--ahri-font-sans); font-size: 12px; font-weight: 400; color: var(--ahri-ink-muted); pointer-events: none; }
+/* O rodapé do app: [inicial e nome] [configurações] [tema], como o .sidebar-account do ahri.css */
+[data-ia-sh-conta] { display: grid; grid-template-columns: minmax(0, 1fr) 28px 28px; align-items: center; gap: 2px; min-height: 40px; margin: 8px 8px 8px; padding: 4px; border-radius: 8px; background: var(--ahri-canvas-raised); }
+[data-ia-sh-conta] > button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--ahri-ink-muted); cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
+[data-ia-sh-conta] > button:hover { color: var(--ahri-ink); background: var(--ahri-accent-soft); }
+[data-ia-sh-conta] > button:focus-visible { outline: 2px solid var(--ahri-focus-ring); outline-offset: 1px; }
+[data-ia-sh-conta] > [data-ia-sh-usuario] { display: flex; align-items: center; gap: 7px; width: auto; min-width: 0; min-height: 32px; padding: 4px 5px; justify-content: flex-start; color: var(--ahri-ink); font-size: 13px; line-height: 20px; text-align: left; }
+[data-ia-sh-nome] { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-ia-sh-avatar] { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ahri-accent-soft); color: var(--ahri-ink-muted); font-size: 9px; line-height: 1; }
+[data-ia-sh-conta] svg { width: 14px; height: 14px; stroke-width: 1.5; }
+/* O botão do modelo no compositor, como o .model-trigger do app */
+[data-ia-sh-modelo] { display: inline-flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; max-width: 180px; min-height: 32px; padding: 4px 10px; border: 1px solid transparent; border-radius: 0; background: transparent; box-shadow: none; color: var(--ahri-ink-muted); font-family: var(--ahri-font-sans); font-size: 12px; cursor: pointer; transition: color 150ms ease; }
+[data-ia-sh-modelo]:hover { color: var(--ahri-ink); }
+[data-ia-sh-modelo]:focus-visible { outline: 2px solid var(--ahri-focus-ring); outline-offset: 1px; }
+[data-ia-sh-modelo-nome] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-ia-sh-modelo] svg { width: 14px; height: 14px; stroke-width: 1.8; }
+html[data-ia-sh-ajustes] [data-ia-sh-modelo], html[data-ia-sh-ajustes] [data-ia-sh-conta] { display: none; }
 aside > * { width: var(--ahri-sidebar-width); min-width: var(--ahri-sidebar-width); align-self: flex-end; flex-shrink: 0; }
 aside > div:first-child > div:first-child { height: 64px; min-height: 64px; }
 /* Mesma primeira linha de ação do app: topo em 72 px e alvo de 40 px. */
@@ -194,6 +227,13 @@ html[data-ia-sh-ajustes] body {
   background: transparent;
   --surface-page: transparent;
   --background: transparent;
+  /* O Llama Chat prende a rolagem no html e no body (overscroll-behavior: none); aqui o quadro
+     tem a altura do conteúdo, e a roda do mouse precisa passar para o balão, que é quem rola. */
+  overscroll-behavior: auto;
+}
+/* A gravação é sozinha (llama.js): o aviso "Ajustes salvos" a cada mudança sai; os erros ficam. */
+html[data-ia-sh-ajustes] [data-sonner-toast][data-type="success"] {
+  display: none !important;
 }
 html[data-ia-sh-ajustes] aside,
 html[data-ia-sh-ajustes] [class*="settings-tabs-top"] > div:first-child,

@@ -11,11 +11,12 @@ use memory::broker::{Decision, GrantClient, GrantRequest};
 use mock_llm::{Scenario, ToolCallScript};
 
 use super::tests::{
-    Events, agent_request, engine_available, harness, harness_with, responding_ui, work_dir,
+    Events, agent_request, engine_available, harness, harness_with, request, responding_ui,
+    work_dir,
 };
 use crate::backend::{
     Backend, DoneReason, MemoryDraft, MemoryScope, PermissionDecision, ProfileFact, ProjectDraft,
-    limits,
+    RunMode, limits,
 };
 
 const SECRET: &str = "CODIGO_TELA_5512";
@@ -504,4 +505,43 @@ async fn an_agent_with_a_grant_finds_a_memory_made_on_the_screen_and_the_audit_s
     assert_eq!(row.subject, "opencode/mock-agent");
     assert_eq!(row.query, "limão");
     b.shutdown().await;
+}
+
+#[tokio::test]
+async fn the_app_chat_sends_the_profile_as_the_first_system_message_when_the_switch_is_on() {
+    let h = harness(Scenario::Text, None).await;
+    h.backend.profile_set(fact("nome", "Ana")).await.unwrap();
+    let send = |id: &'static str| {
+        let h = &h;
+        async move {
+            let events = Events::default();
+            let mut req = request(id, RunMode::Chat, "oi");
+            req.conversation_id = id.into();
+            h.backend.chat_send(req, events.sink()).await.unwrap();
+            assert_eq!(events.error(), None);
+            h.mock
+                .recorded()
+                .into_iter()
+                .rev()
+                .find(|r| r.path == "/v1/chat/completions")
+                .unwrap()
+                .body
+        }
+    };
+    let body = send("c1").await;
+    let messages = body["messages"].as_array().unwrap();
+    assert_eq!(messages[0]["role"], "system");
+    assert!(
+        messages[0]["content"]
+            .as_str()
+            .unwrap()
+            .ends_with("- Como chamar: Ana")
+    );
+    assert_eq!(messages.last().unwrap()["content"], "oi");
+
+    let mut settings = h.backend.settings_get().await.unwrap();
+    settings.personalize_chat = false;
+    h.backend.settings_save(settings).await.unwrap();
+    let body = send("c2").await;
+    assert_eq!(body["messages"][0]["role"], "user");
 }

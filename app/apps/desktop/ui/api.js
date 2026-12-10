@@ -8,6 +8,7 @@
  *
  * Contrato (JSON em camelCase, espelhando src/backend.rs):
  *   Settings    { nickname, fullName, sendShortcut: "enter"|"ctrl-enter", reduceMotion, model (chat), agentModel, engine, effort, agentWorkdir, claudeLoadUserConfig, startServer,
+ *                 personalizeChat (Personalização entra no começo de cada conversa do chat; padrão true),
  *                 agentPermissionMode: "ask"|"edits"|"plan"|"full" }
  *   ModelInfo   { id, name, description, agentCapable, role: "chat"|"agent"|"both", vision (lê imagens), tools (usa ferramentas: a pesquisa na web do Llama Chat) }
  *   Attachment  { kind: "image"|"video", name, thumb (data URL), frames: [{ data (data URL), atMs|null }] }  (só no chat)
@@ -23,8 +24,9 @@
  *   ChatEvent   { type: "queued", position } | { type: "started" } | { type: "delta", text } | { type: "reasoning", text }
  *             | { type: "usage", promptTokens, completionTokens } | { type: "notice", message }
  *             | { type: "tool", id, title|null, kind|null, status|null: "pending"|"running"|"complete"|"failed", detail|null }
- *             | { type: "permissionRequest", id, title, command, description, who }
- *             | { type: "memoryGrantRequest", id, scopes: ["profile"|"projects"|"memories"], reason }
+ *             | { type: "permissionRequest", id, title, command, description, who, timeoutSecs }
+ *             | { type: "memoryGrantRequest", id, scopes: [um só: "profile"|"projects"|"memories"], reason (frase em português que começa por quem pede), timeoutSecs }
+ *               (os dois pedidos têm prazo: ao vencer, o backend nega sozinho e a interface tira o pedido da tela)
  *             | { type: "done", reason: "completed"|"cancelled" }
  *             | { type: "error", message, retract?, refusal?: { model, fits|null } }  (refusal: o modelo não cabe agora)
  *   ModeState   { holder: "free"|"chat"|"agent", chatAvailable, agentAvailable, reason|null, queuePosition|null, serverOnline, reloading: { model, tier, reason }|null }
@@ -126,12 +128,14 @@
   const demoDefaults = {
     nickname: "Usuário", fullName: "", sendShortcut: "enter", reduceMotion: false,
     model: "gemma-12b-qat", agentModel: "gemma-12b-qat", engine: "opencode", effort: "medium", experimentalEffort: false, agentWorkdir: "", claudeLoadUserConfig: true,
-    startServer: true, agentPermissionMode: "ask"
+    startServer: true, personalizeChat: true, agentPermissionMode: "ask"
   };
   const demoChatAnswer = "Esta é uma resposta de demonstração, enviada em pedaços como o servidor local faria. Na aplicação, o modelo escolhido responde aqui, com a mesma tipografia e os controles desta conversa.";
   const demoAgentAnswer = "Vou conferir a organização do projeto e validar os testes. Antes de executar um comando, peço a sua permissão.";
   const demoCancelled = new Set();
   let demoPermissionWait = null; // a rodada do agente espera a resposta do pedido de permissão
+  let demoMemoryWait = null;     // e a do pedido de leitura da memória
+  const demoRequestSecs = 120;   // o prazo dos pedidos (timeoutSecs)
   const demoProjectFolders = new Map([[1, "C:\\Users\\você\\Documents\\Local_AI"]]); // pasta de cada projeto, só em RAM
   /* O diagnóstico e a abertura com o Windows, de mentira: faltam os motores (o "Instalar" finge
      instalar), e a pasta padrão vem das configurações. */
@@ -474,11 +478,12 @@
     if (agent && req.permissionMode !== "full") {
       onEvent({ type: "permissionRequest", id: "demo-permission", title: "Posso executar este comando?",
         command: "cargo test --workspace", description: "Executa os testes do projeto.",
-        who: "OpenCode · no projeto Local_AI" });
-      await new Promise(resolve => { demoPermissionWait = resolve; });
-    } else if (/mem[óo]ria/i.test(req.text)) {
-      onEvent({ type: "memoryGrantRequest", id: "demo-memory", scopes: ["profile", "projects"],
-        reason: "O modelo pediu contexto sobre você para responder melhor." });
+        who: "OpenCode · no projeto Local_AI", timeoutSecs: demoRequestSecs });
+      await Promise.race([new Promise(resolve => { demoPermissionWait = resolve; }), sleep(demoRequestSecs * 1000)]);
+    } else if (agent && /mem[óo]ria/i.test(req.text)) {
+      onEvent({ type: "memoryGrantRequest", id: "demo-memory", scopes: ["profile"],
+        reason: "opencode/gemma-12b-qat pede para ler o seu perfil (ferramenta perfil_ler).", timeoutSecs: demoRequestSecs });
+      await Promise.race([new Promise(resolve => { demoMemoryWait = resolve; }), sleep(demoRequestSecs * 1000)]);
     }
     onEvent({ type: "done", reason: "completed" });
   }
@@ -625,6 +630,7 @@
       if (!inTauri) {
         demoCancelled.add(runId);
         if (demoPermissionWait) { demoPermissionWait("deny"); demoPermissionWait = null; }
+        if (demoMemoryWait) { demoMemoryWait([]); demoMemoryWait = null; }
         return Promise.resolve();
       }
       return call("chat_cancel", { runId });
@@ -710,8 +716,12 @@
       if (demoPermissionWait) { demoPermissionWait(decision); demoPermissionWait = null; }
       return Promise.resolve();
     },
-    /** Resposta a um pedido de memória: scopes = os trechos liberados (vazio = negado). */
-    memoryGrantAnswer: (requestId, scopes) => inTauri ? call("memory_grant_answer", { answer: { requestId, scopes } }) : Promise.resolve(),
+    /** Resposta a um pedido de leitura da memória (o id do evento é obrigatório): scopes = o que foi permitido nesta sessão do agente (vazio = negado). */
+    memoryGrantAnswer: (requestId, scopes) => {
+      if (inTauri) return call("memory_grant_answer", { answer: { requestId, scopes } });
+      if (demoMemoryWait) { demoMemoryWait(scopes); demoMemoryWait = null; }
+      return Promise.resolve();
+    },
 
     /** Memórias, da mais recente para a mais antiga. */
     memoryList: async () => inTauri ? call("memory_list") : copy(demoMemory.memories),

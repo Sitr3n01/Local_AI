@@ -11,7 +11,9 @@ body.tray-body { margin: 0; overflow: hidden; background: var(--canvas); color: 
 .tray-brand { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--ink); color: var(--on-ink); }
 .tray-brand .pg-icon { width: 17px; height: 17px; }
 .tray-head h1 { font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -.2px; white-space: nowrap; }
-.server-env { letter-spacing: .06em; font-size: 10px; }
+/* o ambiente em caixa normal ("canary"); o title explica. Quando aparece, ele e a pílula vão para a direita */
+.server-env { font-size: 11px; margin-left: auto; }
+.server-env + .server-pill { margin-left: 0; }
 /* A pílula, como a da bandeja do servidor, sem cor: o ponto cheio é trabalho ou pronto, o
    contorno é parado, e o fundo cheio é o que pede atenção (desligado, sem espaço). */
 .server-pill { display: inline-flex; flex: none; align-items: center; gap: 6px; margin-left: auto; padding: 0 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-muted); font-size: 11px; line-height: 20px; white-space: nowrap; }
@@ -29,7 +31,9 @@ body.tray-body { margin: 0; overflow: hidden; background: var(--canvas); color: 
 .server-load[data-indeterminate='true'] .server-meter__fill { width: 34%; }
 .server-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
 .tray-notice { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--ink); border-radius: 10px; color: var(--ink); font-size: 12px; line-height: 17px; box-shadow: var(--focus-glow); }
-.tray-start { width: 100%; margin-top: 12px; }
+.tray-recover { display: flex; gap: 8px; margin-top: 12px; }
+.tray-recover .pg-btn { flex: 1 1 0; }
+.tray-recover:not(:has(> :not([hidden]))) { display: none; }
 .tray-section { display: flex; flex-direction: column; gap: 10px; padding: 14px 2px 12px; }
 .tray-section + .tray-section { border-top: 1px solid var(--line); }
 .tray-section__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -50,12 +54,11 @@ body.tray-body { margin: 0; overflow: hidden; background: var(--canvas); color: 
 /* na janela pequena, o botão de contorno em cinza parece desabilitado: os que valem ficam na tinta */
 .tray .pg-btn:not(.pg-btn--filled):not(:disabled) { color: var(--ink); }
 .server-action-note { color: var(--ink-muted); font-size: 12px; line-height: 17px; }
-.server-action-note[hidden] { display: none; }
 
 /* ---- Máquina: barras curtas e os sensores numa linha ---- */
 .tray-bars { display: flex; flex-direction: column; gap: 10px; }
 .tray-bars .server-bar__note { margin-top: 3px; }
-.tray-sensors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 2px 0 0; }
+.tray-sensors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 2px 0 0; }
 .tray-sensors > div { min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; }
 .tray-sensors dt { color: var(--ink-muted); font-size: 11px; line-height: 15px; }
 .tray-sensors dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -67,7 +70,6 @@ body.tray-body { margin: 0; overflow: hidden; background: var(--canvas); color: 
 .tray-foot__row .pg-icon { width: 15px; height: 15px; }
 .tray-stop { margin-left: auto; }
 .server-confirm { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--ink); border-radius: 10px; font-size: 12px; line-height: 17px; box-shadow: var(--focus-glow); }
-.server-confirm[hidden] { display: none; }
 .tray-toast { position: fixed; left: 12px; right: 12px; bottom: 64px; padding: 8px 12px; border: 1px solid var(--glass-border); border-radius: 10px; background: var(--surface-strong); box-shadow: var(--elev-2); color: var(--ink); font-size: 12px; line-height: 17px; }
 
 /* Movimento: as barras deslizam até o valor novo, o título que muda aparece de leve, a barra sem

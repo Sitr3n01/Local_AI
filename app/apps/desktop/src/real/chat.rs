@@ -167,7 +167,18 @@ fn trim_for_overflow(
         (target / n_prompt as f64).min(0.95)
     };
     let budget = ((estimated as f64 * scale) as u32).min(estimated.saturating_sub(1) as u32);
-    fit_history_with(prior, text, attached, images, Some(budget))
+    // O "Sobre você" (a primeira de `sent`) fica na frente e sai do orçamento do histórico.
+    let system = sent.first().filter(|m| m.role == "system");
+    let reserved = system.map_or(0, |m| wire_cost(m, images));
+    let mut messages = fit_history_with(
+        prior,
+        text,
+        attached,
+        images,
+        Some(budget.saturating_sub(reserved)),
+    );
+    messages.splice(0..0, system.cloned());
+    messages
 }
 
 fn overflow_message(n_prompt: u64, n_ctx: u64) -> String {
@@ -202,7 +213,14 @@ pub(super) async fn run(
         .max_tokens
         .or(profile.max_output)
         .unwrap_or(DEFAULT_OUTPUT);
-    let budget = (profile.window_tokens > 0).then(|| prompt_budget(profile.window_tokens, output));
+    // O "Sobre você" vai na frente de tudo e sai do orçamento do histórico.
+    let system = inner
+        .chat_preamble()
+        .await
+        .map(|text| ChatMessage::text("system", text));
+    let reserved = system.as_ref().map_or(0, |m| estimate_tokens(&m.content));
+    let budget = (profile.window_tokens > 0)
+        .then(|| prompt_budget(profile.window_tokens, output).saturating_sub(reserved));
     // um modelo sem visão não recebe as imagens antigas da conversa, só uma nota no lugar delas
     let reads_images = known.as_ref().is_some_and(|m| m.capabilities.vision);
     let seen: Cow<'_, [HistoryMessage]> = if !reads_images {
@@ -214,6 +232,7 @@ pub(super) async fn run(
     };
     let images = ImageCost::for_model(&req.model);
     let mut messages = fit_history_with(&seen, &req.text, &req.attachments, images, budget);
+    messages.splice(0..0, system.clone());
     let base = WireRequest {
         model: req.model.clone(),
         // Modelo sem `cia` (servidor antigo): o esforço global de antes, no corpo. Com `cia`,
@@ -576,6 +595,47 @@ mod tests {
             )
             .len(),
             1
+        );
+    }
+
+    #[test]
+    fn an_overflow_keeps_the_system_message_first_and_pays_for_it() {
+        let history: Vec<_> = (0..20)
+            .flat_map(|i| {
+                [
+                    msg(HistoryRole::User, &format!("p{i} {}", "p".repeat(290))),
+                    msg(HistoryRole::Assistant, &format!("r{i} {}", "r".repeat(290))),
+                ]
+            })
+            .collect();
+        let system = ChatMessage::text("system", "s".repeat(1500));
+        let mut sent = fit_history(&history, "agora", None);
+        sent.insert(0, system.clone());
+        let overflow = (9000, 6000);
+        let with = trim_for_overflow(
+            &history,
+            "agora",
+            &[],
+            ImageCost::WORST,
+            &sent,
+            overflow,
+            1024,
+        );
+        let without = trim_for_overflow(
+            &history,
+            "agora",
+            &[],
+            ImageCost::WORST,
+            &sent[1..],
+            overflow,
+            1024,
+        );
+        assert_eq!(with[0], system);
+        assert_eq!(with.last().unwrap().content, "agora");
+        assert!(with.len() < sent.len());
+        assert!(
+            with.len() <= without.len() + 1,
+            "o sistema ocupa lugar no orçamento"
         );
     }
 }

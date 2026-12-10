@@ -10,36 +10,26 @@
  * - Deixa escolher um modelo e carregar, trocar ou descarregar (Api.serverAction), iniciar e
  *   encerrar o servidor e abrir o Claude Desktop. Uma ação por vez; as que tiram o modelo de
  *   alguém esperam a fila esvaziar (o backend confere de novo, e também espera o app).
- * As regras de "cabe / não cabe" e dos recursos são as do monitor, as mesmas da barra lateral
- * da janela principal (servidor.js).
+ * Formatos, nomes, "cabe / não cabe" e recursos são os do monitor, os mesmos do painel lateral
+ * da janela principal (servidor-comum.js).
+ *
+ * Confirmação (decisão do dono, 10/12): só "Encerrar" confirma, porque derruba o servidor para
+ * todos os apps. Carregar, trocar e descarregar não confirmam: são baratos e reversíveis.
  */
 (function () {
   const $ = selector => document.querySelector(selector);
-  const isNum = value => typeof value === "number" && Number.isFinite(value);
-  const one = value => isNum(value) ? value.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "–";
-  const whole = value => isNum(value) ? Math.round(value).toLocaleString("pt-BR") : "–";
-  const GiB = 1024 ** 3;
+  const { el, isNum, whole, formatSpeed, fit, resources, modelName } = ServidorComum;
   let snapshot = null;
   let failures = 0;
+  let failed = false;     // a leitura falhou duas vezes seguidas: "O servidor não respondeu", e não "Conectando"
   let picked = null;      // o modelo escolhido na lista; vale até a janela fechar
   let action = null;      // { kind, model, startedAt }
-  let actionError = null; // o erro da última ação, até a próxima
+  let notice = null;      // { text, unseen }: o resultado da última ação que merece uma linha (erro, ou terminou com a janela fechada)
   let bootUntil = 0;      // depois de "Iniciar", o edge leva alguns segundos para responder
   let claude = null;      // o Claude Desktop visto pela bandeja do servidor
   let timer = null;
   let toastTimer = null;
 
-  function el(tag, props, ...children) {
-    const node = document.createElement(tag);
-    if (props) for (const [key, value] of Object.entries(props)) {
-      if (value == null) continue;
-      if (key === "class") node.className = value;
-      else if (key === "text") node.textContent = value;
-      else node.setAttribute(key, value);
-    }
-    node.append(...children.filter(child => child != null));
-    return node;
-  }
   function toast(text) {
     const node = $("#tray-toast");
     node.textContent = text; node.hidden = false;
@@ -49,23 +39,27 @@
 
   /* ---- Tema: o mesmo da janela principal (e acompanha a troca feita lá) ---- */
   const themeKey = "ia_sh_2.ahri-glass.v2";
+  const systemDark = matchMedia("(prefers-color-scheme: dark)");
   function applyTheme() {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(themeKey) || "{}") || {}; } catch { /* sem armazenamento */ }
-    document.documentElement.dataset.theme = saved.theme === "dark" ? "dark" : "light";
+    // light, dark ou system (segue o Windows, ao vivo)
+    const dark = saved.theme === "dark" || (saved.theme === "system" && systemDark.matches);
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
   }
   applyTheme();
+  systemDark.addEventListener("change", applyTheme);
   window.addEventListener("storage", event => { if (event.key === themeKey) applyTheme(); });
 
   /* ---- Leitura: só com a janela à vista ---- */
   function refresh() {
     Api.serverSnapshot().then(view => {
-      failures = 0; snapshot = view;
+      failures = 0; failed = false; snapshot = view;
       if (view && view.online) bootUntil = 0;
       render();
     }).catch(() => {
       failures += 1;
-      if (failures >= 2) { snapshot = null; render(); }
+      if (failures >= 2) { snapshot = null; failed = true; render(); }
     });
   }
   function refreshClaude(force) {
@@ -78,13 +72,21 @@
     timer = setInterval(refresh, action ? 1000 : 2000);
   }
   function stopPolling() { clearInterval(timer); timer = null; }
-  function opened() { applyTheme(); refreshClaude(false); startPolling(); }
+  function opened() {
+    applyTheme(); refreshClaude(false);
+    // o que sobrou da visita anterior não vale: o aviso de uma ação que terminou com a janela
+    // fechada aparece agora, uma vez; o resto (toast, erro antigo) some
+    $("#tray-toast").hidden = true;
+    if (notice && notice.unseen) notice.unseen = false; else notice = null;
+    startPolling();
+  }
   // o ícone abre a janela (src/tray.rs manda "bandeja:aberta"); ela fecha ao perder o foco
   Api.on("bandeja:aberta", opened);
   window.addEventListener("focus", () => { if (!timer) opened(); });
   window.addEventListener("blur", () => {
     if (!Api.inTauri) return; // na prévia do navegador a janela não some
     stopPolling(); picked = null; hideStopConfirm();
+    if (notice && !notice.unseen) notice = null;
   });
   document.addEventListener("keydown", event => {
     if (event.key !== "Escape") return;
@@ -93,84 +95,7 @@
   });
 
   /* ---- Veredicto e recursos (as regras do monitor) ---- */
-  // "1024k" vira "1M"; os outros degraus (512k) ficam como estão
-  const tierLabel = name => {
-    const match = /^(\d+)k$/.exec(String(name || ""));
-    const size = match ? Number(match[1]) : 0;
-    return size >= 1024 && size % 1024 === 0 ? size / 1024 + "M" : name;
-  };
-  const nameOf = id => {
-    if (!id) return "–";
-    const model = snapshot && snapshot.models.find(m => m.id === id);
-    return (model && model.name) || id;
-  };
-  const shortName = id => String(nameOf(id)).split(/\s[·|]\s/)[0];
-  const reasons = {
-    insufficient_commit_headroom: "sem folga de commit", insufficient_physical_memory: "sem RAM física suficiente",
-    insufficient_vram_budget: "excede o orçamento de VRAM declarado", resource_profile_incomplete: "perfil de recursos incompleto",
-    resource_measurement_required: "sem medição de recursos", artifact_missing: "o arquivo dos pesos não está no disco",
-    artifact_size_mismatch: "o arquivo dos pesos tem tamanho diferente do implantado"
-  };
-  const capacityWords = {
-    insufficient_physical_memory: "memória física insuficiente", insufficient_commit_headroom: "reserva de memória insuficiente",
-    insufficient_vram_budget: "VRAM insuficiente", resource_profile_incomplete: "perfil de recursos incompleto",
-    canary_resource_measurement_pending: "medição de recursos pendente no canário", resource_measurement_required: "medição de recursos obrigatória"
-  };
-  function fit(model) {
-    const c = model.capacity || {};
-    if (model.starting) return { tone: "active", tag: "Carregando", text: "" };
-    if (model.active) return { tone: "active", tag: model.loadedTier ? "Carregado · " + tierLabel(model.loadedTier) : "Carregado", text: "" };
-    const ram = isNum(c.physicalHeadroomGiB) && isNum(c.requiredPhysicalGiB) ? c.physicalHeadroomGiB - c.requiredPhysicalGiB : null;
-    const commit = isNum(c.commitHeadroomGiB) && isNum(c.requiredCommitGiB) ? c.commitHeadroomGiB - c.requiredCommitGiB : null;
-    const swap = c.reclaimable ? "Cabe na troca" : "Cabe agora";
-    const admitted = model.available ? (model.reason === "canary_resource_measurement_pending" ? model.reason : "fits") : model.reason;
-    switch (admitted) {
-      case "fits": case "canary_resource_measurement_pending":
-        if (ram !== null && (commit === null || ram <= commit)) return { tone: "ok", tag: "Cabe", text: swap + " · margem " + one(ram) + " GiB de RAM" };
-        if (commit !== null) return { tone: "ok", tag: "Cabe", text: swap + " · margem " + one(commit) + " GiB de commit" };
-        return { tone: "ok", tag: "Cabe", text: admitted === "fits" ? "" : "Admitido sem medição" };
-      case "insufficient_physical_memory":
-        return { tone: "danger", tag: "Não cabe", text: "Faltam " + one(ram === null ? null : -ram) + " GiB de RAM física" };
-      case "insufficient_commit_headroom":
-        return { tone: "danger", tag: "Não cabe", text: "Faltam " + one(commit === null ? null : -commit) + " GiB de commit" };
-      case "insufficient_vram_budget":
-        return { tone: "danger", tag: "Não cabe", text: "Não cabe na VRAM declarada" };
-      default:
-        return { tone: "danger", tag: String(model.reason || "").startsWith("artifact") ? "Indisponível" : "Não cabe", text: reasons[model.reason] || model.reason || "" };
-    }
-  }
-  /** VRAM, RAM e commit agora e, para um modelo que não está carregado, o que ele somaria. */
-  function resources(model) {
-    const hw = snapshot && snapshot.hardware;
-    if (!hw) return [];
-    const c = (model && model.capacity) || {};
-    const pending = model && !model.active && !model.starting;
-    const loaded = snapshot.models.find(m => m.active);
-    const list = [];
-    if (isNum(hw.vramTotalMiB) && isNum(hw.vramUsedMiB)) {
-      const total = hw.vramTotalMiB, used = hw.vramUsedMiB;
-      let add = 0, note = "";
-      if (pending && isNum(c.requiredVramGiB)) {
-        const freed = loaded && isNum(hw.modelVramMiB) ? hw.modelVramMiB : 0;
-        add = (c.requiredVramGiB - (c.reserveVramGiB || 0)) * 1024 - freed;
-        const projected = used + add;
-        note = projected <= total ? "Com o modelo: " + one(projected / 1024) + " de " + one(total / 1024) + " GiB" : "Com o modelo passa " + one((projected - total) / 1024) + " GiB e pagina pela PCIe";
-      }
-      list.push({ key: "vram", name: "VRAM", value: one(used / 1024) + " / " + one(total / 1024) + " GiB", fill: used / total, add: add / total, note });
-    }
-    if (isNum(hw.ramTotalBytes) && isNum(hw.ramUsedBytes)) {
-      const total = hw.ramTotalBytes / GiB, used = hw.ramUsedBytes / GiB;
-      const add = pending && isNum(c.requiredPhysicalGiB) ? Math.max(0, c.requiredPhysicalGiB - (c.reservePhysicalGiB || 0) - (c.reclaimablePhysicalGiB || 0)) : 0;
-      list.push({ key: "ram", name: "RAM física", value: one(used) + " / " + one(total) + " GiB", fill: used / total, add: add / total, note: "" });
-    }
-    if (isNum(hw.commitLimitBytes) && isNum(hw.commitUsedBytes)) {
-      const total = hw.commitLimitBytes / GiB, used = hw.commitUsedBytes / GiB;
-      const add = pending && isNum(c.requiredCommitGiB) ? Math.max(0, c.requiredCommitGiB - (c.reserveCommitGiB || 0) - (c.reclaimableCommitGiB || 0)) : 0;
-      list.push({ key: "commit", name: "Commit", value: one(used) + " / " + one(total) + " GiB", fill: used / total, add: add / total, note: "" });
-    }
-    return list;
-  }
-
+  // os motivos são os mesmos do painel (servidor-comum.js)
   /* ---- Estado (as regras da bandeja do servidor) ---- */
   const activity = {
     load: "Carregando o modelo", switch: "Trocando de modelo", unload: "Descarregando o modelo",
@@ -179,34 +104,20 @@
   };
   const seconds = since => Math.max(0, Math.round((performance.now() - since) / 1000));
   function phaseText() {
-    if (action) return [activity[action.kind] || "Trabalhando", [action.model ? nameOf(action.model) : "", seconds(action.startedAt) + " s"].filter(Boolean).join(" · ")];
-    if (!snapshot) return ["Conectando ao servidor", "Lendo o estado do servidor local."];
-    if (!snapshot.online) return performance.now() < bootUntil ? ["Iniciando o servidor", "O roteador e o edge estão subindo."]
+    if (action) return [activity[action.kind] || "Trabalhando", [action.model ? modelName(snapshot, action.model) : "", seconds(action.startedAt) + " s"].filter(Boolean).join(" · ")];
+    if (!snapshot) return failed ? ["O servidor não respondeu.", "Não foi possível ler o estado do servidor local."] : ["Conectando ao servidor", "Lendo o estado do servidor local."];
+    if (!snapshot.online) return performance.now() < bootUntil ? ["Iniciando o servidor", "O servidor está subindo."]
       : ["Servidor desligado", "O servidor local não está respondendo."];
     const health = snapshot.health;
-    if (health && !health.upstreamReady) return ["Servidor degradado", "O edge responde, mas o roteador de modelos não."];
+    if (health && !health.upstreamReady) return ["Servidor degradado", "O servidor responde, mas o roteador de modelos não."];
     if (health && !health.ready && health.capacityReason) return ["O modelo não cabe agora",
-      "Motivo: " + (capacityWords[health.capacityReason] || health.capacityReason) + ". Feche programas que usam muita memória."];
-    if (health && !health.ready) return ["Servidor não está pronto", "O edge ainda não aceita pedidos."];
-    const live = snapshot.live;
-    const active = snapshot.activeModel ? nameOf(snapshot.activeModel) + (snapshot.loadedTier ? " · contexto " + tierLabel(snapshot.loadedTier) : "") : null;
-    switch (snapshot.phase) {
-      case "maintenance": return ["Em manutenção", "O servidor está drenando e não aceita pedidos agora."];
-      case "loading": {
-        const starting = snapshot.models.find(m => m.starting);
-        return ["Carregando", (starting ? nameOf(starting.id) : "Modelo") + (isNum(snapshot.loadProgress) ? " · " + whole(snapshot.loadProgress * 100) + "% na placa" : "")];
-      }
-      case "queued": return ["Na fila", snapshot.queue.queued + (snapshot.queue.queued === 1 ? " pedido esperando" : " pedidos esperando")];
-      case "prompt": return ["Lendo o prompt", live ? nameOf(live.model) : active || ""];
-      case "generating": return ["Gerando", [live ? nameOf(live.model) : active, live && isNum(live.tokensPerSecond) ? whole(live.tokensPerSecond) + " tok/s" : null].filter(Boolean).join(" · ")];
-      case "busy": return ["Em uso", "A vaga está com " + (snapshot.queue.client || "outro app") + "."];
-      default: return active ? ["Pronto", active + " carregado."]
-        : ["Ocioso", "Nenhum modelo na memória. O primeiro pedido carrega o modelo sob demanda."];
-    }
+      "Motivo: " + (ServidorComum.reasons[health.capacityReason] || health.capacityReason) + ". Feche programas que usam muita memória."];
+    if (health && !health.ready) return ["Servidor não está pronto", "O servidor ainda não aceita pedidos."];
+    return ServidorComum.phaseText(snapshot, { tray: true });
   }
   function pill() {
     if (action) return ["Ocupado", "active"];
-    if (!snapshot) return ["Conectando", "muted"];
+    if (!snapshot) return failed ? ["Sem resposta", "danger"] : ["Conectando", "muted"];
     if (!snapshot.online) return performance.now() < bootUntil ? ["Iniciando", "active"] : ["Desligado", "danger"];
     const health = snapshot.health;
     if (health && !health.upstreamReady) return ["Degradado", "danger"];
@@ -232,41 +143,45 @@
     const loaded = snapshot.models.find(m => m.active);
     if (model.starting) { out.primary = { kind: "load", model: model.id, label: "Carregando…", disabled: true, filled: true }; return out; }
     if (model.active) {
-      out.primary = { kind: "unload", model: model.id, label: "Descarregar", title: "Tirar o " + shortName(model.id) + " da memória", disabled: Boolean(blocked), filled: false };
+      out.primary = { kind: "unload", model: model.id, label: "Descarregar", title: "Tirar o " + modelName(snapshot, model.id) + " da memória", disabled: Boolean(blocked), filled: false };
       out.note = blocked;
       return out;
     }
     const verdict = fit(model);
     const fits = verdict.tone !== "danger";
     out.primary = { kind: loaded ? "switch" : "load", model: model.id, label: loaded ? "Trocar para este" : "Carregar",
-      title: (loaded ? "Trocar o " + shortName(loaded.id) + " pelo " : "Carregar o ") + shortName(model.id), disabled: Boolean(blocked) || !fits, filled: true };
-    if (loaded) out.secondary = { kind: "unload", model: loaded.id, label: "Descarregar", title: "Tirar o " + shortName(loaded.id) + " da memória", disabled: Boolean(blocked), filled: false };
-    out.note = blocked || (fits ? "" : "Não cabe agora: " + verdict.text.charAt(0).toLowerCase() + verdict.text.slice(1) + ".");
+      title: (loaded ? "Trocar o " + modelName(snapshot, loaded.id) + " pelo " : "Carregar o ") + modelName(snapshot, model.id), disabled: Boolean(blocked) || !fits, filled: true };
+    if (loaded) out.secondary = { kind: "unload", model: loaded.id, label: "Descarregar", title: "Tirar o " + modelName(snapshot, loaded.id) + " da memória", disabled: Boolean(blocked), filled: false };
+    out.note = blocked || (fits ? "" : "Não cabe agora" + (verdict.text ? ": " + verdict.text.charAt(0).toLowerCase() + verdict.text.slice(1) : "") + ".");
     return out;
   }
   function successText(request, took) {
-    const name = request.model ? shortName(request.model) : "";
+    const name = request.model ? modelName(snapshot, request.model) : "";
     switch (request.kind) {
       case "load": return name + " carregado em " + took + " s.";
       case "switch": return "Trocado para " + name + " em " + took + " s.";
       case "unload": return name + " saiu da memória.";
-      case "start": return "Servidor iniciando: o edge responde em alguns segundos.";
+      case "start": return "Servidor iniciando: ele responde em alguns segundos.";
       case "stop": return "Servidor encerrado.";
       case "claudeLocal": return "Claude Local aberto.";
       default: return "Claude Desktop aberto.";
     }
   }
+  // a janela só fica à vista enquanto a leitura periódica roda (a bandeja a esconde ao perder o foco)
+  const windowHidden = () => !timer || document.visibilityState !== "visible";
   function runAction(request) {
     if (action) return;
     action = { ...request, startedAt: performance.now() };
-    actionError = null;
+    notice = null;
     hideStopConfirm();
     startPolling(); render();
     Api.serverAction(request).then(() => {
       if (request.kind === "start") bootUntil = performance.now() + 60000;
-      toast(successText(request, seconds(action.startedAt)));
+      const text = successText(request, seconds(action.startedAt));
+      // com a janela escondida ninguém veria o toast: o resultado espera na linha do aviso
+      if (windowHidden()) notice = { text, unseen: true }; else toast(text);
     }).catch(error => {
-      actionError = typeof error === "string" ? error : (error && error.message) || "A ação do servidor falhou.";
+      notice = { text: typeof error === "string" ? error : (error && error.message) || "A ação do servidor falhou.", unseen: windowHidden() };
     }).finally(() => {
       action = null;
       if (timer) startPolling(); else refresh();
@@ -286,17 +201,22 @@
     if (known(snapshot.publicModel)) return snapshot.publicModel;
     return snapshot.models[0] ? snapshot.models[0].id : null;
   }
+  const environmentNotes = { canary: "versão de teste", final: "versão estável" };
   function renderHero() {
     const [phase, detail] = phaseText();
     const phaseNode = $("#tray-phase");
     if (phaseNode.textContent !== phase) { phaseNode.textContent = phase; phaseNode.classList.remove("is-new"); void phaseNode.offsetWidth; phaseNode.classList.add("is-new"); }
     $("#tray-detail").textContent = detail;
+    // o selo do cabeçalho só fica quando acrescenta algo: se o cartão grande já diz o mesmo, sai
     const [pillText, tone] = pill();
+    const repeated = Boolean(action) || phase.toLowerCase().includes(pillText.toLowerCase());
+    $("#tray-status").hidden = repeated;
     $("#tray-status-text").textContent = pillText;
     $("#tray-status").dataset.tone = tone;
     const environment = snapshot && snapshot.health && snapshot.health.environment;
     $("#tray-env").hidden = !environment;
-    $("#tray-env").textContent = environment ? environment.toUpperCase() : "";
+    $("#tray-env").textContent = environment || "";
+    $("#tray-env").title = environment ? "Ambiente do servidor: " + environment + (environmentNotes[environment] ? " — " + environmentNotes[environment] : "") : "";
     const load = $("#tray-load");
     const measured = Boolean(snapshot && snapshot.phase === "loading" && isNum(snapshot.loadProgress));
     load.hidden = !(measured || action || (snapshot && !snapshot.online && performance.now() < bootUntil));
@@ -308,9 +228,13 @@
     if (queue && queue.queued > 0) chips.push(el("li", { class: "server-tag", text: queue.queued + " na fila" }));
     $("#tray-chips").replaceChildren(...chips);
     $("#tray-chips").hidden = !chips.length;
-    $("#tray-notice").textContent = actionError || "";
-    $("#tray-notice").hidden = !actionError;
-    $("#tray-start").hidden = !snapshot || snapshot.online || Boolean(action) || performance.now() < bootUntil;
+    $("#tray-notice").textContent = notice ? notice.text : "";
+    $("#tray-notice").hidden = !notice;
+    // sem resposta, o dono ainda pode tentar ler de novo ou iniciar o servidor; "Conectando" não mostra nada
+    const down = failed || Boolean(snapshot && !snapshot.online);
+    const idle = !action && performance.now() >= bootUntil;
+    $("#tray-start").hidden = !(down && idle);
+    $("#tray-retry").hidden = !(failed && idle);
   }
   function renderModels(focus) {
     const list = $("#tray-models");
@@ -349,11 +273,12 @@
   /** Atualiza as barras no lugar: a largura desliza em vez de pular a cada leitura. */
   function renderMachine(model) {
     const bars = $("#tray-bars");
-    const list = resources(model);
+    const list = resources(snapshot, model).filter(r => r.key !== "cpu" && r.key !== "gpu");
     if (!snapshot.hardware) bars.replaceChildren(el("p", { class: "server-bar__note", text: "Sem o monitor do servidor: a máquina não está sendo medida agora." }));
     else {
       const existing = new Map([...bars.querySelectorAll(".server-bar[data-key]")].map(node => [node.dataset.key, node]));
       bars.replaceChildren(...list.map(r => {
+        const value = ServidorComum.amountText(r);
         let node = existing.get(r.key);
         if (!node) {
           node = el("div", { class: "server-bar", "data-key": r.key },
@@ -364,27 +289,29 @@
         const clamp = part => Math.max(0, Math.min(1, part || 0));
         const start = clamp(r.fill);
         node.querySelector(".server-bar__name").textContent = r.name;
-        node.querySelector(".server-bar__value").textContent = r.value;
+        node.querySelector(".server-bar__value").textContent = value;
         const meter = node.querySelector(".server-meter");
-        meter.setAttribute("aria-label", r.name + ": " + r.value);
+        meter.setAttribute("aria-label", r.name + ": " + value);
         meter.querySelector(".server-meter__fill").style.width = (start * 100).toFixed(1) + "%";
         const add = meter.querySelector(".server-meter__add");
         add.style.left = (start * 100).toFixed(1) + "%";
         add.style.width = r.add > 0 ? ((clamp(r.fill + r.add) - start) * 100).toFixed(1) + "%" : "0%";
         if (r.add > 0 && r.fill + r.add > 1) meter.dataset.over = "true"; else delete meter.dataset.over;
         const note = node.querySelector(".server-bar__note");
-        note.textContent = r.note; note.hidden = !r.note;
+        // na janela pequena, só a VRAM leva a nota (o que o modelo somaria); as outras ficam no painel
+        const text = r.key === "vram" ? r.note : "";
+        note.textContent = text; note.hidden = !text;
         return node;
       }));
     }
-    $("#tray-lens").textContent = model && !model.active ? "com o " + shortName(model.id) : "";
+    $("#tray-lens").textContent = model && !model.active ? "com o " + modelName(snapshot, model.id) : "";
     const hw = snapshot.hardware || {};
     const last = snapshot.live || snapshot.lastRequest;
     const sensors = [
       ["GPU", isNum(hw.gpuUtil) ? whole(hw.gpuUtil) + "%" : "–"],
-      ["Temp.", isNum(hw.gpuTempC) ? whole(hw.gpuTempC) + " °C" : "–"],
+      ["Temperatura", isNum(hw.gpuTempC) ? whole(hw.gpuTempC) + " °C" : "–"],
       ["Energia", isNum(hw.powerW) ? whole(hw.powerW) + " W" : "–"],
-      ["Veloc.", last && isNum(last.tokensPerSecond) ? whole(last.tokensPerSecond) + " tok/s" : "–"]
+      ["Velocidade", formatSpeed(last && last.tokensPerSecond)]
     ];
     $("#tray-sensors").replaceChildren(...sensors.map(([term, value]) => el("div", null, el("dt", { text: term }), el("dd", { text: value }))));
   }
@@ -416,7 +343,7 @@
     if (snapshot.hardware || online) renderMachine(model);
   }
 
-  /* ---- Rodapé: abrir o app, o painel completo, encerrar com confirmação ---- */
+  /* ---- Rodapé: abrir o app, o painel do servidor, encerrar com confirmação ---- */
   function hideStopConfirm() { $("#tray-stop-confirm").hidden = true; }
   $("#tray-open-app").addEventListener("click", () => Api.trayOpen(null).catch(() => {}));
   $("#tray-open-panel").addEventListener("click", () => Api.trayOpen("servidor").catch(() => {}));
@@ -431,6 +358,7 @@
   $("#tray-stop-cancel").addEventListener("click", () => { hideStopConfirm(); $("#tray-stop").focus(); });
   $("#tray-stop-ok").addEventListener("click", () => runAction({ kind: "stop" }));
   $("#tray-start").addEventListener("click", () => runAction({ kind: "start" }));
+  $("#tray-retry").addEventListener("click", () => { failures = 0; refresh(); });
   $("#tray-claude-official").addEventListener("click", () => runAction({ kind: "claudeOfficial" }));
   $("#tray-claude-local").addEventListener("click", () => runAction({ kind: "claudeLocal" }));
 

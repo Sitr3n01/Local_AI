@@ -34,7 +34,6 @@ button.nav-label-link { border: 0; background: transparent; text-align: left; cu
 .prj-toggle[aria-expanded="true"] .prj-toggle__chevron { rotate: 0deg; }
 @media (prefers-reduced-motion: no-preference) { .prj-toggle__chevron { transition: rotate 150ms ease; } }
 .nav-sublist { padding-left: 16px; }
-.nav-sublist[hidden] { display: none; }
 
 /* A conversa que está respondendo: os mesmos três pontos da resposta, à direita do nome, no lugar do botão
    de ações; passar o mouse (ou o foco do teclado) troca os pontos pelo botão (decisão do dono, 04/12) */

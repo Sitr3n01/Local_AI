@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use super::chat_ui::shape_request;
 use super::tests::{Events, Harness, harness, request};
-use crate::backend::{Backend, HistoryRole, RunMode};
+use crate::backend::{Backend, HistoryRole, ProfileFact, RunMode};
 
 /// Abre o Llama Chat numa porta livre e devolve o endereço.
 async fn served(h: &Harness) -> String {
@@ -340,18 +340,21 @@ async fn llama_chat_conversations_are_copied_to_conversas_db() {
         saved["gravadas"], 1,
         "o id estranho e a conversa vazia ficam de fora"
     );
-    let list = h.backend.conversation_list(None, None).await.unwrap();
-    let found = list
-        .iter()
-        .find(|c| c.id == "llama-4b1d-9")
-        .expect("a cópia");
-    assert_eq!(found.title, "Receita de bolo");
-    assert_eq!(found.mode, RunMode::Chat);
+    // as cópias não entram nos Recentes do app
+    assert!(
+        h.backend
+            .conversation_list(None, None)
+            .await
+            .unwrap()
+            .is_empty()
+    );
     let detail = h
         .backend
         .conversation_get("llama-4b1d-9".into())
         .await
         .unwrap();
+    assert_eq!(detail.conversation.title, "Receita de bolo");
+    assert_eq!(detail.conversation.mode, RunMode::Chat);
     assert_eq!(detail.messages.len(), 2);
     assert_eq!(detail.messages[1].role, HistoryRole::Assistant);
 
@@ -1228,4 +1231,100 @@ async fn the_status_line_says_the_queue_and_the_model_loading_then_goes_away() {
     let done = wait_estado(&url, |e| e["ativo"] == false).await;
     assert!(done["linha"].is_null());
     assert!(h.backend.inner().arbiter.snapshot().active.is_none());
+}
+
+/// O corpo do último pedido de chat que o mock recebeu.
+fn last_chat_body(h: &Harness) -> Value {
+    h.mock
+        .recorded()
+        .into_iter()
+        .rev()
+        .find(|r| r.path == "/v1/chat/completions")
+        .expect("o edge recebeu um pedido de chat")
+        .body
+}
+
+async fn ask(url: &str) {
+    let body = json!({
+        "stream": true,
+        "messages": [
+            { "role": "system", "content": "Seja breve." },
+            { "role": "user", "content": "oi" }
+        ]
+    });
+    let reply = post(url, "/v1/chat/completions", &body)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(reply.status(), 200);
+    let _ = reply.text().await.unwrap();
+}
+
+#[tokio::test]
+async fn the_profile_goes_first_in_the_llama_chat_system_message_and_the_switch_turns_it_off() {
+    let h = harness(Scenario::Text, None).await;
+    for (key, value) in [("nome", "Ana"), ("cidade", "Recife")] {
+        h.backend
+            .profile_set(ProfileFact {
+                key: key.into(),
+                value: value.into(),
+            })
+            .await
+            .unwrap();
+    }
+    let url = served(&h).await;
+
+    ask(&url).await;
+    let body = last_chat_body(&h);
+    let first = &body["messages"][0];
+    assert_eq!(first["role"], "system");
+    let text = first["content"].as_str().unwrap();
+    assert!(
+        text.starts_with(
+            "Sobre a pessoa com quem você conversa (ela escreveu isto em Personalização):\n- Como chamar: Ana\n- cidade: Recife"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.ends_with("\n\nSeja breve."),
+        "o do Llama Chat vem depois: {text}"
+    );
+
+    let mut settings = h.backend.settings_get().await.unwrap();
+    settings.personalize_chat = false;
+    h.backend.settings_save(settings).await.unwrap();
+    ask(&url).await;
+    assert_eq!(last_chat_body(&h)["messages"][0]["content"], "Seja breve.");
+}
+
+#[tokio::test]
+async fn heavy_llama_chat_use_does_not_push_the_apps_conversations_out_of_the_recents() {
+    let h = harness(Scenario::Text, None).await;
+    let url = served(&h).await;
+    let mut app_request = request("r1", RunMode::Chat, "oi");
+    app_request.conversation_id = "app-1".into();
+    h.backend
+        .chat_send(app_request, Events::default().sink())
+        .await
+        .unwrap();
+    // cópias do Llama Chat bem mais novas que a conversa do app
+    let copies: Vec<_> = (0..6)
+        .map(|i| {
+            let mut c = copy(
+                &format!("l{i}"),
+                "Llama",
+                &[("user", "x"), ("assistant", "y")],
+            );
+            c["atualizadaEm"] = json!(9_000_000_000_000_i64 + i);
+            c
+        })
+        .collect();
+    post(&url, "/ia-sh/conversas", &json!({ "conversas": copies }))
+        .send()
+        .await
+        .unwrap();
+    assert!(h.backend.conversation_get("llama-l5".into()).await.is_ok());
+    let list = h.backend.conversation_list(Some(2), None).await.unwrap();
+    let ids: Vec<_> = list.iter().map(|c| c.id.as_str()).collect();
+    assert_eq!(ids, ["app-1"]);
 }

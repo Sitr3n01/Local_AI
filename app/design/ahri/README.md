@@ -1,5 +1,118 @@
 # Prévia da interface Ahri
 
+## Refino: os ajustes e o título do Llama Chat (10/12/2026)
+
+Achados do dono testando a build das três rodadas.
+
+- **Os ajustes do Llama Chat no balão gravam sozinhos.** O botão "Salvar os ajustes" saiu, e a roda do mouse rola o balão também em cima deles.
+- **A opção marcada aparece marcada:** preenchida, com o ponto no meio, como a caixa marcada. O b12973 a desenhava como um anel vazio.
+- **A instrução do título em português,** pedindo o título no idioma da conversa.
+- **O cabeçalho mostra o título que o modelo dá** depois da primeira resposta.
+- **A contagem de tokens embaixo da resposta fica sem o ícone "ab".**
+- **Os botões embaixo da resposta sem sombra nem desfoque,** com o fundo liso dos botões de ícone do app no hover.
+- **No Agente, o modelo sem ferramentas no servidor aparece desativado,** com o motivo numa linha e a explicação na dica.
+- **O menu de modelos com o nome curto,** o mesmo das telas do servidor; as variantes do mesmo modelo levam o sufixo da quantização.
+- **O menu da conversa cresce até caber o texto:** a seta de "Mover para um grupo" fica dentro dele.
+
+![O título da conversa, dado pelo modelo, no cabeçalho](evidencias/llama-ajustes-20261210/titulo-pelo-modelo.jpg)
+
+![A opção "Pedir um título ao modelo" marcada, com a instrução em português](evidencias/llama-ajustes-20261210/ajustes-titulo-opcao-marcada.jpg)
+
+![O menu da conversa com "Mover para um grupo" e a seta dentro do item](evidencias/llama-ajustes-20261210/menu-da-conversa.jpg)
+
+![O menu de modelos do Agente: os modelos sem ferramentas aparecem desativados](evidencias/llama-ajustes-20261210/agente-sem-ferramentas.jpg)
+
+## Refino: servidor, bandeja, conversa e menus (10/12/2026)
+
+A terceira rodada do pedido do dono: o resto do app, com o mesmo rigor. As notas de cada ponto estão em [`RESULTADOS-RESTO-20261210.md`](../../docs/historico/RESULTADOS-RESTO-20261210.md).
+
+- **Servidor:**
+  - um nome por modelo em todas as telas;
+  - tudo em português, com a "memória virtual" no lugar do "commit";
+  - a lente do painel sem corte, e "Cabe" sem repetir a palavra;
+  - as habilidades ausentes numa linha apagada, sem risco;
+  - o cabeçalho "Servidor" sobre o título "Painel do servidor";
+  - o aviso de dados desatualizados.
+- **Bandeja:** um estado só, "canary" discreto, e "Tentar de novo" quando o servidor não responde.
+- **Conversa:**
+  - o erro no meio da resposta fica dentro da mensagem;
+  - o cartão de ferramenta sem detalhe perde a seta;
+  - os links aparecem como texto e as citações têm estilo;
+  - a interface própria do chat usa o mesmo Markdown;
+  - copiar mostra um sinal de feito.
+- **Permissões:** os dois pedidos com o mesmo texto; o Controle total confirma antes de ligar, com "Cancelar" focado.
+- **Geral:** a seção "Atalhos" (Ctrl + K, Enter, Shift + Enter, Esc, Ctrl + ,), só de leitura.
+
+![O painel lateral em português, com a lente inteira e a memória virtual](evidencias/resto-20261210/painel-do-servidor.jpg)
+
+![A página do servidor: os mesmos nomes do menu e o detalhe em português](evidencias/resto-20261210/servidor-modelos.jpg)
+
+![A bandeja com um estado só](evidencias/resto-20261210/bandeja.jpg)
+
+![O Controle total pede confirmação](evidencias/resto-20261210/controle-total-confirma.jpg)
+
+![Geral → Atalhos](evidencias/resto-20261210/atalhos.jpg)
+
+## Refino: chat, agente, barra lateral e modelos (10/12/2026)
+
+Pedido do dono, logo depois das configurações, com os mesmos objetivos. O plano, a pesquisa e as notas de cada ponto estão em [`RESULTADOS-CHAT-AGENTE-20261210.md`](../../docs/historico/RESULTADOS-CHAT-AGENTE-20261210.md).
+
+- **O modelo no compositor, nos dois modos** (como no Claude, no Open WebUI 0.11 e no próprio llama.cpp):
+  - no Chat, o botão saiu do cabeçalho e foi para a barra da caixa de texto do Llama Chat, no canto do Agente;
+  - ele abre o mesmo menu do app, ancorado nele;
+  - cada modelo tem uma linha do que faz ("Lê imagens · até 256k");
+  - o selo embaixo da resposta usa o nome do menu.
+- **O cabeçalho mostra o título da conversa nos dois modos.**
+- **As duas barras laterais têm a mesma forma:**
+  - "Nova conversa" com o mesmo ícone e "Ctrl K", depois "Buscar";
+  - o mesmo rodapé (o nome com o menu do usuário, Configurações e o tema);
+  - no Agente, "Buscar" filtra as conversas;
+  - os nomes cortados têm a dica com o nome inteiro.
+- **O início do Agente tem a saudação do Chat,** com a mesma fonte. A caixa de texto tem 768 px e fica na mesma altura do Llama Chat: trocar de modo não mexe no começo da tela.
+- **Sem a barra do app piscando** na abertura do chat, e com um esmaecimento curto embaixo do cabeçalho no lugar do corte seco.
+
+![Chat: o título no cabeçalho e o modelo no compositor](evidencias/chat-agente-20261210/chat-inicio.jpg)
+
+![Agente: a mesma saudação, a mesma largura e a mesma altura](evidencias/chat-agente-20261210/agente-inicio.jpg)
+
+![O menu de modelos aberto pelo compositor do Llama Chat, com a linha de cada modelo](evidencias/chat-agente-20261210/chat-menu-de-modelos.jpg)
+
+![Uma conversa do Llama Chat com o título no cabeçalho](evidencias/chat-agente-20261210/chat-conversa.jpg)
+
+![O rodapé do Llama Chat abre o menu do usuário do app](evidencias/chat-agente-20261210/chat-menu-do-usuario.jpg)
+
+![O Chat no tema escuro](evidencias/chat-agente-20261210/chat-escuro.jpg)
+
+## Refino: configurações sem redundância (10/12/2026)
+
+Pedido do dono: conta, personalização e memória estavam redundantes e confusas, e era a terceira vez que o assunto voltava. As revisões anteriores conferiram se cada tela funcionava; esta conferiu **onde cada dado mora e onde ele vale**. O plano, a pesquisa (ChatGPT, Claude, Open WebUI, LibreChat, Jan e LM Studio) e as notas de cada ponto estão em [`RESULTADOS-CONFIGURACOES-20261210.md`](../../docs/historico/RESULTADOS-CONFIGURACOES-20261210.md).
+
+- **Seis itens, numa lista só:** Geral, Personalização, Memória, Projetos, Chat e Modelos e agentes. "Conta" (só o apelido) entrou em Personalização; "Preferências" virou "Geral", para não disputar o sentido com Personalização. Os endereços antigos continuam abrindo a página certa.
+- **Um nome só:** "Seu nome" aparece na barra lateral e é como os modelos te chamam. Antes, o apelido e "Como os modelos devem te chamar?" eram dois campos.
+- **Personalização diz onde vale:** entra no começo de cada conversa do chat (o interruptor "Usar no chat", ligado por padrão), mostra quanto ocupa e avisa quando passa do limite. Os agentes só leem com permissão, a cada pedido.
+- **Memória sem interruptores de um clique:** saiu o "Acesso dos agentes" (três interruptores que eram uma pré-liberação para a próxima conversa). Ficam a explicação, as memórias salvas e o histórico.
+- **O pedido de memória fica preso ao compositor,** como o de ferramenta: "Posso ler o seu perfil?", o motivo, "Ver o que está salvo", "Negar" e "Permitir nesta sessão". As configurações não abrem mais sozinhas. Os dois pedidos saem da tela quando o prazo vence, com o aviso de que foram negados.
+- **Geral:** tema Claro, Escuro ou Automático (segue o Windows), junto de Reduzir movimento.
+- **Modelos e agentes:** saíram os seletores de Modelo e de Motor, que repetiam o menu do compositor. Ficam Diagnóstico, Agentes e Modelos.
+- **Menu de modelos:** o submenu Motor só aparece no modo Agente.
+- **Menu do usuário:** o nome abre Personalização; "Configurações" e o ícone da barra lateral abrem Geral.
+- **Vocabulário:** "permissão" em toda a interface.
+
+![Geral: Aparência com o tema Automático, Conversas e Ao ligar o computador](evidencias/configuracoes-20261210/geral.jpg)
+
+![Personalização: um formulário só e "Onde isso vale", com o tamanho no chat](evidencias/configuracoes-20261210/personalizacao.jpg)
+
+![Memória: como funciona, memórias salvas e histórico, sem interruptores de um clique](evidencias/configuracoes-20261210/memoria.jpg)
+
+![O pedido de memória preso ao compositor, como o de ferramenta](evidencias/configuracoes-20261210/pedido-de-memoria.jpg)
+
+![O mesmo no tema escuro, numa janela de 960 × 640](evidencias/configuracoes-20261210/pedido-de-memoria-escuro.jpg)
+
+![Modelos e agentes: Agentes e Modelos, sem os seletores repetidos](evidencias/configuracoes-20261210/modelos-e-agentes.jpg)
+
+![Chat: a linha sobre o "Sobre você" acima da mensagem de sistema do Llama Chat](evidencias/configuracoes-20261210/chat-mensagem-de-sistema.jpg)
+
+
 ## Hierarquia visual e respostas do Agente em 07/12/2026
 
 O dono aprovou esta versão do Ahri como design final em 07/12/2026.

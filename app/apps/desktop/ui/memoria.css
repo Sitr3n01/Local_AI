@@ -7,7 +7,6 @@
 .mem-section__head p, .mem-hint { margin-top: 2px; color: var(--ink-muted); font-size: 13px; line-height: 19px; }
 .mem-section__head--row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .mem-card { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 18px; border: 1px solid var(--glass-border); border-radius: 18px; background: var(--surface); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); box-shadow: var(--elev-1); }
-.mem-card[hidden] { display: none; }
 .mem-count { margin-left: 6px; font-size: 13px; font-weight: 400; color: var(--ink-muted); }
 .mem-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .mem-field > label { font-size: 13px; font-weight: 500; }
@@ -18,7 +17,6 @@
 .mem-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .mem-status { flex: 1; min-width: 0; color: var(--ink-muted); font-size: 13px; }
 .mem-error { margin: 0; font-weight: 500; }
-.mem-error[hidden] { display: none; }
 .mem-btn { min-height: 32px; padding: 2px 12px; font-size: 13px; gap: 6px; }
 .mem-btn .pg-icon { width: 14px; height: 14px; }
 .mem-icon-btn { width: 30px; height: 30px; border-radius: 8px; color: var(--ink-muted); }
@@ -26,7 +24,6 @@
 .mem-icon-btn .pg-icon { width: 15px; height: 15px; }
 
 .mem-state { padding: 14px 16px; border: 1px dashed var(--line); border-radius: 14px; color: var(--ink-muted); font-size: 13px; }
-.mem-state[hidden] { display: none; }
 .mem-state[data-kind="error"] { border-style: solid; border-color: var(--ink); color: var(--ink); }
 .mem-state .pg-btn { min-height: 30px; margin-left: 6px; padding: 2px 10px; }
 
@@ -37,21 +34,11 @@
 .settings-panel .mem-toolbar { margin-bottom: 10px; }
 .settings-panel .mem-notes, .settings-panel .mem-compose { margin-top: 10px; }
 
-/* ---- Acesso dos agentes: num pedido de um agente, ganha a borda escura e o halo (sem faixa lateral) ---- */
-.mem-access { gap: 12px; }
-.mem-access .pg-ask__who { color: var(--ink-muted); font-size: 13px; }
-.mem-access .memory-list { margin: 0; gap: 2px; }
-.mem-access .memory-row { gap: 12px; padding: 10px 12px; border: 0; border-radius: 12px; }
-.mem-access .memory-row:first-child { border-top: 0; }
-.mem-access .memory-row:hover { background: var(--accent-soft); }
-.mem-access .memory-row > .pg-icon { width: 18px; height: 18px; color: var(--ink-muted); }
-.mem-access .memory-row strong { font-size: 14px; font-weight: 500; }
-.mem-access .memory-row small { margin-top: 1px; font-size: 12px; }
-#memory-summary { color: var(--ink-muted); font-size: 13px; }
-.mem-access:has(#memory-deny:not([hidden])) { border-color: var(--ink); box-shadow: var(--focus-glow); }
-.mem-access:has(#memory-deny:not([hidden])) .pg-ask__who { color: var(--ink); font-weight: 500; }
+/* Dois parágrafos de abertura seguidos ficam juntos */
+.mem-lead--panel:has(+ .mem-lead--panel) { margin-bottom: 8px; }
+.settings-panel > .mem-state { margin-bottom: 14px; }
 
-/* ---- Sobre você ---- */
+/* ---- Personalização: outros fatos ---- */
 .mem-facts { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; border-top: 1px solid var(--line); }
 .mem-facts__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; font-size: 13px; font-weight: 500; }
 .mem-facts__list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -117,7 +104,6 @@
 .mem-settings-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 
 /* ---- Projetos, nas configurações: a lista e a página de um projeto (decisão do dono, 04/12) ---- */
-.prj-index[hidden], .prj-detail[hidden], .prj-list[hidden] { display: none; }
 .prj-list { gap: 0; margin: 0; padding: 4px var(--space-4); list-style: none; }
 .prj-list > li + li { border-top: 1px solid var(--line); }
 .prj-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 0; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }

@@ -20,6 +20,7 @@ mod grants;
 mod history;
 mod memory_ui;
 mod pending;
+mod personalization;
 mod profile_map;
 mod profiles;
 mod server;
@@ -304,6 +305,22 @@ impl Inner {
         lock(&self.models).iter().find(|m| m.id == id).cloned()
     }
 
+    /// O nome do modelo como o menu de modelos o mostra: o curto, com o desempate das variantes
+    /// (`server_view::short_names`). `None` para um modelo fora da lista do servidor.
+    pub(crate) fn model_name(&self, id: &str) -> Option<String> {
+        let models = lock(&self.models);
+        let list: Vec<_> = models
+            .iter()
+            .map(|m| (m.id.as_str(), m.display_name.as_deref()))
+            .collect();
+        let names = crate::server_view::short_names(&list);
+        models
+            .iter()
+            .zip(names)
+            .find(|(m, _)| m.id == id)
+            .map(|(_, name)| name)
+    }
+
     /// Confere os anexos de uma mensagem: só no chat, só para um modelo que o servidor diz que
     /// lê imagens, e só imagens dentro dos limites.
     fn accept_attachments(
@@ -318,9 +335,8 @@ impl Inner {
         }
         let known = self.model_info(&req.model);
         if !known.as_ref().is_some_and(|m| m.capabilities.vision) {
-            let name = known
-                .and_then(|m| m.display_name)
-                .filter(|n| !n.trim().is_empty())
+            let name = self
+                .model_name(&req.model)
                 .unwrap_or_else(|| req.model.clone());
             return Err(format!(
                 "O {name} não lê imagens. Escolha um modelo com visão ou tire os anexos."
@@ -527,7 +543,7 @@ impl RealBackend {
             // só para nunca ficar preso se o corretor sumir.
             grants: Arc::new(UiGrantDecider::new(
                 Arc::clone(&active),
-                deps.memory_timeout + Duration::from_secs(5),
+                deps.memory_timeout,
             )),
             active,
             registry: SessionRegistry::new(),
@@ -654,6 +670,7 @@ fn settings_to_ui(s: &settings::Settings) -> Settings {
         claude_load_user_config: s.claude_load_user_config,
         agent_permission_mode: s.agent_permission_mode,
         start_server: s.start_server,
+        personalize_chat: s.personalize_chat,
     }
 }
 
@@ -677,6 +694,7 @@ fn apply_ui(
     s.claude_load_user_config = ui.claude_load_user_config;
     s.agent_permission_mode = ui.agent_permission_mode;
     s.start_server = ui.start_server;
+    s.personalize_chat = ui.personalize_chat;
     let pick = |value: &str| Some(value.trim().to_owned()).filter(|v| !v.is_empty());
     s.chat_model = pick(&ui.model);
     s.agent_model = pick(&ui.agent_model);
@@ -729,9 +747,18 @@ impl Backend for RealBackend {
         let inner = &self.inner;
         let client = inner.env.client().map_err(|e| e.to_string())?;
         let models = client.list_models().await.map_err(|e| e.to_string())?;
+        // o nome curto ("Gemma 4 12B QAT", não "Gemma 4 12B QAT | UD-Q4_K_XL | 256k context"), o
+        // mesmo das telas do servidor; dois iguais ganham o sufixo da quantização
+        let names = crate::server_view::short_names(
+            &models
+                .iter()
+                .map(|m| (m.id.as_str(), m.display_name.as_deref()))
+                .collect::<Vec<_>>(),
+        );
         let shown = models
             .iter()
-            .map(|m| {
+            .zip(names)
+            .map(|(m, name)| {
                 let role = inner.roles.role_of(&m.id);
                 let profile = ProfileView::new(
                     &profile_map::profile_info(m),
@@ -740,11 +767,7 @@ impl Backend for RealBackend {
                 );
                 ModelInfo {
                     id: m.id.clone(),
-                    name: m
-                        .display_name
-                        .clone()
-                        .filter(|n| !n.trim().is_empty())
-                        .unwrap_or_else(|| m.id.clone()),
+                    name,
                     description: describe_model(m),
                     agent_capable: role.allows_agent(),
                     role: role.to_string(),

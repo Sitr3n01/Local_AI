@@ -83,6 +83,9 @@ pub struct Settings {
     pub start_server: bool,
     pub send_shortcut: SendShortcut,
     pub reduced_motion: bool,
+    /// O chat recebe o "Sobre você" (Personalização) no começo de cada conversa. Ligado por
+    /// padrão; o agente não é afetado (ele só lê a memória com a permissão de cada leitura).
+    pub personalize_chat: bool,
     pub profile: Profile,
 }
 
@@ -103,6 +106,7 @@ impl Default for Settings {
             start_server: true,
             send_shortcut: SendShortcut::default(),
             reduced_motion: false,
+            personalize_chat: true,
             profile: Profile::default(),
         }
     }
@@ -348,6 +352,7 @@ mod tests {
         assert!(s.start_server, "o servidor sobe junto por padrão");
         assert_eq!(s.send_shortcut, SendShortcut::Enter);
         assert!(!s.reduced_motion);
+        assert!(s.personalize_chat, "o chat usa o Sobre você por padrão");
         assert_eq!(s.profile, Profile::default());
         assert!(s.chat_model.is_none() && s.agent_model.is_none());
         assert!(s.edge_status_url.is_none() && s.agent_workdir.is_none());
@@ -430,6 +435,20 @@ mod tests {
         let loaded = store.load();
         assert_eq!(loaded.settings, Settings::default());
         assert!(loaded.warning.is_none());
+    }
+
+    #[test]
+    fn personalizar_o_chat_ausente_vale_ligado_e_desligado_persiste() {
+        let (_tmp, store) = store();
+        fs::create_dir_all(&store.dir).unwrap();
+        fs::write(store.path(), "effort = \"low\"\n").unwrap();
+        assert!(store.load().settings.personalize_chat);
+        let off = Settings {
+            personalize_chat: false,
+            ..Settings::default()
+        };
+        store.save(&off).unwrap();
+        assert!(!store.load().settings.personalize_chat);
     }
 
     #[test]

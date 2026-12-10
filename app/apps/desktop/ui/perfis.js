@@ -148,7 +148,7 @@ function renderEffortMenu(model, prefs, key) {
   if (profile.thinkingToggle) {
     const toggle = menuOption({
       label: "Raciocínio: " + (on ? "ligado" : "desligado"), checked: false,
-      hint: on ? "Toque para desligar." : "Toque para ligar.",
+      hint: on ? "Clique para desligar." : "Clique para ligar.",
       onPick: () => { savePref(model, key, { thinking: on ? "off" : "on" }); closeComposerMenu("#effort-menu", "#model-effort"); }
     });
     toggle.setAttribute("role", "menuitem"); toggle.classList.add("composer-menu__group-start");

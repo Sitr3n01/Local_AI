@@ -62,7 +62,7 @@
   /* ---- Mensagens ---- */
   function messageNode(role, text, mode, attachments = []) {
     const user = role === "user";
-    const markdown = !user && mode === "agent";
+    const markdown = !user; // as respostas, do chat e do agente, são Markdown (AgentAnswer)
     const body = h(markdown ? "div" : "p");
     if (!user) body.classList.add("message-answer");
     if (markdown) {
@@ -129,12 +129,37 @@
   /* ---- Barra lateral: projetos (com as conversas deles) e Recentes (as sem projeto) ----
    * Sem + no projeto (decisão do dono, 05/12): a conversa nasce nele pelo botão da pasta no modo
    * agente, por "Nova conversa" na página dele ou movida pelo menu dela. */
+  /* ---- Busca na barra lateral: sem acento nem caixa; filtra as conversas dos projetos e os Recentes ---- */
+  const searchToggle = document.querySelector("#nav-search-toggle");
+  const searchBox = document.querySelector("#nav-search");
+  const searchInput = document.querySelector("#nav-search-input");
+  let query = "";
+  const fold = text => String(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const matches = conversation => !query || fold(conversation.title).includes(query);
+  function setSearch(open) {
+    searchBox.hidden = !open;
+    searchToggle.setAttribute("aria-expanded", String(open));
+    if (open) searchInput.focus();
+    else { searchInput.value = ""; if (query) { query = ""; if (!editing) render(); } }
+  }
+  searchToggle.addEventListener("click", () => setSearch(searchBox.hidden));
+  searchInput.addEventListener("input", () => { query = fold(searchInput.value.trim()); if (!editing) render(); });
+  searchInput.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    event.preventDefault(); event.stopPropagation();
+    setSearch(false); searchToggle.focus();
+  });
+
   function render() {
     const known = new Set(projects().map(p => p.id));
-    const loose = conversations.filter(c => c.projectId == null || !known.has(c.projectId));
-    recent.replaceChildren(...(loose.length ? loose.map(row) : [h("p", { class: "nav-empty", text: "Nenhuma conversa fora dos projetos." })]));
-    const groups = projects().map(projectGroup);
-    projectList.replaceChildren(...(groups.length ? groups : [h("p", { class: "nav-empty", text: "Nenhum projeto ainda." })]));
+    const loose = conversations.filter(c => (c.projectId == null || !known.has(c.projectId)) && matches(c));
+    const groups = projects().map(projectGroup).filter(Boolean);
+    // na busca, uma seção sem resultado sai da vista; sem nenhum, fica só o aviso embaixo do campo
+    projectList.closest(".nav-section").hidden = Boolean(query) && !groups.length;
+    recent.closest(".nav-section").hidden = Boolean(query) && !loose.length;
+    document.querySelector("#nav-search-empty").hidden = !query || loose.length > 0 || groups.length > 0;
+    recent.replaceChildren(...(loose.length ? loose.map(row) : query ? [] : [h("p", { class: "nav-empty", text: "Nenhuma conversa fora dos projetos." })]));
+    projectList.replaceChildren(...(groups.length ? groups : query ? [] : [h("p", { class: "nav-empty", text: "Nenhum projeto ainda." })]));
     markCurrentRoute();
     markRunning();
   }
@@ -146,11 +171,14 @@
     if (link) link.append(h("span", { class: "conv-busy", role: "img", "aria-label": "Respondendo" }));
   }
   document.addEventListener("ia:run", markRunning);
+  /** O grupo do projeto na barra lateral; `null` quando a busca não acha o projeto nem conversas dele. */
   function projectGroup(project) {
-    const open = expanded.has(project.id);
-    const items = conversations.filter(c => c.projectId === project.id);
+    const all = conversations.filter(c => c.projectId === project.id);
+    const items = all.filter(matches);
+    if (query && !items.length && !fold(project.name).includes(query)) return null;
+    const open = expanded.has(project.id) || Boolean(query && items.length);
     const listId = "prj-convs-" + project.id;
-    const toggle = h("button", { type: "button", class: "pg-nav__item prj-toggle", "aria-expanded": String(open), "aria-controls": listId, title: project.summary || project.name },
+    const toggle = h("button", { type: "button", class: "pg-nav__item prj-toggle", "aria-expanded": String(open), "aria-controls": listId, title: project.summary ? project.name + " — " + project.summary : project.name },
       icon("#i-folder"), h("span", { class: "pg-nav__text", text: project.name }), icon("#i-chevron", "prj-toggle__chevron"));
     toggle.addEventListener("click", () => {
       if (expanded.has(project.id)) expanded.delete(project.id); else expanded.add(project.id);
@@ -158,7 +186,7 @@
       projectList.querySelector(`[data-project="${project.id}"] .prj-toggle`).focus();
     });
     const list = h("div", { class: "nav-list nav-sublist", id: listId, role: "group", "aria-label": "Conversas de " + project.name, hidden: !open },
-      items.length ? items.map(row) : h("p", { class: "nav-empty", text: "Nenhuma conversa ainda." }));
+      items.length ? items.map(row) : query ? [] : h("p", { class: "nav-empty", text: "Nenhuma conversa ainda." }));
     return h("div", { class: "prj-group", "data-project": project.id }, h("div", { class: "prj-row" }, toggle), list);
   }
   /** A conversa aberta fica à vista: o projeto dela abre na barra lateral. */
@@ -227,12 +255,16 @@
     input.addEventListener("keydown", event => {
       if (event.key === "Escape") { event.stopPropagation(); stopEditing(conversation.id, "a"); }
     });
+    // perder o foco salva um título novo e não vazio; um igual ou vazio só sai da edição (Esc cancela)
     input.addEventListener("blur", () => setTimeout(() => {
-      if (editing && editing.id === conversation.id && editing.kind === "rename" && !editing.busy) stopEditing(conversation.id);
+      if (!editing || editing.id !== conversation.id || editing.kind !== "rename" || editing.busy) return;
+      const title = input.value.trim();
+      if (title && title !== conversation.title) commitRename(conversation, input.value, false);
+      else stopEditing(conversation.id);
     }, 150));
     return form;
   }
-  function commitRename(conversation, value) {
+  function commitRename(conversation, value, refocus = true) {
     const title = value.trim();
     if (!title) { toast("O título não pode ficar vazio."); return; }
     if (title === conversation.title) { stopEditing(conversation.id, "a"); return; }
@@ -241,7 +273,7 @@
       conversation.title = saved;
       const route = routeOf(conversation.id);
       if (routes[route]) register(conversation);
-      stopEditing(conversation.id, "a");
+      stopEditing(conversation.id, refocus ? "a" : undefined);
       changed();
     }).catch(error => { if (editing) editing.busy = false; failure(error); });
   }
@@ -291,7 +323,7 @@
     const cancel = h("button", { type: "button", class: "pg-btn", "data-conversation-cancel": true, text: "Cancelar" });
     const confirm = h("button", { type: "button", class: "pg-btn pg-btn--filled", text: "Apagar" });
     const group = h("div", { class: "conv-confirm", role: "group", "data-conversation": conversation.id, "aria-label": "Confirmar a exclusão da conversa" },
-      h("span", { class: "conv-confirm__text", text: `Apagar "${shorten(conversation.title, 40)}"? Isso não pode ser desfeito.` }), cancel, confirm);
+      h("span", { class: "conv-confirm__text", text: `Apagar “${shorten(conversation.title, 40)}”? Isso não pode ser desfeito.` }), cancel, confirm);
     cancel.addEventListener("click", () => stopEditing(conversation.id, "a"));
     confirm.addEventListener("click", () => remove(conversation, confirm));
     group.addEventListener("keydown", event => { if (event.key === "Escape") { event.stopPropagation(); stopEditing(conversation.id, "a"); } });
@@ -314,9 +346,8 @@
 
   /* Atualização a partir do backend */
   window.refreshConversations = function refreshConversations() {
-    return Api.conversationList(LIST_LIMIT).then(all => {
-      // as conversas do Llama Chat ficam na barra lateral dele; a cópia no conversas.db não aparece aqui
-      const list = all.filter(c => !c.id.startsWith("llama-"));
+    return Api.conversationList(LIST_LIMIT).then(list => {
+      // o backend já tira as conversas do Llama Chat (llama-*) antes do limite
       const running = activeRun && activeRun.conversationId;
       const kept = conversations.filter(c => c.pending && c.id === running && !list.some(x => x.id === c.id));
       conversations = [...kept, ...list];

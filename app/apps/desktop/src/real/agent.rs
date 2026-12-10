@@ -170,7 +170,6 @@ impl AgentStore {
 impl Inner {
     pub(super) async fn close_entry(&self, entry: AgentEntry) {
         self.registry.revoke(&entry.broker_id);
-        self.grants.end_session(&entry.broker_id);
         let _ = entry.session.close().await;
     }
 
@@ -394,6 +393,7 @@ impl PermissionDecider for UiPermissionDecider {
                 command,
                 description,
                 who: self.who.clone(),
+                timeout_secs: self.timeout.as_secs(),
             }));
         if !shown {
             return PermissionChoice::Reject;
@@ -547,7 +547,6 @@ impl Inner {
         let mut mcp_servers = Vec::new();
         match self.memory_server(&broker_id, &subject) {
             Ok(server) => {
-                self.grants.start_session(&broker_id);
                 mcp_servers.push(server);
             }
             Err(notice) => emit(sink, ChatEvent::Notice { message: notice })?,
@@ -589,7 +588,6 @@ impl Inner {
             }),
             Err(e) => {
                 self.registry.revoke(&broker_id);
-                self.grants.end_session(&broker_id);
                 if e.downcast_ref::<ModeUnavailable>().is_some() {
                     return Err(mode_unavailable_message(kind, key.permission));
                 }

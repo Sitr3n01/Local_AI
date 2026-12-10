@@ -107,9 +107,9 @@ Escrita como proposta em 27/11/2026 e implementada nas fases seguintes; as decis
   - Embeddings para busca semântica ficam para depois.
 - **Acesso dos agentes:** pela ponte MCP `central-mcp.exe` (SDK oficial em Rust, `rmcp`). Todo motor fala MCP, então é uma integração só para os três, e ela também serve às suas skills atuais se você quiser.
   - Ferramentas por escopo: `perfil.ler`, `projetos.listar` e `projetos.ler`, `memoria.buscar`, e depois `memoria.propor` (o agente sugere e você aprova a gravação).
-- **Autorização (R3):** a ponte não abre o banco. Ela pede cada leitura ao núcleo por pipe nomeado, com ACL só do seu usuário. Se não houver concessão, o núcleo mostra o pedido na interface: "o agente *X* (motor *Y*, modelo *Z*, destino local/nuvem) quer ler *perfil*". As respostas possíveis são: uma vez, nesta sessão, sempre para este motor, ou negar.
+- **Autorização (R3):** a ponte não abre o banco. Ela pede cada leitura ao núcleo por pipe nomeado, com ACL só do seu usuário. O núcleo mostra o pedido preso à caixa de texto: "o agente *X* (motor *Y*, modelo *Z*, destino local/nuvem) quer ler *perfil*". O evento leva `timeoutSecs`, o prazo do corretor (120 s); sem resposta nele, a leitura é negada. As respostas possíveis são "permitir nesta sessão" (o corretor guarda a permissão só para a sessão do agente) ou negar. Não há permissão prévia: cada sessão começa sem nada liberado.
 - Tudo vai para a tabela `auditoria`. Leituras com o modelo indo para a nuvem (por exemplo, o Codex com um modelo da OpenAI) mostram um aviso separado.
-- **Modo chat:** é o seu próprio chat, então lê o perfil direto, sem pedir. Isso pode ser desligado no painel.
+- **Modo chat:** o "Sobre você" (o perfil) entra no começo de cada conversa, sem pedir, no Llama Chat e na interface personalizada (`real/personalization.rs`, até 4.000 caracteres). Vale a configuração `personalize_chat` (ligada por padrão; Personalização → Usar no chat). Memórias e projetos não vão ao chat, e o agente não recebe nada sem a permissão de cada leitura.
 
 ### 4.5 Segurança
 - O app aprova ações de arquivo e shell dos agentes, então ele passa a ser uma superfície de ataque. Valem as mesmas lições do ADR 0018 (o console WebView que foi removido):

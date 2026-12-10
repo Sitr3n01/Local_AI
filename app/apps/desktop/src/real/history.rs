@@ -14,6 +14,7 @@ use app_core::conversations::{
     NewConversation, StoredMessage,
 };
 
+use super::chat_ui::ID_PREFIX as MIRROR_PREFIX;
 use super::{Inner, lock};
 use crate::attachments;
 use crate::backend::{
@@ -240,8 +241,8 @@ impl Inner {
         let limit = conversation_limit(limit);
         self.with_conversations(move |store| {
             let all = match project_id {
-                Some(project) => store.list_by_project(project, limit),
-                None => store.list_recent(limit),
+                Some(project) => store.list_by_project(project, limit, MIRROR_PREFIX),
+                None => store.list_recent(limit, MIRROR_PREFIX),
             }
             .map_err(db_error)?;
             Ok(all.into_iter().map(summary).collect())

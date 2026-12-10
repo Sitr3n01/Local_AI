@@ -550,14 +550,16 @@ impl ConversationStore {
         })
     }
 
-    /// Conversas mais recentes primeiro (por `updated_at`), até `limit`.
-    pub fn list_recent(&self, limit: usize) -> Result<Vec<Conversation>> {
+    /// Conversas mais recentes primeiro (por `updated_at`), até `limit`. As de id que começa por
+    /// `skip_prefix` (vazio = nenhuma) saem na consulta, antes do limite.
+    pub fn list_recent(&self, limit: usize, skip_prefix: &str) -> Result<Vec<Conversation>> {
         let conn = self.lock();
         let mut stmt = conn.prepare(&format!(
             "SELECT {CONVERSATION_COLS} FROM conversations
+             WHERE (?2 = '' OR substr(id, 1, length(?2)) <> ?2)
              ORDER BY updated_at DESC, rowid DESC LIMIT ?1"
         ))?;
-        let rows = stmt.query_map([limit as i64], row_to_conversation)?;
+        let rows = stmt.query_map(params![limit as i64, skip_prefix], row_to_conversation)?;
         rows.map(|r| finish(r?)).collect()
     }
 
@@ -620,14 +622,24 @@ impl ConversationStore {
         Ok(n > 0)
     }
 
-    /// As conversas de um projeto, mais recentes primeiro, até `limit`.
-    pub fn list_by_project(&self, project_id: i64, limit: usize) -> Result<Vec<Conversation>> {
+    /// As conversas de um projeto, mais recentes primeiro, até `limit`. `skip_prefix` como em
+    /// [`list_recent`](Self::list_recent).
+    pub fn list_by_project(
+        &self,
+        project_id: i64,
+        limit: usize,
+        skip_prefix: &str,
+    ) -> Result<Vec<Conversation>> {
         let conn = self.lock();
         let mut stmt = conn.prepare(&format!(
             "SELECT {CONVERSATION_COLS} FROM conversations WHERE project_id = ?1
+             AND (?3 = '' OR substr(id, 1, length(?3)) <> ?3)
              ORDER BY updated_at DESC, rowid DESC LIMIT ?2"
         ))?;
-        let rows = stmt.query_map(params![project_id, limit as i64], row_to_conversation)?;
+        let rows = stmt.query_map(
+            params![project_id, limit as i64, skip_prefix],
+            row_to_conversation,
+        )?;
         rows.map(|r| finish(r?)).collect()
     }
 
@@ -848,6 +860,25 @@ mod tests {
     }
 
     #[test]
+    fn skipped_prefix_leaves_the_query_before_the_limit() {
+        let (_d, _p, store) = open_tmp();
+        store.create(&new_conv("app-1")).unwrap();
+        for id in ["llama-1", "llama-2", "llama-3"] {
+            std::thread::sleep(std::time::Duration::from_millis(3));
+            store.create(&new_conv(id)).unwrap();
+        }
+        let ids = |list: Vec<Conversation>| list.into_iter().map(|c| c.id).collect::<Vec<_>>();
+        assert_eq!(ids(store.list_recent(2, "llama-").unwrap()), ["app-1"]);
+        assert_eq!(store.list_recent(2, "").unwrap().len(), 2);
+        store.set_project("llama-1", Some(5)).unwrap();
+        store.set_project("app-1", Some(5)).unwrap();
+        assert_eq!(
+            ids(store.list_by_project(5, 1, "llama-").unwrap()),
+            ["app-1"]
+        );
+    }
+
+    #[test]
     fn recent_order_and_limit() {
         let (_d, _p, store) = open_tmp();
         for id in ["a", "b", "c"] {
@@ -857,14 +888,14 @@ mod tests {
         // "a" recebe mensagem por último e vira a mais recente.
         store.append_message("a", MessageRole::User, "x").unwrap();
         let ids: Vec<_> = store
-            .list_recent(10)
+            .list_recent(10, "")
             .unwrap()
             .into_iter()
             .map(|c| c.id)
             .collect();
         assert_eq!(ids, ["a", "c", "b"]);
-        assert_eq!(store.list_recent(2).unwrap().len(), 2);
-        assert!(store.list_recent(0).unwrap().is_empty());
+        assert_eq!(store.list_recent(2, "").unwrap().len(), 2);
+        assert!(store.list_recent(0, "").unwrap().is_empty());
     }
 
     #[test]
@@ -983,7 +1014,7 @@ mod tests {
         drop(store);
         let store = ConversationStore::open(&path).unwrap();
         store.set_project("velha", Some(7)).unwrap();
-        assert_eq!(store.list_by_project(7, 10).unwrap().len(), 1);
+        assert_eq!(store.list_by_project(7, 10, "").unwrap().len(), 1);
     }
 
     #[test]
@@ -1011,11 +1042,11 @@ mod tests {
         store.create(&other).unwrap();
 
         let ids = |list: Vec<Conversation>| list.into_iter().map(|c| c.id).collect::<Vec<_>>();
-        assert_eq!(ids(store.list_by_project(3, 10).unwrap()), ["c", "a"]);
-        assert_eq!(store.list_by_project(3, 1).unwrap().len(), 1);
-        assert!(store.list_by_project(4, 10).unwrap().is_empty());
+        assert_eq!(ids(store.list_by_project(3, 10, "").unwrap()), ["c", "a"]);
+        assert_eq!(store.list_by_project(3, 1, "").unwrap().len(), 1);
+        assert!(store.list_by_project(4, 10, "").unwrap().is_empty());
         // a lista geral continua com todas
-        assert_eq!(store.list_recent(10).unwrap().len(), 3);
+        assert_eq!(store.list_recent(10, "").unwrap().len(), 3);
 
         let before = store.get("b").unwrap().unwrap().conversation.updated_at;
         let moved = store.set_project("b", Some(3)).unwrap();
@@ -1025,11 +1056,11 @@ mod tests {
             "mover não conta como mensagem nova"
         );
         assert_eq!(store.set_project("a", None).unwrap().project_id, None);
-        assert_eq!(ids(store.list_by_project(3, 10).unwrap()), ["c", "b"]);
+        assert_eq!(ids(store.list_by_project(3, 10, "").unwrap()), ["c", "b"]);
         assert!(store.set_project("nada", Some(3)).is_err());
 
         assert_eq!(store.unlink_project(3).unwrap(), 2);
-        assert!(store.list_by_project(3, 10).unwrap().is_empty());
+        assert!(store.list_by_project(3, 10, "").unwrap().is_empty());
         assert_eq!(
             store.get("c").unwrap().unwrap().conversation.project_id,
             None

@@ -15,7 +15,8 @@ The chat is Llama Chat, the web interface of `llama-server`, inside the app. Cho
 - **Photos and videos:** the **+** to the left of the box attaches them, for a model that reads images (Gemma 4 12B QAT and both Qwen 4 files). The app shrinks a photo and takes up to eight frames from a video.
 - **Reasoning effort:** in the model menu, for the models that think.
 - **Web search** goes through Exa. It is off until you turn it on in **Configurações → Chat**; it works only with a model that uses tools.
-- **Theme:** the moon or sun button at the bottom of the sidebar, next to **Configurações**, switches between light and dark.
+- **Personalization:** what you write in **Configurações → Personalização** (your name, what you do, how you like answers and other facts) goes at the start of every chat conversation, before Llama Chat's system message, and only to the local model. The **Usar no chat** (use in chat) switch on the same page turns it off.
+- **Theme:** in **Configurações → Geral** (general): light, dark or automatic (follows Windows). The moon or sun button at the bottom of the sidebar switches directly between light and dark.
 
 ### Agent
 
@@ -30,11 +31,14 @@ An agent works in a folder of your computer with one of three engines: **OpenCod
 
   If an engine cannot honour the chosen mode, the run fails instead of continuing with more freedom.
 - **Permission requests** appear above the message box: **Permitir uma vez** (allow once), **Permitir nesta sessão** (allow for this session) or **Negar** (deny).
+- **Memory requests:** when the agent wants to read your profile, your projects or your memories, the request appears in the same place, with the reason: **Permitir nesta sessão** or **Negar**, and **Ver o que está salvo** (see what is saved) to check first. With no answer in 2 minutes, the request is denied and leaves the screen.
 
 ## Memory and projects
 
-- **Memory:** what you tell the app about yourself, your projects and saved memories lives in a local database (**Configurações → Personalização → Sobre você**, **Configurações → Memória**). An agent reads it only when you grant each read (except in **Controle total**), and every read is recorded in the history. A timeout, an error or a wrong token counts as a refusal.
-- **Projects:** a project is a folder of your computer (**Novo projeto** opens the folder picker). Conversations born in a project appear under it in the sidebar; **Recentes** has the ones outside any project.
+- **Personalization and memory:** what you tell the app about yourself (**Configurações → Personalização**), saved memories (**Configurações → Memória**) and project descriptions live in a local database.
+  - **In the chat:** only the personalization goes in, while **Usar no chat** is on.
+  - **In the agent:** nothing goes in by itself. The agent asks for each read in the conversation and reads only with your permission (except in **Controle total**). Every read is recorded in **Histórico de acesso** (access history), in **Configurações → Memória**. A timeout, an error or a wrong token counts as a refusal.
+- **Projects:** a project is a folder of your computer (**Novo projeto** opens the folder picker). Conversations born in a project appear under it in the sidebar; **Recentes** has the ones outside any project. **Buscar** (search), at the top of the sidebar, filters conversations by title.
 
 ## Models and context
 

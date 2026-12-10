@@ -16,6 +16,8 @@
   const FRAME_EDGE = 768;
   const THUMB_EDGE = 240;
   const MAX_FRAMES = 8;
+  const MAX_IMAGE_BYTES = 20 * 1024 * 1024;  // a foto é reduzida a 1536 px; passar disso é um arquivo fora do comum
+  const MAX_VIDEO_BYTES = 200 * 1024 * 1024; // o vídeo é lido por quadros, não inteiro; ainda assim, há um teto
   const STEP_TIMEOUT = 10000;
   const picker = document.querySelector("#attach-input");
   const lists = new Map(); // formulário -> anexos ({ id, kind, name, thumb, frames, ready })
@@ -48,7 +50,7 @@
     document.querySelectorAll("[data-attach]").forEach(button => {
       button.hidden = inAgentMode();
       button.setAttribute("aria-disabled", String(Boolean(reason)));
-      button.title = reason || "Anexar fotos e vídeos";
+      button.title = reason || "Anexar fotos e vídeos. Vídeos viram até " + MAX_FRAMES + " quadros.";
     });
   }
 
@@ -118,11 +120,23 @@
     const reason = blocked();
     if (reason) { toast(reason); return; }
     const list = listOf(form);
-    const usable = [...files].filter(file => /^(image|video)\//.test(file.type));
-    if (usable.length < files.length) toast("Só fotos e vídeos podem ser anexados.");
-    const room = MAX_ITEMS - list.length;
-    if (usable.length > room) toast("Uma mensagem leva até " + MAX_ITEMS + " anexos.");
-    usable.slice(0, Math.max(0, room)).forEach(file => {
+    // quem fica de fora entra numa lista só, com o motivo de cada um, e vira um aviso só
+    const skipped = [];
+    const usable = [];
+    for (const file of files) {
+      const name = file.name || "anexo";
+      const video = file.type.startsWith("video/");
+      if (!video && !file.type.startsWith("image/")) skipped.push(name + " (não é foto nem vídeo)");
+      else if (file.size > (video ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES)) skipped.push(name + " (passa de " + (video ? "200" : "20") + " MB)");
+      else usable.push(file);
+    }
+    const room = Math.max(0, MAX_ITEMS - list.length);
+    usable.slice(room).forEach(file => skipped.push((file.name || "anexo") + " (limite de " + MAX_ITEMS + " anexos por mensagem)"));
+    if (skipped.length) {
+      const shown = skipped.slice(0, 3).join(", ") + (skipped.length > 3 ? " e mais " + (skipped.length - 3) : "");
+      toast(skipped.length === 1 ? "1 arquivo ficou de fora: " + shown + "." : skipped.length + " arquivos ficaram de fora: " + shown + ".");
+    }
+    usable.slice(0, room).forEach(file => {
       const item = { id: nextId++, kind: file.type.startsWith("video/") ? "video" : "image", name: file.name || "anexo", thumb: null, frames: [], ready: false };
       list.push(item);
       (item.kind === "video" ? readVideo(file) : readPhoto(file)).then(read => {
@@ -131,7 +145,7 @@
         render(form);
       }).catch(() => {
         remove(form, item);
-        toast("Não consegui abrir \"" + item.name + "\"." + (item.kind === "video" ? " O formato do vídeo pode não ser aceito." : ""));
+        toast("Não foi possível abrir “" + item.name + "”." + (item.kind === "video" ? " O formato do vídeo pode não ser aceito." : ""));
       });
     });
     render(form);
@@ -179,6 +193,24 @@
     event.preventDefault();
     add(area.form, files);
   }));
+  /* Arrastar e soltar sobre o compositor: o mesmo caminho do + e do colar (add) */
+  document.querySelectorAll(".pg-composer").forEach(form => {
+    const hasFiles = event => [...(event.dataTransfer ? event.dataTransfer.types : [])].includes("Files");
+    let depth = 0;
+    const setDrop = on => { if (on) form.dataset.drop = "true"; else delete form.dataset.drop; };
+    form.addEventListener("dragenter", event => { if (!hasFiles(event)) return; event.preventDefault(); depth++; setDrop(true); });
+    form.addEventListener("dragover", event => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = inAgentMode() ? "none" : "copy";
+    });
+    form.addEventListener("dragleave", event => { if (!hasFiles(event)) return; depth = Math.max(0, depth - 1); if (!depth) setDrop(false); });
+    form.addEventListener("drop", event => {
+      if (!hasFiles(event)) return;
+      event.preventDefault(); depth = 0; setDrop(false);
+      if (event.dataTransfer.files.length) add(form, event.dataTransfer.files);
+    });
+  });
   // o modelo ou o modo mudou: o + acompanha; no agente, os anexos não vão e saem da fileira
   document.addEventListener("ia:model", () => {
     syncButtons();

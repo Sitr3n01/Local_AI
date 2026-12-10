@@ -13,7 +13,8 @@ O chat é o Llama Chat, a interface web do `llama-server`, dentro do app. Escolh
 - **Fotos e vídeos:** o **+** à esquerda da caixa anexa, para um modelo que lê imagens (o Gemma 4 12B QAT e os dois arquivos do Qwen 4). O app reduz a foto e tira até oito quadros do vídeo.
 - **Esforço do raciocínio:** no menu de modelos, para os modelos que pensam.
 - **Pesquisa na web:** passa pelo Exa. Fica desligada até você ligar em **Configurações → Chat**, e só funciona com um modelo que usa ferramentas.
-- **Tema:** o botão da lua ou do sol, embaixo da barra lateral, ao lado de **Configurações**, troca entre claro e escuro.
+- **Personalização:** o que você escreve em **Configurações → Personalização** (seu nome, o que você faz, como prefere as respostas e outros fatos) entra no começo de cada conversa do chat, antes da mensagem de sistema do Llama Chat, e vai só para o modelo local. O interruptor **Usar no chat**, na mesma página, desliga.
+- **Tema:** em **Configurações → Geral**: claro, escuro ou automático (segue o Windows). O botão da lua ou do sol, embaixo da barra lateral, troca direto entre claro e escuro.
 
 ### Agente
 
@@ -28,11 +29,14 @@ Um agente trabalha numa pasta do seu computador com um de três motores: **OpenC
 
   Se o motor não conseguir cumprir o modo escolhido, a rodada falha em vez de seguir com mais liberdade.
 - **Pedidos de permissão:** aparecem acima da caixa de texto: **Permitir uma vez**, **Permitir nesta sessão** ou **Negar**.
+- **Pedidos de memória:** quando o agente quer ler o seu perfil, os seus projetos ou as suas memórias, o pedido aparece no mesmo lugar, com o motivo: **Permitir nesta sessão** ou **Negar**, e **Ver o que está salvo** para conferir antes. Sem resposta em 2 minutos, o pedido é negado e sai da tela.
 
 ## Memória e projetos
 
-- **Memória:** o que você conta ao app sobre você, os seus projetos e as memórias salvas ficam num banco local (**Configurações → Personalização → Sobre você**, **Configurações → Memória**). Um agente só lê com a sua permissão a cada leitura (menos no **Controle total**), e toda leitura fica registrada no histórico. Tempo esgotado, erro ou token errado contam como recusa.
-- **Projetos:** um projeto é uma pasta do seu computador (**Novo projeto** abre o seletor de pastas). As conversas que nascem num projeto aparecem embaixo dele na barra lateral; **Recentes** tem as que não têm projeto.
+- **Personalização e memória:** o que você conta sobre você (**Configurações → Personalização**), as memórias salvas (**Configurações → Memória**) e a descrição dos projetos ficam num banco local.
+  - **No chat:** entra só a Personalização, se **Usar no chat** estiver ligado.
+  - **No agente:** nada entra sozinho. O agente pede cada leitura na conversa e só lê com a sua permissão (menos no **Controle total**). Toda leitura fica no **Histórico de acesso**, em **Configurações → Memória**. Tempo esgotado, erro ou token errado contam como recusa.
+- **Projetos:** um projeto é uma pasta do seu computador (**Novo projeto** abre o seletor de pastas). As conversas que nascem num projeto aparecem embaixo dele na barra lateral; **Recentes** tem as que não têm projeto. **Buscar**, no alto da barra, filtra as conversas pelo título.
 
 ## Modelos e contexto
 

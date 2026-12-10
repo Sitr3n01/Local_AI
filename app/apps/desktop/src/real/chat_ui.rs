@@ -650,6 +650,13 @@ pub(super) const TRANSLATIONS: &[(&str, &str, &str)] = &[
         "`Nenhuma conversa com \"${G(i)??``}\"`",
     ),
     (MAIN, "`Untitled conversation`", "`Conversa sem título`"),
+    // A instrução do "Pedir um título ao modelo": em inglês, o título de uma conversa em português
+    // podia vir em inglês (10/12). O llama.js troca a padrão antiga guardada pela desta.
+    (
+        MAIN,
+        "DEFAULT_PROMPT:`Based on the following interaction, generate a short, concise title (maximum 6-8 words) that captures the main topic. Return ONLY the title text, nothing else. Do not use quotes.\n\nUser: {{USER}}\n\nAssistant: {{ASSISTANT}}\n\nTitle:`",
+        "DEFAULT_PROMPT:`Com base na conversa abaixo, dê um título curto (de 6 a 8 palavras no máximo) com o assunto principal, no idioma da conversa. Responda só com o título, sem mais nada e sem aspas.\n\nUsuário: {{USER}}\n\nAssistente: {{ASSISTANT}}\n\nTítulo:`",
+    ),
     (
         MAIN,
         "`${t.mode===`export`?`Export`:`Import`} (${G(a).size??``})`",
@@ -1022,7 +1029,7 @@ pub(super) const TRANSLATIONS: &[(&str, &str, &str)] = &[
     (MAIN, "title:`General`", "title:`Geral`"),
     (MAIN, "title:`Display`", "title:`Exibição`"),
     (MAIN, "title:`Voice`", "title:`Voz`"),
-    (MAIN, "title:`Agentic`", "title:`Agente`"),
+    (MAIN, "title:`Agentic`", "title:`Ciclo de ferramentas`"),
     (MAIN, "title:`Import/Export`", "title:`Importar e exportar`"),
     (
         MAIN,
@@ -1314,11 +1321,8 @@ async fn props(State(ui): State<ChatUi>) -> Response {
     } else {
         known.as_ref().and_then(|m| m.context_length).unwrap_or(0)
     };
-    let name = known
-        .as_ref()
-        .and_then(|m| m.display_name.clone())
-        .filter(|n| !n.trim().is_empty())
-        .unwrap_or_else(|| model.clone());
+    // o nome do menu de modelos do app (o curto), não o inteiro do servidor
+    let name = inner.model_name(&model).unwrap_or_else(|| model.clone());
     let real = match edge_props(&ui, &model).await {
         Some(Value::Object(real)) => real,
         _ => Map::new(),
@@ -1463,6 +1467,10 @@ async fn chat(State(ui): State<ChatUi>, headers: HeaderMap, body: Bytes) -> Resp
         .await
         .is_some_and(|m| m.capabilities.function_calling);
     let tools_dropped = shape_request(&mut request, &model, tools);
+    // O "Sobre você" vai na frente da mensagem de sistema do Llama Chat (se o dono deixou ligado).
+    if let Some(preamble) = inner.chat_preamble().await {
+        super::personalization::apply_preamble(&mut request, &preamble);
+    }
     // O "Tentar com <degrau>": um degrau só deste pedido, sem mudar o que o dono guardou.
     let tier_once = headers
         .get(TIER_HEADER)

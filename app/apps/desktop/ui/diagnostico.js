@@ -1,6 +1,6 @@
 "use strict";
 /*
- * O diagnóstico (Configurações → Modelos e agentes) e a abertura com o Windows (Preferências).
+ * O diagnóstico (Configurações → Modelos e agentes) e a abertura com o Windows (Geral).
  * O diagnóstico diz o que o app precisa no computador, o que falta e o conserto de cada item:
  * instalar os motores do agente ou escolher de novo a pasta padrão. Ele vive só nas
  * configurações: o início não mostra pendências (lançamento, 09/12).
@@ -12,6 +12,9 @@
   const runButton = document.querySelector("#diag-run");
   const panel = document.querySelector("#settings-ambiente");
   let running = null;   // a leitura em andamento (uma por vez)
+  let items = [];       // a última leitura, para redesenhar sem ler de novo
+  let installing = false;          // a instalação dos motores em andamento
+  const fixErrors = new Map();     // fix.kind -> a falha da última tentativa (a nova leitura não a apaga)
 
   function h(tag, className, text) {
     const el = document.createElement(tag);
@@ -23,15 +26,22 @@
   function fixButton(item) {
     if (!item.fix) return null;
     if (item.fix.kind === "installEngines") {
-      const button = h("button", "pg-btn", "Instalar");
+      const button = h("button", "pg-btn", installing ? "Instalando…" : fixErrors.has("installEngines") ? "Tentar de novo" : "Instalar");
       button.type = "button";
+      button.disabled = installing;
       button.addEventListener("click", () => {
-        button.disabled = true;
-        button.textContent = "Instalando…";
-        summary.textContent = "Instalando os motores. Isso baixa cerca de 1 GB do npm e pode levar alguns minutos.";
+        installing = true;
+        fixErrors.delete("installEngines");
+        show(items);
         Api.enginesInstall()
-          .then(() => { toast("Motores instalados."); return check(); })
-          .catch(problem => { failure(problem); button.disabled = false; button.textContent = "Tentar de novo"; check(true); });
+          .then(() => { installing = false; toast("Motores instalados."); return check(); })
+          .catch(problem => {
+            installing = false;
+            const message = typeof problem === "string" ? problem : (problem && problem.message) || "A instalação falhou.";
+            fixErrors.set("installEngines", message);
+            show(items); // sai do "Instalando…" já; a leitura seguinte não apaga a falha (row)
+            check(true);
+          });
       });
       return button;
     }
@@ -48,6 +58,8 @@
   function row(item) {
     const text = h("span");
     text.append(item.label, h("small", null, item.detail));
+    const failed = !item.ok && item.fix && fixErrors.get(item.fix.kind);
+    if (failed) text.append(h("small", "diag-error", "A instalação falhou: " + failed));
     const state = h("span", "diag-state", item.ok ? "Pronto" : "Falta");
     const end = item.ok ? state : h("span", "diag-fix");
     if (!item.ok) { end.append(state); const fix = fixButton(item); if (fix) end.append(fix); }
@@ -58,12 +70,23 @@
     return el;
   }
 
-  function show(items) {
+  /** O tamanho do download, se o item o informa (fix.sizeBytes); senão, o texto de sempre. */
+  function installNote(all) {
+    const entry = all.find(i => i.fix && i.fix.kind === "installEngines");
+    const bytes = Number(entry && entry.fix.sizeBytes);
+    if (!Number.isFinite(bytes) || bytes <= 0) return "Isso baixa cerca de 1 GB do npm e pode levar alguns minutos.";
+    const size = bytes >= 1e9 ? (bytes / 1e9).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " GB" : Math.max(1, Math.round(bytes / 1e6)) + " MB";
+    return "Isso baixa cerca de " + size + " do npm e pode levar alguns minutos.";
+  }
+  function show(next) {
+    items = next;
     list.replaceChildren(...items.map(row));
     const missing = items.filter(i => !i.ok);
     const blocking = missing.filter(i => !i.agentOnly);
     const ready = items.length - missing.length;
-    summary.textContent = !missing.length ? "Tudo pronto."
+    if (!missing.some(i => i.fix && i.fix.kind === "installEngines")) installing = false;
+    summary.textContent = installing ? "Instalando os motores. " + installNote(items)
+      : !missing.length ? "Tudo pronto."
       : `${ready} de ${items.length} itens prontos. ` + (blocking.length
         ? "O app precisa dos itens que faltam para funcionar."
         : "O chat já funciona; o modo agente precisa dos que faltam.");
@@ -84,7 +107,7 @@
   new MutationObserver(() => { if (dialog.open && !panel.hidden) check(true); }).observe(panel, { attributes: true, attributeFilter: ["hidden"] });
   document.addEventListener("ia:workspace", () => { if (dialog.open && !panel.hidden) check(true); });
 
-  /* ---- Abertura com o Windows (Preferências) ---- */
+  /* ---- Abertura com o Windows (Geral) ---- */
   const startup = document.querySelector("#start-with-windows");
   function showStartup(state) { startup.checked = Boolean(state.withWindows); }
   startup.addEventListener("change", () => {
@@ -93,8 +116,7 @@
     Api.startupSet(on)
       .then(state => {
         showStartup(state);
-        toast(on ? "O Local AI abre com o Windows, na bandeja. A bandeja antiga do servidor não abre mais sozinha."
-          : "O Local AI não abre mais com o Windows. A bandeja antiga do servidor voltou como estava.");
+        toast(on ? "Abre com o Windows." : "Não abre mais com o Windows.");
       })
       .catch(problem => { startup.checked = !on; failure(problem); })
       .finally(() => { startup.disabled = false; });

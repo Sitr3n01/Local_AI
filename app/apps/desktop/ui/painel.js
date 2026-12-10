@@ -4,7 +4,7 @@ const dialog = document.querySelector("#settings-dialog");
 /* As conversas entram em `routes` como "c-<id>" (conversas.js); aqui ficam só as telas fixas. */
 const routes = {
   inicio: { view: "inicio", title: "Nova conversa", context: "Espaço pessoal" },
-  servidor: { view: "servidor", title: "Painel do servidor", context: "Espaço pessoal" }
+  servidor: { view: "servidor", title: "Servidor", context: "Espaço pessoal" }
 };
 let activeRoute = "inicio";
 let focusHomeOnShow = false;
@@ -20,11 +20,28 @@ let mode = "Chat";
 let effort = "medium";
 let toastTimer;
 const menuInvokers = new Map();
+/* Avisos em fila: um por vez, até 3 esperando, sem repetir o mesmo texto. A duração cresce com o texto. */
+const toastQueue = [];
+let toastCurrent = null; // o texto na tela (ou o próximo, na pausa entre dois avisos)
 function toast(message) {
+  const text = String(message);
+  if (text === toastCurrent || toastQueue.includes(text)) return;
+  if (toastCurrent !== null) { if (toastQueue.length < 3) toastQueue.push(text); return; }
+  showToast(text);
+}
+function showToast(text) {
   const el = document.querySelector("#toast");
-  el.textContent = message; el.hidden = false;
+  toastCurrent = text;
+  el.textContent = text; el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, 4200);
+  toastTimer = setTimeout(endToast, Math.min(7000, Math.max(2500, 2500 + 50 * text.length)));
+}
+function endToast() {
+  document.querySelector("#toast").hidden = true;
+  const next = toastQueue.shift();
+  if (next === undefined) { toastCurrent = null; return; }
+  toastCurrent = next; // uma pausa curta, para o aviso seguinte entrar com a animação dele
+  toastTimer = setTimeout(() => showToast(next), 160);
 }
 /** Movimento liberado: nem o app nem o sistema pedem redução. */
 function motionAllowed() {
@@ -118,12 +135,6 @@ function show(route) {
   document.querySelector("#conversation-footer").hidden = !["agente", "conversa"].includes(view);
   if (view === "agente" || view === "conversa") setMode(view === "agente" ? "Agente" : "Chat");
   threadInput.placeholder = view === "agente" ? "Acrescente uma instrução para o agente" : "Continue a conversa";
-  // o modo é o da conversa: só o início escolhe o modo
-  document.querySelectorAll("#thread-mode").forEach(chip => {
-    const locked = view === "conversa" || view === "agente";
-    chip.disabled = locked;
-    chip.title = locked ? "O modo é definido ao iniciar a conversa." : "";
-  });
   closeNavigation();
   document.querySelector("#scroll-area").scrollTop = 0;
   updateForms();
@@ -144,51 +155,66 @@ function updateForms() {
 }
 function setMode(value) {
   mode = value;
-  document.querySelectorAll("[data-composer-mode]").forEach(trigger => {
-    trigger.dataset.mode = value;
-    trigger.querySelector(".mode-name").textContent = value;
-    trigger.setAttribute("aria-label", "Escolher modo: " + value);
-  });
-  // o motor fica no menu de modelos nos dois modos; no chat, avisa que ele vale para o agente
-  document.querySelector("#model-engine-hint").hidden = value === "Agente";
+  document.querySelector("#home-greeting-line").textContent = value === "Agente"
+    ? "Escolha onde o agente trabalha e diga o que fazer." : "Escreva uma mensagem para começar.";
+  // o motor só existe no agente: o submenu fica no menu de modelos só nesse modo
+  document.querySelector("#model-engine").hidden = value !== "Agente";
   // a pasta de trabalho e as permissões só valem para o agente (pasta.js)
   document.querySelectorAll("[data-workspace], [data-permission-chip]").forEach(chip => { chip.hidden = value !== "Agente"; });
   // fotos e vídeos só vão no chat (anexos.js)
   document.querySelectorAll("[data-attach]").forEach(button => { button.hidden = value === "Agente"; });
-  document.querySelectorAll("[data-mode-option]").forEach(option => {
-    const selected = option.dataset.modeOption === value;
-    option.setAttribute("aria-checked", String(selected));
-    option.tabIndex = -1;
-  });
+  // quem acompanha o modo (ligacao.js, superficie.js) escuta este evento
+  document.dispatchEvent(new CustomEvent("ia:mode", { detail: { mode: value } }));
 }
-document.querySelectorAll("[data-mode-option]").forEach(option => {
-  option.addEventListener("click", () => {
-    setMode(option.dataset.modeOption);
-    closeComposerMenu("#mode-menu");
-  });
-});
-function positionMenu(menu, trigger) {
-  const anchor = trigger.getBoundingClientRect();
+/** Coloca o menu perto de `anchor` ({ left, top, right, bottom }, em coordenadas da janela).
+ *  Abre embaixo; sem espaço, sobe (acima de `ceiling`, que é o topo da âncora se faltar). Na metade
+ *  esquerda da janela alinha a borda esquerda do menu com a da âncora, na direita a borda direita. */
+function placeMenu(menu, anchor, ceiling = anchor.top) {
   const bounds = menu.getBoundingClientRect();
   const below = anchor.bottom + 8;
-  // Os seletores ficam embaixo da caixa de texto: abrindo para cima, o menu sobe acima dela (sem
-  // cobri-la com o botão de enviar aparecendo ao lado). Sem espaço acima, fica junto do seletor.
-  const dock = trigger.closest(".composer-controls") && trigger.closest(".ahri-composer").querySelector(".ahri-dock");
-  const ceiling = dock && dock.getBoundingClientRect().top - bounds.height - 8 >= 16 ? dock.getBoundingClientRect().top : anchor.top;
-  let top = below + bounds.height <= innerHeight - 16 ? below : Math.max(16, ceiling - bounds.height - 8);
-  let left = menu.dataset.align === "end" ? anchor.right - bounds.width : anchor.left;
-  if (["effort-menu", "context-menu", "engine-menu", "appearance-menu"].includes(menu.id)) {
+  const top = below + bounds.height <= innerHeight - 16 ? below : Math.max(16, ceiling - bounds.height - 8);
+  const rightHalf = (anchor.left + anchor.right) / 2 > innerWidth / 2;
+  commitMenuPosition(menu, rightHalf ? anchor.right - bounds.width : anchor.left, top);
+}
+function commitMenuPosition(menu, left, top) {
+  const bounds = menu.getBoundingClientRect();
+  menu.style.left = Math.max(16, Math.min(left, innerWidth - bounds.width - 16)) + "px";
+  menu.style.top = top + "px";
+}
+function positionMenu(menu, trigger) {
+  const anchor = trigger.getBoundingClientRect();
+  if (["effort-menu", "context-menu", "engine-menu"].includes(menu.id)) {
+    const bounds = menu.getBoundingClientRect();
     const parent = trigger.closest(".composer-menu").getBoundingClientRect();
     const rightFits = parent.right + 8 + bounds.width <= innerWidth - 16;
     const leftFits = parent.left - bounds.width - 8 >= 16;
     menu.dataset.overlay = String(!rightFits && !leftFits);
-    left = rightFits ? parent.right + 8 : leftFits ? parent.left - bounds.width - 8 : parent.left;
-    top = rightFits || leftFits ? anchor.top : parent.top;
-    top = Math.max(16, Math.min(top, innerHeight - menu.getBoundingClientRect().height - 16));
+    const left = rightFits ? parent.right + 8 : leftFits ? parent.left - bounds.width - 8 : parent.left;
+    const top = rightFits || leftFits ? anchor.top : parent.top;
+    commitMenuPosition(menu, left, Math.max(16, Math.min(top, innerHeight - bounds.height - 16)));
+    return;
   }
-  menu.style.left = Math.max(16, Math.min(left, innerWidth - bounds.width - 16)) + "px";
-  menu.style.top = top + "px";
+  // Os seletores ficam embaixo da caixa de texto: abrindo para cima, o menu sobe acima dela (sem
+  // cobri-la com o botão de enviar aparecendo ao lado). Sem espaço acima, fica junto do seletor.
+  const dock = trigger.closest(".composer-controls") && trigger.closest(".ahri-composer").querySelector(".ahri-dock");
+  const dockTop = dock && dock.getBoundingClientRect().top;
+  placeMenu(menu, anchor, dock && dockTop - menu.getBoundingClientRect().height - 8 >= 16 ? dockTop : anchor.top);
 }
+/** Abre o menu `#menuId` junto de `rect` ({ left, top, right, bottom }, na janela de cima), para quem
+ *  chama de dentro de um iframe (o Llama Chat). `returnFocusTo` recebe o foco quando o menu fecha por
+ *  Esc ou por uma escolha. */
+function openMenuAt(menuId, rect, returnFocusTo) {
+  const menu = document.getElementById(menuId);
+  if (!menu || !menu.classList.contains("composer-menu")) return;
+  const first = document.querySelector('[popovertarget="' + menuId + '"]');
+  menuInvokers.set(menuId, returnFocusTo || first || document.body);
+  if (!menu.matches(":popover-open")) menu.showPopover();
+  placeMenu(menu, rect);
+  document.querySelectorAll('[popovertarget="' + menuId + '"]').forEach(button => button.setAttribute("aria-expanded", "false"));
+  const options = menuItems(menu);
+  (options.find(item => item.getAttribute("aria-checked") === "true") || options[0] || menu).focus();
+}
+window.openMenuAt = openMenuAt;
 function menuItems(menu) {
   return [...menu.querySelectorAll('[role="menuitemradio"], [role="menuitem"]')]
     .filter(item => item.closest(".composer-menu") === menu && item.getClientRects().length);
@@ -218,7 +244,7 @@ document.querySelectorAll(".composer-menu").forEach(menu => {
   });
   menu.addEventListener("keydown", event => {
     if (event.target.closest(".composer-menu") !== menu) return;
-    if (event.key === "Escape" || (["effort-menu", "context-menu", "engine-menu", "appearance-menu"].includes(menu.id) && event.key === "ArrowLeft")) {
+    if (event.key === "Escape" || (["effort-menu", "context-menu", "engine-menu"].includes(menu.id) && event.key === "ArrowLeft")) {
       event.preventDefault(); event.stopPropagation(); menu.hidePopover(); menuInvokers.get(menu.id).focus(); return;
     }
     if (event.key === "ArrowRight" && document.activeElement.getAttribute("aria-haspopup") === "menu") {
@@ -236,8 +262,9 @@ document.querySelectorAll(".composer-menu").forEach(menu => {
 });
 function closeComposerMenu(menuId, triggerId) {
   const menu = document.querySelector(menuId);
-  menu.hidePopover();
-  (triggerId ? document.querySelector(triggerId) : menuInvokers.get(menu.id)).focus();
+  if (menu.matches(":popover-open")) menu.hidePopover();
+  // o foco volta a quem abriu o menu; sem ninguém registrado (um atalho, o iframe), fica onde está
+  (triggerId ? document.querySelector(triggerId) : menuInvokers.get(menu.id))?.focus();
 }
 document.querySelectorAll("[data-engine-option]").forEach(option => option.addEventListener("click", () => {
   const select = document.querySelector("#engine-select");
@@ -264,10 +291,11 @@ document.querySelectorAll("[data-account-route]").forEach(button => button.addEv
   navigate(button.dataset.accountRoute);
   document.querySelector("#main").focus();
 }));
-// o submenu Aparência saiu do menu do usuário (29/11); o tema fica no botão da barra lateral e nas configurações
-document.querySelectorAll("[data-theme-back]").forEach(el => el.addEventListener("click", () => closeComposerMenu("#appearance-menu")));
+// o tema fica no botão da barra lateral e em Configurações → Geral (ahri.js)
 document.querySelector("#scroll-area").addEventListener("scroll", closeComposerMenus);
 window.addEventListener("resize", closeComposerMenus);
+// um clique dentro do iframe (Llama Chat) não chega a este documento: a janela perde o foco para ele
+window.addEventListener("blur", () => { if (document.activeElement && document.activeElement.tagName === "IFRAME") closeComposerMenus(); });
 /** A conversa reserva a calha da barra de rolagem dos dois lados (ahri.css); o compositor, que fica
  *  fora da rolagem, recua o mesmo tanto. A largura da calha depende do sistema, por isso é medida. */
 function measureScrollGutter() {
@@ -296,7 +324,7 @@ document.querySelectorAll(".pg-composer").forEach(form => form.addEventListener(
   const input = form.querySelector("textarea"); const text = input.value.trim();
   const attached = window.Attachments ? Attachments.count(form) : 0;
   if (!text && !attached) return;
-  if (activeRun) { toast("Espere a resposta terminar ou toque em Parar."); return; }
+  if (activeRun) { toast("Espere a resposta terminar ou clique em Parar."); return; }
   if (attached) {
     const reason = Attachments.blocked(form);
     if (reason) { toast(reason); return; }
@@ -308,12 +336,13 @@ document.querySelectorAll(".pg-composer").forEach(form => form.addEventListener(
     window.Workspace.ask().then(path => { if (path) form.requestSubmit(); }).catch(failure);
     return;
   }
+  noteModeUnavailable(agentMode); // o seletor de modo saiu: o motivo de uma indisponibilidade aparece ao enviar
   const sent = sendFromComposer(text, attached ? Attachments.take(form) : []);
   if (!sent) return;
   input.value = ""; if (attached) Attachments.clear(form); updateForms();
   requestAnimationFrame(() => { const area = document.querySelector("#scroll-area"); area.scrollTop = area.scrollHeight; });
 }));
-function openSettings(section = "conta") {
+function openSettings(section = "geral") {
   const focused = document.activeElement;
   const menu = focused.closest(".composer-menu");
   settingsOpener = menu ? menuInvokers.get(menu.id) || focused : focused;
@@ -322,10 +351,7 @@ function openSettings(section = "conta") {
   settingsSearch.value = ""; filterSettings(); showSettings(section);
   dialog.showModal();
 }
-document.querySelectorAll("[data-settings], [data-model]").forEach(el => el.addEventListener("click", () => {
-  openSettings(el.dataset.settings || (el.hasAttribute("data-model") ? "ambiente" : "conta"));
-  if (el.hasAttribute("data-model")) document.querySelector("#model-select").focus();
-}));
+document.querySelectorAll("[data-settings]").forEach(el => el.addEventListener("click", () => openSettings(el.dataset.settings)));
 document.querySelectorAll("[data-close]").forEach(el => el.addEventListener("click", () => dialog.close()));
 dialog.addEventListener("click", event => { if (event.target === dialog) { const rect = dialog.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close(); } });
 function syncEnvironment() {
@@ -344,7 +370,7 @@ function syncEnvironment() {
     if (off && !note) { const small = document.createElement("small"); small.textContent = "Indisponível"; option.firstElementChild.append(small); }
     else if (!off && note) note.remove();
   });
-  document.querySelectorAll(".model-name").forEach(el => { el.textContent = model; });
+  document.querySelectorAll(".model-name").forEach(el => { el.textContent = model; el.title = model; });
   document.querySelectorAll('[popovertarget="model-menu"]').forEach(trigger => trigger.setAttribute("aria-label", "Escolher modelo: " + model));
   document.querySelectorAll("[data-model-option]").forEach(option => option.setAttribute("aria-checked", String(option.dataset.modelOption === model)));
   // o + dos anexos depende de o modelo ler imagens (anexos.js)
@@ -355,6 +381,12 @@ document.querySelector("#engine-select").addEventListener("change", syncEnvironm
 document.querySelector("#nav-scrim").addEventListener("click", closeNavigation);
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") closeNavigation();
+  // Ctrl + , abre as configurações (Geral), de qualquer lugar da janela
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key === ",") {
+    event.preventDefault();
+    if (dialog.open) showSettings("geral"); else openSettings("geral");
+    return;
+  }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
     event.preventDefault(); if (dialog.open) dialog.close(); document.querySelector("[data-new]").click();
   }
@@ -365,14 +397,14 @@ document.addEventListener("keydown", event => {
     if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   }
 });
-const selectedMemories = () => [...document.querySelectorAll("[data-memory][aria-pressed='true']")].map(el => el.dataset.memory);
-document.querySelectorAll("[data-memory]").forEach(el => el.addEventListener("click", () => {
-  const active = el.getAttribute("aria-pressed") !== "true";
-  el.setAttribute("aria-pressed", String(active)); el.querySelector(".memory-state").textContent = active ? "Selecionado" : "Desligado";
-  const selected = selectedMemories();
-  document.querySelector("#memory-summary").textContent = selected.length ? "Selecionado para esta sessão: " + selected.join(", ") + "." : "Nenhuma parte da memória está selecionada.";
-  document.querySelector("#memory-confirm").disabled = !selected.length;
-}));
+/** O botão de copiar vira um "feito" por 1,5 s; o aviso fica só para a falha. */
+function markCopied(button) {
+  if (button.dataset.copied) return;
+  button.dataset.copied = "true";
+  const original = [...button.childNodes]; const label = button.getAttribute("aria-label");
+  button.replaceChildren(icon("#i-check")); button.setAttribute("aria-label", "Resposta copiada");
+  setTimeout(() => { button.replaceChildren(...original); button.setAttribute("aria-label", label); delete button.dataset.copied; }, 1500);
+}
 document.addEventListener("click", async event => {
   const button = event.target.closest("[data-copy]");
   if (!button) return;
@@ -380,7 +412,7 @@ document.addEventListener("click", async event => {
   const answer = message.querySelector(":scope > .message-answer");
   const refusal = message.querySelector(":scope > .refusal__text");
   const text = AgentAnswer.source(answer) + (refusal ? "\n\n" + refusal.textContent : "");
-  try { await navigator.clipboard.writeText(text); toast("Resposta copiada."); }
+  try { await navigator.clipboard.writeText(text); markCopied(button); }
   catch { toast("Não foi possível copiar. Selecione o texto para copiar."); }
 });
 updateForms();
