@@ -166,7 +166,7 @@ Depois da verificação de lançamento, o dono trouxe uma auditoria externa de o
 - versão 1.2.0 e editor Sitr3n01;
 - as duas licenças vão para `licencas`, e o desinstalador as remove.
 
-**Não verificado aqui** (pede o app real, a janela de verdade ou o servidor):
+**Não verificado aqui** (pede o app real, a janela de verdade ou o servidor; o roteiro desse teste do dono está em [`TESTE-ANTES-DO-LANCAMENTO.md`](../TESTE-ANTES-DO-LANCAMENTO.md)):
 - a janela que aparece sem tirar o foco num pedido com o app na bandeja;
 - a instalação por cima da 1.1.x, que guarda os dados: os ganchos do instalador não mudaram;
 - o título pelo modelo de verdade e o Uncensored pelo servidor, depois do deploy.
