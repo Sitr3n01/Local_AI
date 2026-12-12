@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="servidor.css">
 <link rel="stylesheet" href="bandeja.css">
 <script src="api.js" defer></script>
+<script src="servidor-comum.js" defer></script>
 <script src="bandeja.js" defer></script>
 </head>
 <body class="tray-body">
@@ -19,6 +20,7 @@
 <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
 <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0"/><path d="m12 18 4-6"/></symbol>
 <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.4 7.2a8 8 0 1 0 11.2 0"/></symbol>
+<symbol id="i-unload" viewBox="0 0 24 24"><path d="M12 12V3m-4 4 4-4 4 4"/><rect x="4" y="16" width="16" height="5" rx="2"/></symbol>
 </svg>
 <main class="tray" id="tray" aria-labelledby="tray-title">
   <header class="tray-head">
@@ -34,14 +36,17 @@
       <div class="server-meter server-load" id="tray-load" hidden><span class="server-meter__fill" id="tray-load-fill"></span></div>
       <ul class="server-chips" id="tray-chips" hidden></ul>
       <p class="tray-notice" id="tray-notice" role="alert" hidden></p>
-      <button type="button" class="pg-btn pg-btn--filled tray-start" id="tray-start" hidden>Iniciar o servidor</button>
+      <div class="tray-recover">
+        <button type="button" class="pg-btn" id="tray-retry" hidden>Tentar de novo</button>
+        <button type="button" class="pg-btn pg-btn--filled tray-start" id="tray-start" hidden>Iniciar o servidor</button>
+      </div>
     </section>
     <section class="tray-section" id="tray-models-section" aria-labelledby="tray-models-title" hidden>
       <div class="tray-section__head"><h2 id="tray-models-title">Modelos</h2><span class="tray-hint" id="tray-models-count"></span></div>
       <ul class="tray-models" id="tray-models"></ul>
       <div class="server-actions" id="tray-actions" hidden>
-        <button type="button" class="pg-btn pg-btn--filled" id="tray-primary"></button>
-        <button type="button" class="pg-btn" id="tray-secondary" hidden></button>
+        <button type="button" class="pg-btn pg-btn--filled" id="tray-primary"><svg class="pg-icon tray-unload-icon" aria-hidden="true"><use href="#i-unload"/></svg><span></span></button>
+        <button type="button" class="pg-btn" id="tray-secondary" hidden><svg class="pg-icon tray-unload-icon" aria-hidden="true"><use href="#i-unload"/></svg><span></span></button>
       </div>
       <p class="server-action-note" id="tray-action-note" hidden></p>
     </section>
@@ -61,8 +66,8 @@
   </div>
   <footer class="tray-foot">
     <div class="tray-foot__row">
-      <button type="button" class="pg-btn" id="tray-open-app"><svg class="pg-icon" aria-hidden="true"><use href="#i-open"/></svg>Abrir o app</button>
-      <button type="button" class="pg-btn" id="tray-open-panel"><svg class="pg-icon" aria-hidden="true"><use href="#i-gauge"/></svg>Painel</button>
+      <button type="button" class="pg-btn" id="tray-open-app" title="Abrir o app"><svg class="pg-icon" aria-hidden="true"><use href="#i-open"/></svg>Abrir o app</button>
+      <button type="button" class="pg-btn" id="tray-open-panel" title="Abrir o painel do servidor" aria-label="Abrir o painel do servidor"><svg class="pg-icon" aria-hidden="true"><use href="#i-gauge"/></svg>Painel</button>
       <button type="button" class="pg-btn tray-stop" id="tray-stop" hidden><svg class="pg-icon" aria-hidden="true"><use href="#i-power"/></svg>Encerrar</button>
     </div>
     <div class="server-confirm" id="tray-stop-confirm" role="group" aria-labelledby="tray-stop-text" hidden>

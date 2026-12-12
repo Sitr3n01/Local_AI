@@ -24,4 +24,4 @@ The repository-wide files are at the root: the [README](../README.md), [SECURITY
 
 ## Images
 
-[`images/`](images/) holds the README's cover (`hero.png`) and the repository's social preview (`social-preview.png`). Each is rendered from the HTML page beside it, which composes screenshots from `app/docs/images` and `server/docs/images`. [`gerar.ps1`](images/gerar.ps1) renders one of them per run with a headless Edge (`-Pagina hero -Largura 1760 -Altura 1080` for the cover).
+[`images/`](images/) holds the README's cover (`hero.png`) and the repository's social preview (`social-preview.png`). Each is rendered from the HTML page beside it, which composes screenshots from `app/docs/images` and `server/docs/images`. [`gerar.ps1`](images/gerar.ps1) renders one of them per run with a headless Edge (`-Pagina hero -Largura 1760 -Altura 1080` for the cover). The README's architecture diagram, `architecture-light.svg` and `architecture-dark.svg`, is drawn by [`architecture.py`](images/architecture.py) (`python -I docs/images/architecture.py`).

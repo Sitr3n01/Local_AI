@@ -7,7 +7,7 @@ Start with **Configurações → Modelos e agentes** (Settings → Models and ag
 | What you see | Why | What to do |
 |---|---|---|
 | **Servidor de IA: Não encontrado em C:\IA\local-ai-v2** | The server is not installed there | Install it ([Install](INSTALL.md#the-server)). For another folder, set `IA_SH_SERVER_ROOT` before opening the app |
-| **Servidor desligado** (server off) in the panel | The router and edge tasks are not running | Tray icon → **Iniciar o servidor**, or turn on **Iniciar o servidor junto** in **Configurações → Preferências** |
+| **Servidor desligado** (server off) in the panel | The router and edge tasks are not running | Tray icon → **Iniciar o servidor**, or turn on **Iniciar o servidor junto** in **Configurações → Geral** |
 | **Não cabe agora** (does not fit right now) in an answer | The tier needs more VRAM, RAM or commit than is free now; the server refuses rather than page to shared memory and slow the whole PC | Close what holds GPU memory (browsers with hardware acceleration, games, video editors) and retry, or use **Tentar com** a smaller tier |
 | **Na fila** (queued) for a long time | Another client (Claude Desktop, Codex, another chat) holds the one inference slot | Wait, or stop the other run; the queue serves in arrival order |
 | **Lendo o contexto** (reading the context) for minutes | A very long conversation or file is being read; hundreds of thousands of tokens take many minutes | Wait, or press Esc and start a shorter conversation |

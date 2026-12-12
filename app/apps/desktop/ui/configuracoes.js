@@ -4,9 +4,12 @@ const settingsTabs = [...document.querySelectorAll("[data-settings-tab]")];
 const settingsPanels = [...document.querySelectorAll("[data-settings-panel]")];
 let currentNickname = "Usuário";
 let settingsOpener = null;
+/* Endereços antigos: Conta e Preferências deixaram de existir (a conta virou Personalização). */
+const settingsAliases = { conta: "personalizacao", preferencias: "geral" };
 
-function showSettings(section = "conta") {
-  const active = settingsTabs.find(tab => tab.dataset.settingsTab === section) || settingsTabs[0];
+function showSettings(section = "geral") {
+  const wanted = settingsAliases[section] || section;
+  const active = settingsTabs.find(tab => tab.dataset.settingsTab === wanted) || settingsTabs[0];
   settingsTabs.forEach(tab => {
     if (tab === active) tab.setAttribute("aria-current", "page");
     else tab.removeAttribute("aria-current");
@@ -19,14 +22,16 @@ function showSettings(section = "conta") {
 const normalizeSettingsText = text => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 function filterSettings() {
   const query = normalizeSettingsText(settingsSearch.value.trim());
-  settingsTabs.forEach(tab => { tab.hidden = !normalizeSettingsText(tab.textContent + " " + tab.dataset.settingsSearch).includes(query); });
-  document.querySelectorAll("[data-settings-group]").forEach(group => {
-    group.hidden = [...group.querySelectorAll("[data-settings-tab]")].every(tab => tab.hidden);
-  });
+  // a busca casa no começo das palavras: "tema" acha Geral, e não o "sistema" do Chat
+  settingsTabs.forEach(tab => { tab.hidden = !(" " + normalizeSettingsText(tab.textContent + " " + tab.dataset.settingsSearch)).includes(" " + query); });
   document.querySelector("#settings-search-empty").hidden = settingsTabs.some(tab => !tab.hidden);
 }
 settingsTabs.forEach(tab => tab.addEventListener("click", () => showSettings(tab.dataset.settingsTab)));
-document.querySelectorAll("[data-settings-jump]").forEach(button => button.addEventListener("click", () => showSettings(button.dataset.settingsJump)));
+// um botão "ir para" qualquer página (data-settings-jump), também os criados depois
+document.addEventListener("click", event => {
+  const jump = event.target.closest("[data-settings-jump]");
+  if (jump) showSettings(jump.dataset.settingsJump);
+});
 settingsSearch.addEventListener("input", filterSettings);
 settingsSearch.addEventListener("keydown", event => {
   if (event.key === "Escape" && settingsSearch.value) {
@@ -39,50 +44,22 @@ dialog.addEventListener("close", () => {
   else if (document.activeElement === document.body) document.querySelector("#sidebar-toggle").focus();
 });
 
-const profileNickname = document.querySelector("#profile-nickname");
-const profileStatus = document.querySelector("#profile-save-status");
-/* Conta tem só o apelido: o nome que identifica este espaço (barra lateral e menu do usuário). O que
-   os modelos sabem de você fica em Personalização → Sobre você, liberado pela memória. */
+/* O nome que identifica este espaço (barra lateral e menu do usuário); personalizacao.js o edita. */
 function renderProfile() {
   document.querySelectorAll("[data-profile-nickname]").forEach(element => { element.textContent = currentNickname; });
   document.querySelectorAll("[data-profile-avatar]").forEach(element => {
-    element.textContent = currentNickname.charAt(0).toLocaleUpperCase("pt-BR") || "U";
+    element.textContent = ([...currentNickname][0] || "").toLocaleUpperCase("pt-BR") || "U";
   });
 }
-function validateNickname() {
-  const valid = Boolean(profileNickname.value.trim());
-  profileNickname.setAttribute("aria-invalid", String(!valid));
-  document.querySelector("#profile-nickname-error").hidden = valid;
-  return valid;
-}
-function updateProfileDraft() {
-  const dirty = profileNickname.value !== currentNickname;
-  document.querySelector("#profile-save").disabled = !dirty;
-  document.querySelector("#profile-cancel").hidden = !dirty;
-  profileStatus.textContent = dirty ? "Alterações não salvas." : "";
-}
-profileNickname.addEventListener("input", () => {
-  if (profileNickname.getAttribute("aria-invalid") === "true") validateNickname();
-  updateProfileDraft();
-});
-profileNickname.addEventListener("blur", validateNickname);
 
-document.querySelector("#profile-cancel").addEventListener("click", () => {
-  profileNickname.value = currentNickname;
-  validateNickname(); updateProfileDraft();
-  profileStatus.textContent = "Alterações descartadas.";
-  profileNickname.focus();
-});
-document.querySelector("#profile-form").addEventListener("submit", event => {
-  event.preventDefault();
-  if (!validateNickname()) { profileNickname.focus(); return; }
-  profileNickname.value = profileNickname.value.trim();
-  currentNickname = profileNickname.value;
-  renderProfile(); updateProfileDraft();
-  // no app, quem confirma é o backend (ligacao.js); a prévia guarda só nesta aba
-  profileStatus.textContent = Api.inTauri ? "Salvando…" : "Alterações salvas nesta aba.";
-});
-updateProfileDraft();
+/* Em Atalhos, "Enviar mensagem" acompanha a escolha de Conversas (e as configurações gravadas). */
+function syncSendShortcut() {
+  const ctrl = document.querySelector("#send-shortcut").value === "ctrl-enter";
+  document.querySelector("#shortcut-send").textContent = ctrl ? "Ctrl + Enter" : "Enter";
+}
+document.querySelector("#send-shortcut").addEventListener("change", syncSendShortcut);
+document.addEventListener("ia:settings", syncSendShortcut);
+syncSendShortcut();
 
 document.querySelector("#reduce-motion").addEventListener("change", event => { app.dataset.reduceMotion = String(event.target.checked); });
 

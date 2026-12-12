@@ -2,6 +2,116 @@
 
 Formato livre, do mais novo para o mais antigo. Datas em dia/mês de 2026.
 
+## 1.2.0 (12/12)
+
+O primeiro uso de verdade pediu rodadas de correção: o chat, o agente, a barra lateral, as configurações, o servidor e os menus. A última foi a verificação de lançamento, com as notas em `docs/historico/RESULTADOS-LANCAMENTO-20261210.md`.
+
+### A rodada de estabilização
+
+Pedido do dono, a partir de uma auditoria externa de oito pontos, com a validação no app nativo (Tauri e WebView2). As notas estão em `docs/historico/RESULTADOS-LANCAMENTO-20261210.md`.
+
+- **Um pedido de permissão ou de memória só diz "Permitido" depois que o backend aceita.** A resposta a um pedido que já tinha vencido volta como erro ("Esse pedido já tinha vencido: o motor recebeu a recusa."). Antes, a interface dizia "Permitido" com o motor já recusado.
+- **O "desenhado" do Llama Chat não encerra mais a espera sem o "pronto":** se o aperto de mão não vier, o chat ainda oferece a saída.
+- **Com a janela na bandeja, a página fica escondida de verdade.** O app desliga a visibilidade do WebView2 junto com a da janela (`main_window.rs`). Escondida só a janela, o WebView2 deixava a página "visível", e as consultas ao servidor seguiam a cada 3 s. Agora elas param, e o WebView2 reduz o trabalho até a janela voltar.
+- **O Ctrl+, dentro do Llama Chat abre as configurações do app** (Geral), não o diálogo "Settings" do próprio Llama Chat.
+- **"Tentar de novo" quando o Llama Chat não responde,** ao lado de "Usar a interface personalizada". Antes, só reabrindo o app.
+- **A faixa sob a caixa de texto do Llama Chat tem a cor do fundo:** a conversa rolada não aparece mais por baixo dela.
+
+### A verificação de lançamento
+
+- **Numa instalação nova, o Enter envia no Llama Chat.** Sem a preferência gravada, o b12973 desliga o envio com Enter quando inicia numa página estreita, como o Llama Chat carregado escondido na abertura. O aviso do app ("Enviar mensagem com: Enter") só gravava quando o valor mudava e podia chegar antes disso. Agora o app grava a escolha sempre (`ia-sh/estado.js`). O problema vinha de antes desta versão.
+- **Sem modelos, o menu de modelos diz por quê** ("Servidor desligado", "Sem modelos disponíveis") e não quebra mais com as setas do teclado.
+- **No Agente, sem nenhum modelo com ferramentas,** o botão diz "Nenhum modelo com ferramentas" e o envio recusa antes de mandar, com o motivo. Antes ele escolhia um modelo que não rodava.
+- **O submenu Motor marca os motores que não rodam** ("não instalado · veja Modelos e agentes"), pelo diagnóstico, que agora manda a lista (`missing`) no item dos motores. Um motor só em outra versão continua usável.
+- **Um pedido de permissão ou de memória com a janela na bandeja** mostra a janela, sem tirar o foco de outro programa, e pisca na barra de tarefas. Antes ele ficava invisível até vencer o prazo e ser negado.
+- **A saída do app não espera uma sessão de agente travada:** as sessões fecham juntas, em 10 s no máximo.
+- **Uma segunda abertura do app não abre os bancos da primeira:** o backend nasce depois da checagem de instância única.
+- **Sem o WebView2 ou sem a pasta do usuário,** o app mostra uma mensagem em vez de fechar calado.
+- **Os erros de rede em português,** sem o texto cru da biblioteca: "o servidor demorou demais para responder", "a resposta chegou incompleta ou ilegível", "a conexão falhou".
+- **Uma lista de modelos que falha avisa uma vez,** não a cada 3 s.
+- **Com a janela escondida, o app para de consultar o servidor** a cada 2 e 3 s, e consulta de novo quando ela aparece. No WebView2, isso só passou a valer com a rodada de estabilização (acima).
+- **A bandeja segue o "Reduzir movimento"** do app e diz "teste" ou "estável" no lugar de "canary" ou "final". Um motivo que o app não conhece aparece como "motivo desconhecido", com o código na dica. Ociosa, ela diz "Nenhum modelo carregado", como o painel.
+- **"Pesquisa na web" some com a interface personalizada,** que não a tem.
+- **Ajustes por modelo:** um "Automático (até 256k)" só, no lugar de "Padrão (automático)" e "Automático", que faziam a mesma coisa.
+- **Textos:** a página de um projeto sem conversas não cita mais o "+" que saiu em 05/12, "Nenhum modelo disponível" diz como iniciar o servidor, e a inicial do nome não quebra um emoji.
+- **O instalador leva as licenças** do Llama Chat (llama.cpp, MIT) e do Marked, na pasta `licencas`, e diz o editor (Sitr3n01).
+- **Os guias** não citam mais "Configurações → Preferências": agora é Geral.
+
+### Os modelos no agente
+
+- **No Agente, um modelo sem ferramentas no servidor aparece desativado,** com "Ainda sem ferramentas no servidor". O servidor recusa os pedidos dos motores para um modelo sem `function_calling`: escolhê-lo dava erro a cada mensagem. Hoje só o Gemma 4 12B QAT tem as ferramentas ligadas. O gpt-oss 20B e os dois Qwen 4 esperam a qualificação da rodada com GPU. Quando o servidor ligar as ferramentas de um modelo, ele fica disponível sozinho, sem mudar o app.
+- **O Gemma 4 12B Uncensored entra no agente, a pedido do dono,** pela mesma regra: até a sonda de ferramentas passar e o servidor ligar o `function_calling` dele, aparece desativado. Uma regra só para esse arquivo; outra variante sem censura continua só no chat.
+
+### O que o teste da build achou
+
+Achados do dono testando a build das três rodadas.
+
+- **Uma foto na conversa não vira mais "1,4 milhão de tokens".** O Llama Chat mandava a imagem como foi anexada, em toda volta, e o servidor media o pedido em bytes. Agora o `llama.js` reduz a imagem antes de enviar: lado maior até 1536 px, como na interface própria, em JPEG ou PNG, o que ficar menor. A conversa guarda a original. A conta certa é do servidor (`server/CHANGELOG.md`): ele passa a contar cada imagem como imagem, mas só vale depois do deploy.
+- **Os ajustes do Llama Chat no balão gravam sozinhos,** como o resto das configurações. Antes só o "Salvar os ajustes", no fim de um quadro comprido, gravava, e fechar o balão perdia a mudança: o "Pedir um título ao modelo" não pegava. O botão saiu, e o que estava sendo digitado é gravado ao fechar o balão.
+- **A roda do mouse rola o balão também em cima dos ajustes do Llama Chat** (ele prendia a rolagem no próprio quadro).
+- **O cabeçalho mostra o título que o modelo dá** depois da primeira resposta, não a primeira linha da mensagem.
+- **A instrução do título em português,** pedindo o título no idioma da conversa (antes em inglês, o título de uma conversa em português podia vir em inglês). Quem tinha guardado a padrão antiga passa à nova; uma instrução escrita à mão fica.
+- **A opção marcada nos ajustes do Llama Chat aparece marcada** (o b12973 a desenhava como um anel vazio, menor que a desmarcada).
+- **A contagem de tokens embaixo da resposta fica só com o número,** sem o ícone "ab".
+- **Os botões embaixo da resposta (Copiar, Editar…) sem o sombreado:** no hover, o Llama Chat tirava o fundo deles mas deixava a sombra, um halo cinza em volta de um botão invisível, mais forte no tema escuro. Agora os botões de ícone do Llama Chat não têm sombra nem desfoque, e os da resposta ganham no hover o fundo liso dos botões do app.
+- **O menu de modelos mostra o nome curto** ("Gemma 4 12B QAT", não "Gemma 4 12B QAT | UD-Q4_K_XL | 256k context"), o mesmo das telas do servidor, da bandeja e do Llama Chat. Os dois Qwen 4 35B ficam "· IQ3" e "· IQ1". O A33 dizia isso, mas no app real o nome inteiro do servidor vencia o corte.
+- **O menu da conversa cabe em português:** a seta de "Mover para um grupo" saía da borda do menu de 192 px fixos. Os menus dessa largura agora crescem até caber o texto.
+
+### O resto do app
+
+A terceira rodada do pedido do dono: o resto do app, com o mesmo rigor. As notas de cada ponto estão em `docs/historico/RESULTADOS-RESTO-20261210.md`.
+
+- **Um nome por modelo em toda parte:** painel, página do servidor, bandeja e menu de modelos usam o nome curto do app. A quantização e o contexto aparecem no detalhe.
+- **O painel e a página do servidor em português,** sem "context", "Runtime", "commit" nem "edge". "Lendo o contexto" vale em toda parte. Ocioso, o painel diz que o modelo escolhido carrega no primeiro pedido.
+- **Um código só para o servidor** (`ui/servidor-comum.js`), usado pelo painel, pela página e pela bandeja. As contagens saem em milhares (1.100, 12 mil).
+- **A bandeja não fica mais presa em "Conectando"** quando o servidor não responde: mostra "Tentar de novo" e "Iniciar o servidor". A página do servidor avisa quando os números estão desatualizados.
+- **Menos repetição no servidor:**
+  - a lente do painel sem corte;
+  - "Cabe" sem repetir a palavra;
+  - as habilidades ausentes como "Não tem: …", sem risco;
+  - um estado só na bandeja.
+- **Teclado:** o Esc com a gaveta do servidor aberta não interrompe mais a resposta. O Ctrl+, abre as configurações. Geral ganhou a seção "Atalhos".
+- **Erros na conversa:** uma linha dentro da mensagem quando a resposta para no meio, sem aviso repetido.
+- **Um ícone só para tirar o modelo da memória** (11/12): uma seta acima de uma base arredondada, na bandeja ("Descarregar" passa a ter ícone), no botão de ejetar do painel e no seletor de modelos do Llama Chat. "Anexar arquivos", no Llama Chat, não mostra mais o selo de óculos dos modelos com visão.
+- **O Controle total pede confirmação** antes de ligar.
+- **A interface própria do chat** usa o Markdown do agente e aceita arrastar e soltar anexos (`dragDropEnabled: false` na janela principal). Os anexos agora têm limite de tamanho e um aviso só para os recusados.
+- **Avisos em fila**, com a duração pelo tamanho do texto. "Clique" no lugar de "toque".
+- **Saiu o código morto:** o seletor de modo escondido desde 05/12 e as regras `[hidden]` locais.
+
+### O chat, o agente e a barra lateral
+
+Pedido do dono, depois das configurações, com os mesmos objetivos. As notas de cada ponto estão em `docs/historico/RESULTADOS-CHAT-AGENTE-20261210.md`.
+
+- **O modelo fica no compositor nos dois modos.** No Chat, o botão saiu do cabeçalho e foi para a barra da caixa de texto do Llama Chat, no mesmo canto do Agente. Ele abre o mesmo menu do app.
+- **O menu de modelos diz o que cada um faz** ("Lê imagens · até 256k") e marca o que está carregado.
+- **O selo embaixo da resposta do Llama Chat mostra o nome do menu,** não o id do arquivo.
+- **O cabeçalho mostra o título da conversa nos dois modos.**
+- **As barras laterais têm a mesma forma.** Nas duas: "Nova conversa" com "Ctrl K", "Buscar" e o mesmo rodapé (o nome com o menu do usuário, Configurações e o tema). No Agente, "Buscar" filtra as conversas pelo título. Os nomes cortados mostram o nome inteiro na dica.
+- **O início do Agente tem a mesma saudação do Chat,** com a caixa de texto na mesma largura (768 px) e na mesma altura.
+- **A barra do app não pisca na abertura do chat.**
+- **Um esmaecimento curto embaixo do cabeçalho** substitui o corte seco da conversa.
+- **Os menus abrem alinhados ao botão** de qualquer lado da janela, também a partir do Llama Chat.
+- **Os ajustes do Llama Chat:** a aba "Agente" virou "Ciclo de ferramentas".
+- **O tema do Llama Chat** não fica mais no antigo quando ele aparece pela primeira vez depois de carregar escondido.
+- **O Ctrl+K começa uma conversa nova também dentro do Llama Chat** (ele usava o atalho para a busca).
+
+### As configurações
+
+Pedido do dono: conta, personalização e memória estavam redundantes e confusas. O plano, a pesquisa e a nota de cada ponto estão em `docs/historico/RESULTADOS-CONFIGURACOES-20261210.md`.
+
+- **Seis páginas, numa lista só:** Geral, Personalização, Memória, Projetos, Chat e Modelos e agentes. "Conta" (só o apelido) entrou em Personalização, e "Preferências" virou "Geral". Os endereços antigos (`conta`, `preferencias`) abrem a página nova.
+- **Um nome só.** "Seu nome", em Personalização, aparece na barra lateral e é como os modelos te chamam. Salvar grava o apelido e o fato `nome` juntos.
+- **O "Sobre você" chega ao chat.** Antes, só um agente o lia, com permissão. Agora ele entra no começo da mensagem de sistema do Llama Chat e da interface personalizada, até 4.000 caracteres. A página mostra quanto ocupa e avisa quando passa do limite. O interruptor "Usar no chat" vem ligado (`personalize_chat` no `settings.toml`). O agente segue lendo só com permissão, a cada pedido.
+- **O pedido de memória fica preso ao compositor,** como o de ferramenta: "Posso ler o seu perfil?", o motivo, "Ver o que está salvo", "Negar" e "Permitir nesta sessão". As configurações não abrem mais sozinhas no meio da conversa.
+- **Os pedidos de ferramenta e de memória saem da tela quando o prazo vence** (`timeoutSecs` nos eventos; 120 s por padrão), com o aviso de que foram negados. Antes, a tela continuava perguntando depois de o corretor negar.
+- **Saiu a pré-liberação da memória** ("Liberar para a próxima conversa", com três interruptores que eram uma ação de um clique), na interface e no backend (`request_id` passa a ser obrigatório).
+- **Geral:** o tema Claro, Escuro ou Automático (segue o Windows, também na bandeja), junto de Reduzir movimento.
+- **Modelos e agentes** sem os seletores de Modelo e de Motor, que repetiam o menu do compositor: Diagnóstico, Agentes e Modelos.
+- **O submenu Motor só aparece no modo Agente.**
+- **Recentes:** o backend tira as cópias do Llama Chat antes do limite. Quem usava muito o Llama Chat via poucos ou nenhum Recente no Agente.
+- **Nos ajustes do Llama Chat,** uma linha na mensagem de sistema diz que o "Sobre você" entra antes dela.
+- **A busca das configurações** casa no começo das palavras ("tema" não acha mais o "sistema" do Chat).
+
 ## 1.1.2 (10/12)
 
 O que o primeiro uso de verdade mostrou (análise de 10/12) e dois pedidos do dono.

@@ -2,19 +2,18 @@
 /*
  * Memória, no jeito dos assistentes conhecidos (ChatGPT, Claude, Gemini), dentro das
  * Configurações, sem página própria:
- * - Personalização → "Sobre você": perguntas fixas, como as instruções personalizadas, mais
- *   outros fatos soltos (tudo vira fatos do perfil: nome, trabalho, preferencias e o que mais);
- * - Memória → "Acesso dos agentes": o que a próxima conversa pode ler; num pedido de um agente,
- *   as configurações abrem aqui com o acesso em destaque (ligacao.js mostra e responde);
- * - "Memórias salvas": lista com busca e um campo rápido (a primeira linha vira o título);
- * - "Histórico de acesso": a auditoria, só de leitura, recolhida.
- * Só o app escreve no banco; a auditoria só se lê. Todo texto entra no DOM por textContent (a CSP
- * não deixa HTML montado por texto, atributo style nem handler inline).
- * Também oferece window.MemoryKit (estado, cartão de memória e compositor) para projetos.js.
- * Carregado depois de ligacao.js, que oferece toast(), failure(), icon(), navigate() e Api.
+ * - Memória → "Memórias salvas": lista com busca e um campo rápido (a primeira linha vira o título);
+ * - Memória → "Histórico de acesso": a auditoria, só de leitura, recolhida;
+ * - o pedido de leitura de um agente aparece no compositor (ligacao.js), não aqui.
+ * O perfil ("Sobre você") é editado em Personalização (personalizacao.js). Só o app escreve no
+ * banco; a auditoria só se lê. Todo texto entra no DOM por textContent (a CSP não deixa HTML
+ * montado por texto, atributo style nem handler inline).
+ * Também oferece window.MemoryKit (estado, cartão de memória e compositor) para projetos.js e
+ * personalizacao.js. Carregado depois de ligacao.js, que oferece toast(), failure(), icon(),
+ * navigate() e Api.
  */
 (() => {
-  // os blocos ficam em dois painéis das configurações (Personalização e Memória)
+  // os blocos ficam nos painéis das configurações (Personalização, Memória e Projetos)
   const page = document;
   const state = {
     data: { profile: [], projects: [], memories: [], audit: [] },
@@ -23,8 +22,6 @@
     query: "", refreshing: null, lastRefresh: 0
   };
   const listeners = new Set();
-  /** As perguntas fixas de "Sobre você" (as chaves no perfil). */
-  const ABOUT_KEYS = ["nome", "trabalho", "preferencias"];
 
   function h(tag, attrs, ...children) {
     const el = document.createElement(tag);
@@ -229,84 +226,13 @@
   page.querySelector("#mem-new").addEventListener("click", () => composer.open(null));
   page.querySelector("#mem-search").addEventListener("input", event => { state.query = event.target.value; renderMemories(); });
 
-  /* ---- Sobre você ---- */
-  const about = page.querySelector("#mem-about");
-  const aboutInputs = [...about.querySelectorAll("[data-about-key]")];
-  const factsList = about.querySelector("#mem-facts");
-  const aboutSave = about.querySelector("#mem-about-save");
-  const aboutReset = about.querySelector("#mem-about-reset");
-  const aboutStatus = about.querySelector("#mem-about-status");
-  const aboutError = about.querySelector("#mem-about-error");
-  const aboutState = page.querySelector('[data-mem-state="profile"]');
-  let aboutDirty = false;
-  const savedValue = key => { const fact = state.data.profile.find(f => f.key === key); return fact ? fact.value : ""; };
-  function factRow(key, value, isNew) {
-    const keyInput = h("input", { class: "settings-input mem-fact__key", type: "text", maxlength: 64, value: key, placeholder: "Assunto (ex.: cidade)",
-      "aria-label": "Assunto do fato", autocomplete: "off", spellcheck: "false" });
-    keyInput.readOnly = !isNew;
-    const valueInput = h("input", { class: "settings-input mem-fact__value", type: "text", maxlength: 2000, value, placeholder: "O que o modelo deve saber",
-      "aria-label": "Fato" + (key ? ": " + key : ""), autocomplete: "off" });
-    const remove = iconButton("#i-close", "Tirar este fato");
-    const li = h("li", { class: "mem-fact", "data-key": key, "data-new": isNew ? "true" : null }, keyInput, valueInput, remove);
-    remove.addEventListener("click", () => { li.remove(); markDirty(); });
-    return li;
-  }
-  function renderAbout() {
-    if (!state.loaded.profile) { setState(aboutState, "Carregando…"); return; }
-    if (state.errors.profile) { setState(aboutState, state.errors.profile, () => reload("profile")); return; }
-    setState(aboutState, "");
-    if (aboutDirty) return; // não apaga o que você está escrevendo
-    aboutInputs.forEach(input => { input.value = savedValue(input.dataset.aboutKey); });
-    factsList.replaceChildren(...state.data.profile.filter(f => !ABOUT_KEYS.includes(f.key)).map(f => factRow(f.key, f.value, false)));
-    aboutSave.disabled = true; aboutReset.hidden = true; aboutError.hidden = true;
-  }
-  function markDirty() {
-    aboutDirty = true; aboutSave.disabled = false; aboutReset.hidden = false; aboutStatus.textContent = "";
-  }
-  about.addEventListener("input", markDirty);
-  about.querySelector("#mem-fact-add").addEventListener("click", () => {
-    const row = factRow("", "", true);
-    factsList.append(row); markDirty(); row.querySelector("input").focus();
-  });
-  aboutReset.addEventListener("click", () => { aboutDirty = false; renderAbout(); });
-  about.addEventListener("submit", event => {
-    event.preventDefault();
-    const ops = [];
-    aboutInputs.forEach(input => {
-      const key = input.dataset.aboutKey, value = input.value.trim(), before = savedValue(key);
-      if (value === before.trim()) return;
-      ops.push(value ? () => Api.profileSet({ key, value }) : () => Api.profileDelete(key));
-    });
-    const kept = new Set();
-    for (const row of factsList.querySelectorAll(".mem-fact")) {
-      const key = row.querySelector(".mem-fact__key").value.trim();
-      const value = row.querySelector(".mem-fact__value").value.trim();
-      if (row.dataset.new && !key && !value) continue; // linha nova deixada em branco
-      if (!key) { aboutError.hidden = false; aboutError.textContent = "Dê um assunto a cada fato."; row.querySelector(".mem-fact__key").focus(); return; }
-      if (ABOUT_KEYS.includes(key) || kept.has(key) || (row.dataset.new && state.data.profile.some(f => f.key === key))) {
-        aboutError.hidden = false; aboutError.textContent = `O assunto "${key}" já existe.`; row.querySelector(".mem-fact__key").focus(); return;
-      }
-      kept.add(key);
-      if (!value) { aboutError.hidden = false; aboutError.textContent = `Escreva o fato de "${key}" ou tire a linha.`; row.querySelector(".mem-fact__value").focus(); return; }
-      if (value !== savedValue(key)) ops.push(() => Api.profileSet({ key, value }));
-    }
-    state.data.profile.filter(f => !ABOUT_KEYS.includes(f.key) && !kept.has(f.key)).forEach(f => ops.push(() => Api.profileDelete(f.key)));
-    aboutError.hidden = true;
-    aboutSave.disabled = true;
-    ops.reduce((chain, op) => chain.then(op), Promise.resolve()).then(() => {
-      aboutDirty = false;
-      aboutStatus.textContent = ops.length ? "Salvo." : "Nada mudou.";
-      return reload("profile");
-    }).catch(problem => { aboutSave.disabled = false; aboutError.hidden = false; aboutError.textContent = message(problem); });
-  });
-
   /* ---- Histórico de acesso (só leitura) ---- */
   const history = page.querySelector("#mem-history");
   const auditList = history.querySelector('[data-mem-list="audit"]');
   const auditState = history.querySelector('[data-mem-state="audit"]');
   const scopeLabels = { profile: "o perfil", projects: "os projetos", memories: "as memórias" };
   const decisionLabels = {
-    allow_once: "Permitido uma vez", allow_session: "Permitido na sessão", allow_session_cached: "Permitido (já liberado)",
+    allow_once: "Permitido uma vez", allow_session: "Permitido na sessão", allow_session_cached: "Permitido (já permitido na sessão)",
     deny: "Negado", deny_timeout: "Negado: sem resposta", deny_bad_token: "Negado: pedido inválido",
     deny_malformed: "Negado: pedido inválido", deny_session_gone: "Negado: sessão encerrada",
     delivery_unconfirmed: "Entrega não confirmada"
@@ -361,23 +287,16 @@
     reload("audit").then(() => toast("Histórico atualizado."));
   });
 
-  /* ---- Contagens (aqui, nas configurações e na barra lateral) ---- */
-  const counts = { profile: ["fato", "fatos"], projects: ["projeto", "projetos"], memories: ["memória", "memórias"], audit: ["leitura", "leituras"] };
-  const plural = (name, n) => `${n} ${counts[name][n === 1 ? 0 : 1]}`;
+  /* ---- Contagens nos títulos ---- */
   function renderCounts() {
-    Object.keys(counts).forEach(name => {
+    Object.keys(state.data).forEach(name => {
       const known = state.loaded[name] && !state.errors[name];
       const n = state.data[name].length;
       document.querySelectorAll(`[data-mem-count="${name}"]`).forEach(el => { el.textContent = known && n ? " · " + n : ""; });
-      document.querySelectorAll(`[data-settings-mem-count="${name}"]`).forEach(el => { el.textContent = known ? plural(name, n) : "—"; });
     });
-    const last = state.data.audit[0];
-    const lastEl = document.querySelector("#settings-mem-last");
-    if (lastEl) lastEl.textContent = last ? `${formatTime(last.at)} · ${last.subject}` : (state.loaded.audit && !state.errors.audit ? "Nenhuma leitura ainda" : "—");
   }
   function renderAll() {
     renderCounts();
-    renderAbout();
     renderMemories();
     renderAudit();
   }

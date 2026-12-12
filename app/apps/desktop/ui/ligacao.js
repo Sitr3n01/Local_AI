@@ -1,7 +1,6 @@
 "use strict";
 /* Liga a interface do protótipo ao Api (api.js). Carregado depois de painel.js e configuracoes.js. */
 const engineIds = { OpenCode: "opencode", "Claude Agent": "claude", Codex: "codex" };
-const memoryScopeIds = { Perfil: "profile", Projetos: "projects", "Memórias": "memories" };
 const modelsByName = new Map();
 const modelOptionTemplate = document.querySelector("#model-menu [data-model-option]").cloneNode(true);
 let allModels = [];
@@ -11,9 +10,6 @@ let activeRun = null;
 let pendingPermissionId = null;
 // O modo de permissão do agente: ask, edits, plan ou full (pasta.js mostra e troca; o padrão é perguntar)
 let agentPermissionMode = "ask";
-let pendingMemoryId = null;
-let memoryDialogForRequest = false; // as configurações abriram só para o pedido de memória
-let memoryWhoBefore = null;          // a frase do acesso antes do motivo do pedido
 let lastQueuePosition = null;
 let serverWasOnline = null;
 
@@ -38,6 +34,7 @@ function currentSettings() {
     agentWorkdir: document.querySelector("#agent-workdir").value.trim(),
     claudeLoadUserConfig: document.querySelector("#claude-user-config").checked,
     startServer: document.querySelector("#start-server").checked,
+    personalizeChat: document.querySelector("#personalize-chat").checked,
     agentPermissionMode
   };
 }
@@ -56,8 +53,7 @@ function saveSettings() {
 function applySettings(s) {
   savedSettings = s;
   currentNickname = s.nickname || "Usuário";
-  profileNickname.value = currentNickname;
-  renderProfile(); updateProfileDraft();
+  renderProfile();
   document.querySelector("#send-shortcut").value = s.sendShortcut;
   document.querySelector("#reduce-motion").checked = s.reduceMotion;
   app.dataset.reduceMotion = String(s.reduceMotion);
@@ -66,6 +62,7 @@ function applySettings(s) {
   document.dispatchEvent(new CustomEvent("ia:workspace")); // o botão da pasta (pasta.js) mostra a padrão
   document.querySelector("#claude-user-config").checked = s.claudeLoadUserConfig !== false;
   document.querySelector("#start-server").checked = s.startServer !== false;
+  document.querySelector("#personalize-chat").checked = s.personalizeChat !== false;
   agentPermissionMode = s.agentPermissionMode || "ask";
   document.dispatchEvent(new CustomEvent("ia:permission-mode"));
   const engineSelect = document.querySelector("#engine-select");
@@ -81,48 +78,111 @@ function applySettings(s) {
 function modelsForMode() {
   return allModels.filter(model => inAgentMode() ? model.role !== "chat" : model.role !== "agent");
 }
+/** O agente só roda com um modelo que o servidor deixa usar ferramentas: sem elas, ele recusa os
+ *  pedidos dos motores. O modelo fica no menu, desativado e com o motivo, até o servidor ligar. */
+function usableNow(model) {
+  return !inAgentMode() || model.tools !== false;
+}
+/** A linha sob o nome do modelo, só com dados: "Lê imagens · até 256k". Vazia se não houver nada. */
+function modelNote(model) {
+  const parts = [];
+  if (model.vision) parts.push("Lê imagens");
+  const profile = model.profile;
+  if (profile && profile.autoCeiling && Array.isArray(profile.tiers)) parts.push("até " + tierLabel(profile, profile.autoCeiling));
+  return parts.join(" · ");
+}
+/** A marca "Carregado" fica no modelo que está na memória do servidor (servidor.js sabe qual é). */
+function markLoadedModel() {
+  const id = window.ServerView ? window.ServerView.loadedModelId() : null;
+  document.querySelectorAll("#model-menu [data-model-option]").forEach(option => {
+    const model = modelsByName.get(option.dataset.modelOption);
+    const tag = option.querySelector(".model-loaded-tag");
+    const wanted = Boolean(id && model && model.id === id);
+    if (wanted && !tag) {
+      const chip = document.createElement("span"); chip.className = "option-tag model-loaded-tag"; chip.textContent = "Carregado";
+      option.firstElementChild.firstChild.after(" ", chip);
+    } else if (!wanted && tag) {
+      if (tag.previousSibling && tag.previousSibling.nodeType === Node.TEXT_NODE && tag.previousSibling.textContent === " ") tag.previousSibling.remove();
+      tag.remove();
+    }
+  });
+}
+document.addEventListener("ia:server", markLoadedModel);
+// com o painel do servidor fechado não há leitura em andamento: ao abrir o menu, lê uma vez
+document.querySelector("#model-menu").addEventListener("toggle", event => {
+  if (event.newState === "open" && window.ServerView) window.ServerView.refresh();
+});
 function renderModels(models) {
   if (models) allModels = models;
   const visible = modelsForMode();
   modelsByName.clear(); visible.forEach(model => modelsByName.set(model.name, model));
   const select = document.querySelector("#model-select");
-  const placeholder = allModels.length ? "Nenhum modelo para este modo" : "Servidor desligado";
-  select.replaceChildren(...(visible.length ? visible.map(model => new Option(model.name, model.name)) : [new Option(placeholder, placeholder)]));
+  // "Servidor desligado" só quando o árbitro diz que está desligado; a lista pode faltar por outro motivo
+  // no modo agente, sem nenhum modelo com ferramentas, nenhum fica escolhido: o envio recusa antes de mandar
+  const noTools = visible.length > 0 && !visible.some(usableNow);
+  const placeholder = noTools ? "Nenhum modelo com ferramentas" : allModels.length ? "Nenhum modelo para este modo" : serverWasOnline === false ? "Servidor desligado" : "Sem modelos disponíveis";
+  select.replaceChildren(...(visible.length && !noTools ? visible.map(model => new Option(model.name, model.name)) : [new Option(placeholder, placeholder)]));
   const menu = document.querySelector("#model-menu");
-  menu.querySelectorAll("[data-model-option]").forEach(option => option.remove());
+  menu.querySelectorAll("[data-model-option], [data-model-empty]").forEach(option => option.remove());
   const anchor = menu.querySelector("#model-context");
+  if (!visible.length) {
+    // o menu não fica uma caixa vazia: a mesma frase do botão, sem foco
+    const empty = document.createElement("div");
+    empty.className = "composer-menu__heading"; empty.setAttribute("role", "presentation"); empty.dataset.modelEmpty = "";
+    empty.textContent = placeholder;
+    menu.insertBefore(empty, anchor);
+  }
   visible.forEach(model => {
     const option = modelOptionTemplate.cloneNode(true);
     option.dataset.modelOption = model.name;
     option.firstElementChild.firstChild.textContent = model.name;
-    option.addEventListener("click", () => { select.value = model.name; syncEnvironment(); saveSettings(); closeComposerMenu("#model-menu"); });
+    const usable = usableNow(model);
+    const note = usable ? modelNote(model) : "Ainda sem ferramentas no servidor";
+    if (note) { const small = document.createElement("small"); small.textContent = note; option.firstElementChild.append(small); }
+    if (!usable) {
+      option.setAttribute("aria-disabled", "true");
+      option.title = "O servidor ainda não liberou as ferramentas deste modelo, e sem elas o agente não roda.";
+    }
+    option.addEventListener("click", () => {
+      if (!usable) return;
+      select.value = model.name; syncEnvironment(); saveSettings(); closeComposerMenu("#model-menu");
+    });
     menu.insertBefore(option, anchor);
   });
   const wanted = savedSettings && (inAgentMode() ? savedSettings.agentModel : savedSettings.model);
-  const pick = visible.find(model => model.id === wanted) || visible[0];
+  const pick = visible.find(model => model.id === wanted && usableNow(model)) || visible.find(usableNow);
   if (pick) select.value = pick.name;
   syncEnvironment();
+  markLoadedModel();
 }
+let lastModelsError = null; // a falha já mostrada: a nova tentativa, a cada 3 s, só avisa quando a mensagem muda
 function loadModels() {
-  return Api.modelsList().then(models => { modelsLoaded = true; renderModels(models); }).catch(error => {
+  return Api.modelsList().then(models => { modelsLoaded = true; lastModelsError = null; renderModels(models); }).catch(error => {
     modelsLoaded = false;
     if (!allModels.length) renderModels([]);
-    failure(error);
+    const message = typeof error === "string" ? error : (error && error.message) || "Algo deu errado.";
+    if (message !== lastModelsError) { lastModelsError = message; failure(error); }
   });
 }
-new MutationObserver(() => renderModels()).observe(document.querySelector("[data-composer-mode]"), { attributes: true, attributeFilter: ["data-mode"] });
+// o modo mudou (setMode, em painel.js): a lista de modelos é a do novo modo
+document.addEventListener("ia:mode", () => renderModels());
 
 /* ---- Estado dos modos e do servidor (árbitro) ---- */
+let lastModeState = null;
+/** "Na fila: posição N." sai por um caminho só, e só quando a posição muda. */
+function noteQueuePosition(position) {
+  if (position != null && position !== lastQueuePosition) toast("Na fila: posição " + position + ".");
+  lastQueuePosition = position == null ? null : position;
+}
+/** O envio segue (a rodada espera na fila), mas o motivo de o modo estar indisponível aparece. */
+function noteModeUnavailable(agent) {
+  const state = lastModeState;
+  if (state && !(agent ? state.agentAvailable : state.chatAvailable) && state.reason) toast(state.reason);
+}
 function applyModeState(state) {
+  lastModeState = state;
   noteReloading(state.reloading || null);
-  const available = { Chat: state.chatAvailable, Agente: state.agentAvailable };
-  document.querySelectorAll("[data-mode-option]").forEach(option => {
-    const ok = available[option.dataset.modeOption];
-    option.setAttribute("aria-disabled", String(!ok));
-    option.title = ok ? "" : (state.reason || "Indisponível no momento.");
-  });
-  if (state.queuePosition !== lastQueuePosition && state.queuePosition != null) toast("Na fila: posição " + state.queuePosition + ".");
-  lastQueuePosition = state.queuePosition;
+  noteQueuePosition(state.queuePosition);
 
   const pill = document.querySelector("#server-pill");
   const busy = state.serverOnline && !state.chatAvailable && !state.agentAvailable;
@@ -130,16 +190,11 @@ function applyModeState(state) {
   document.querySelector("#server-pill-text").textContent = state.serverOnline ? "Servidor ocupado" : "Servidor desligado";
   pill.title = state.reason || "";
   if (state.serverOnline && (!modelsLoaded || serverWasOnline === false)) loadModels();
+  const changed = serverWasOnline !== state.serverOnline;
   serverWasOnline = state.serverOnline;
+  if (changed && !allModels.length) renderModels(); // só o texto de "sem modelos" depende disso
 }
 function pollModeState() { Api.modeState().then(applyModeState).catch(() => {}); }
-["click", "keydown"].forEach(type => document.addEventListener(type, event => {
-  const option = event.target.closest && event.target.closest("[data-mode-option]");
-  if (!option || option.getAttribute("aria-disabled") !== "true") return;
-  if (type === "keydown" && !["Enter", " "].includes(event.key)) return;
-  event.stopPropagation(); event.preventDefault();
-  toast(option.title || "Indisponível no momento.");
-}, true));
 
 /* ---- Envio, stream e cancelamento ---- */
 function setRunning(running) {
@@ -160,24 +215,29 @@ function startRun({ mode, route, conversationId, text, target, projectId = null,
   const model = selectedModel();
   const run = { id: Api.newRunId(), target, fresh: true, mode, route, conversationId, text, attachments, answer: "", reasoning: null };
   if (!model) {
-    target.textContent = "Nenhum modelo disponível. Verifique se o servidor local está rodando.";
-    failure(target.textContent); refreshConversations(); return;
+    // o texto na própria resposta é o aviso: sem toast repetido
+    target.textContent = mode === "agent" && modelsByName.size
+      ? "Nenhum modelo com ferramentas no servidor. O agente só roda com um modelo que as use."
+      : "Nenhum modelo disponível. Verifique se o servidor local está rodando: ele inicia pelo ícone do Local AI na bandeja do Windows, perto do relógio.";
+    refreshConversations(); return;
   }
   activeRun = run; setRunning(true);
   run.target.dataset.waiting = "true"; // três pontos até chegar texto, raciocínio ou ferramenta
   if (mode === "agent") {
     document.querySelector(".activity-stack").replaceChildren();
-    hidePermission();
+    hidePermission(); hideMemoryRequests();
   }
   const req = {
     runId: run.id, mode, conversationId, text, attachments, model: model.id, projectId, context, retry,
     permissionMode: mode === "agent" ? agentPermissionMode : null,
     engine: mode === "agent" ? (engineIds[document.querySelector("#engine-select").value] || "opencode") : null
   };
-  Api.chatSend(req, event => handleChatEvent(run, event)).catch(failure).finally(() => {
+  Api.chatSend(req, event => handleChatEvent(run, event)).catch(error => {
+    if (!run.errored) showRunError(run, typeof error === "string" ? error : (error && error.message) || "Algo deu errado.");
+  }).finally(() => {
     delete run.target.dataset.waiting; hideRunStatus(run);
     // a rodada acabou: um pedido sem resposta não vale mais
-    if (run.mode === "agent") hidePermission();
+    if (run.mode === "agent") { hidePermission(); hideMemoryRequests(); }
     if (activeRun === run) { activeRun = null; setRunning(false); }
     pollModeState();
     refreshConversations();
@@ -234,7 +294,7 @@ function showRefusal(run, event) {
     const retry = document.createElement("button"); retry.type = "button"; retry.className = "pg-btn pg-btn--filled";
     retry.textContent = "Tentar com " + tierDisplay(event.refusal.fits);
     retry.addEventListener("click", () => {
-      if (activeRun) { toast("Espere a resposta terminar ou toque em Parar."); return; }
+      if (activeRun) { toast("Espere a resposta terminar ou clique em Parar."); return; }
       text.remove(); actions.remove(); message.classList.remove("pg-msg--refusal");
       run.target.classList.remove("refusal__title"); AgentAnswer.literal(run.target, "");
       startRun({ mode: run.mode, route: run.route, conversationId: run.conversationId, text: run.text, target: run.target,
@@ -277,7 +337,9 @@ function renderTool(event) {
   let item = [...stack.children].find(el => el.dataset.toolId === event.id);
   if (!item) {
     item = document.createElement("details"); item.className = "pg-tool"; item.dataset.toolId = event.id;
-    const head = document.createElement("summary"); head.className = "pg-tool__head";
+    item.dataset.empty = "true"; // sem detalhe, o cartão não abre (e não mostra a seta)
+    const head = document.createElement("summary"); head.className = "pg-tool__head"; head.tabIndex = -1;
+    head.addEventListener("click", click => { if (item.dataset.empty === "true") click.preventDefault(); });
     const title = document.createElement("span"); title.className = "pg-tool__title";
     const status = document.createElement("span"); status.className = "pg-tool__status";
     const body = document.createElement("div"); body.className = "pg-tool__body pg-mono";
@@ -293,19 +355,21 @@ function renderTool(event) {
     status.dataset.state = state[0];
     status.replaceChildren(icon(state[1]), state[2]);
   }
-  if (event.detail) item.querySelector(".pg-tool__body").textContent = event.detail;
+  if (event.detail) {
+    item.querySelector(".pg-tool__body").textContent = event.detail;
+    delete item.dataset.empty; head.removeAttribute("tabindex");
+  }
 }
 function handleChatEvent(run, event) {
   noteRunMetrics(run, event); // velocidade e anel de contexto (servidor.js)
   if (!["queued", "started", "context", "usage", "metrics", "notice", "status"].includes(event.type)) delete run.target.dataset.waiting;
   switch (event.type) {
-    case "queued": toast("Na fila: posição " + event.position + "."); break;
+    case "queued": noteQueuePosition(event.position); break;
     case "started": clearPlaceholder(run); break;
     case "delta":
       clearPlaceholder(run); clearContextGrowing();
       run.answer += event.text;
-      if (run.mode === "agent") AgentAnswer.stream(run.target, run.answer);
-      else { run.target.textContent += event.text; keepScrolledDown(); }
+      AgentAnswer.stream(run.target, run.answer); // Markdown no chat e no agente
       break;
     case "reasoning": appendReasoning(run, event.text); keepScrolledDown(); break;
     case "status": showRunStatus(run, event); break;
@@ -321,43 +385,72 @@ function handleChatEvent(run, event) {
       break;
     case "error":
       clearContextGrowing(); hideRunStatus(run);
+      run.errored = true;
       if (event.refusal) { showRefusal(run, event); break; }
-      // retract: o texto mostrado era o próprio erro (o Codex devolve o erro do servidor como resposta)
-      if (run.fresh || event.retract) {
-        clearPlaceholder(run);
-        AgentAnswer.literal(run.target, event.message);
-      }
-      failure(event.message);
+      showRunError(run, event.message, event.retract);
       break;
   }
 }
+/** O erro aparece na própria mensagem: sem resposta ainda, no lugar dela; depois de uma resposta
+ *  parcial, numa linha apagada embaixo dela. O aviso só entra quando a conversa não está à vista.
+ *  retract: o texto mostrado era o próprio erro (o Codex devolve o erro do servidor como resposta). */
+function showRunError(run, message, retract = false) {
+  run.errored = true;
+  if (run.fresh || retract) {
+    clearPlaceholder(run);
+    AgentAnswer.literal(run.target, message);
+  } else {
+    const line = document.createElement("p"); line.className = "message-error"; line.setAttribute("role", "alert");
+    line.textContent = "A resposta parou: " + message;
+    run.target.after(line);
+    keepScrolledDown();
+  }
+  if (!run.target.isConnected || run.route !== activeRoute) toast(message);
+}
+/* Esc faz uma coisa só: fecha o que está por cima. Gaveta do painel do servidor, gaveta da barra lateral,
+   menus e caixas de diálogo vêm antes; sem nada por cima, interrompe a resposta. */
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape" || !activeRun || dialog.open || document.querySelector(":popover-open")) return;
+  const serverDrawer = document.querySelector("#server-scrim");
+  if ((serverDrawer && !serverDrawer.hidden) || app.classList.contains("nav-open")) return;
   stopRun();
 });
 
-/* ---- Permissão do agente: um painel preso ao compositor, que continua o contorno da caixa de texto ---- */
+/* ---- Pedidos do agente: dois painéis presos ao compositor, que continuam o contorno da caixa de texto ----
+   Cada pedido tem prazo (timeoutSecs): ao vencer, o backend já negou, então ele sai da tela e nada mais é respondido. */
+const EXPIRED_TOAST = "Sem resposta a tempo: o pedido foi negado.";
+const DEFAULT_REQUEST_SECS = 120;
+function expireAfter(request, onExpire) {
+  const seconds = Number.isFinite(request.timeoutSecs) && request.timeoutSecs > 0 ? request.timeoutSecs : DEFAULT_REQUEST_SECS;
+  return setTimeout(onExpire, seconds * 1000);
+}
+/** O pedido mudou a tela do agente: volta para ela se o usuário foi para outra. */
+function revealRun() { if (activeRun && activeRun.route !== activeRoute) navigate(activeRun.route); }
+/** Foca o botão principal do pedido, sem roubar o foco de quem está escrevendo uma instrução. */
+function focusRequest(button) {
+  if (!document.activeElement || !document.activeElement.matches("textarea, input")) button.focus();
+}
+
+/* Permissão de uma ferramenta */
 const permissionDock = document.querySelector("#permission-section");
+let permissionTimer = null;
 function showPermission(request) {
+  clearTimeout(permissionTimer);
   pendingPermissionId = request.id;
-  // o pedido aparece na conversa do agente: se o usuário foi para outra tela, volta para ela
-  if (activeRun && activeRun.route !== activeRoute) navigate(activeRun.route);
+  revealRun();
   document.querySelector("#permission-title").textContent = request.title;
   document.querySelector("#permission-who").textContent = request.who;
   document.querySelector("#permission-what").textContent = request.command;
   const description = document.querySelector("#permission-description");
   description.textContent = request.description || "";
   description.hidden = !request.description;
-  document.querySelector("#permission-session").title =
-    `Só ${request.command}, neste projeto e com este motor, até a sessão do agente terminar.`;
   permissionDock.hidden = false;
-  // sem roubar o foco de quem está escrevendo uma instrução
-  if (!document.activeElement || !document.activeElement.matches("textarea, input")) {
-    permissionDock.querySelector('[data-permission="once"]').focus();
-  }
+  focusRequest(permissionDock.querySelector('[data-permission="once"]'));
+  permissionTimer = expireAfter(request, () => { hidePermission(); toast(EXPIRED_TOAST); });
   keepScrolledDown();
 }
 function hidePermission() {
+  clearTimeout(permissionTimer);
   pendingPermissionId = null;
   const hadFocus = permissionDock.contains(document.activeElement);
   permissionDock.hidden = true;
@@ -365,66 +458,70 @@ function hidePermission() {
 }
 permissionDock.querySelectorAll("[data-permission]").forEach(el => el.addEventListener("click", () => {
   const decision = el.dataset.permission;
-  if (pendingPermissionId) Api.permissionAnswer(pendingPermissionId, decision).catch(failure);
-  hidePermission();
-  toast(decision === "deny" ? "Negado: o agente não executou a ação."
-    : decision === "session" ? "Permitido nesta sessão do agente." : "Permitido uma vez.");
+  const id = pendingPermissionId;
+  hidePermission(); // some já: um segundo clique não manda outra resposta
+  if (!id) return;
+  // o aviso só vem depois que o backend aceita: um pedido vencido não pode mostrar "Permitido"
+  Api.permissionAnswer(id, decision).then(
+    () => toast(decision === "deny" ? "Negado." : decision === "session" ? "Permitido nesta sessão." : "Permitido uma vez."),
+    failure);
 }));
 
-/* ---- Pedido de memória ---- */
-const memoryConfirmLabel = document.querySelector("#memory-confirm").textContent;
+/* Leitura da memória: um pedido por vez, os outros esperam na fila */
+const memoryDock = document.querySelector("#memory-request");
+const memoryTitles = { profile: "Posso ler o seu perfil?", projects: "Posso ler os seus projetos?", memories: "Posso ler as suas memórias?" };
+const memoryPages = { profile: "personalizacao", projects: "projetos", memories: "memoria" };
+const memoryQueue = [];   // pedidos esperando a vez (o prazo de cada um já corre)
+let memoryRequest = null; // o que está na tela
 function showMemoryRequest(request) {
-  pendingMemoryId = request.id;
-  document.querySelectorAll("[data-memory]").forEach(row => {
-    const wanted = request.scopes.includes(memoryScopeIds[row.dataset.memory]);
-    if ((row.getAttribute("aria-pressed") === "true") !== wanted) row.click();
-  });
-  const who = document.querySelector(".memory-summary .pg-ask__who");
-  if (memoryWhoBefore === null) memoryWhoBefore = who.textContent;
-  who.textContent = request.reason;
-  document.querySelector("#memory-confirm").textContent = "Permitir leitura";
-  document.querySelector("#memory-deny").hidden = false;
-  // a memória mora nas configurações: o pedido abre o painel Memória, com o acesso em destaque
-  memoryDialogForRequest = !dialog.open;
-  if (dialog.open) showSettings("memoria"); else openSettings("memoria");
+  revealRun();
+  request.timer = expireAfter(request, () => { dropMemoryRequest(request); toast(EXPIRED_TOAST); });
+  memoryQueue.push(request);
+  if (!memoryRequest) nextMemoryRequest();
 }
-function finishMemoryAnswer() {
-  pendingMemoryId = null;
-  document.querySelector("#memory-confirm").textContent = memoryConfirmLabel;
-  document.querySelector("#memory-deny").hidden = true;
-  if (memoryWhoBefore !== null) { document.querySelector(".memory-summary .pg-ask__who").textContent = memoryWhoBefore; memoryWhoBefore = null; }
-  if (memoryDialogForRequest && dialog.open) dialog.close();
-  memoryDialogForRequest = false;
+function nextMemoryRequest() {
+  memoryRequest = memoryQueue.shift() || null;
+  if (!memoryRequest) {
+    const hadFocus = memoryDock.contains(document.activeElement);
+    memoryDock.hidden = true;
+    if (hadFocus) threadInput.focus();
+    return;
+  }
+  document.querySelector("#memory-request-title").textContent = memoryTitles[memoryRequest.scopes[0]] || "Posso ler a sua memória?";
+  document.querySelector("#memory-request-reason").textContent = memoryRequest.reason;
+  memoryDock.hidden = false;
+  focusRequest(memoryDock.querySelector('[data-memory-request="allow"]'));
+  keepScrolledDown();
 }
-// fechar as configurações com um pedido sem resposta conta como negar (falha fechada)
-dialog.addEventListener("close", () => {
-  if (pendingMemoryId === null) return;
-  Api.memoryGrantAnswer(pendingMemoryId, []).catch(failure);
-  toast("Acesso à memória negado.");
-  finishMemoryAnswer();
-});
-document.querySelector("#memory-confirm").addEventListener("click", () => {
-  const scopes = selectedMemories().map(label => memoryScopeIds[label]);
-  const answeringRequest = pendingMemoryId !== null;
-  Api.memoryGrantAnswer(pendingMemoryId, scopes).catch(failure);
-  toast(answeringRequest ? "Leitura permitida: " + selectedMemories().join(", ") + "." : "Liberado para a próxima conversa: " + selectedMemories().join(", ") + ".");
-  finishMemoryAnswer();
-});
-document.querySelector("#memory-deny").addEventListener("click", () => {
-  Api.memoryGrantAnswer(pendingMemoryId, []).catch(failure);
-  toast("Acesso à memória negado.");
-  finishMemoryAnswer();
-});
+/** Tira o pedido da tela ou da fila e mostra o próximo. */
+function dropMemoryRequest(request) {
+  clearTimeout(request.timer);
+  const queued = memoryQueue.indexOf(request);
+  if (queued >= 0) memoryQueue.splice(queued, 1);
+  if (memoryRequest === request) nextMemoryRequest();
+}
+/** A rodada acabou: os pedidos sem resposta não valem mais. */
+function hideMemoryRequests() {
+  [memoryRequest, ...memoryQueue].forEach(request => request && clearTimeout(request.timer));
+  memoryQueue.length = 0;
+  memoryRequest = null;
+  nextMemoryRequest();
+}
+memoryDock.querySelectorAll("[data-memory-request]").forEach(button => button.addEventListener("click", () => {
+  const request = memoryRequest;
+  if (!request) return;
+  const choice = button.dataset.memoryRequest;
+  // "Ver o que está salvo" só abre a página: o pedido continua esperando a resposta
+  if (choice === "see") { openSettings(memoryPages[request.scopes[0]] || "memoria"); return; }
+  const allow = choice === "allow";
+  dropMemoryRequest(request); // some já: um segundo clique não manda outra resposta
+  Api.memoryGrantAnswer(request.id, allow ? request.scopes : []).then(
+    () => toast(allow ? "Leitura permitida nesta sessão." : "Leitura negada."),
+    failure);
+}));
 
 /* ---- Persistência das configurações ---- */
-document.querySelector("#profile-form").addEventListener("submit", () => {
-  if (!profileNickname.value.trim()) return;
-  saveSettings().then(ok => {
-    if (!Api.inTauri) return; // a prévia já disse que vale nesta aba
-    profileStatus.textContent = ok ? "Alterações salvas." : "Não foi possível salvar.";
-  });
-});
-["#send-shortcut", "#reduce-motion", "#model-select", "#engine-select", "#agent-workdir", "#claude-user-config", "#experimental-effort", "#start-server"].forEach(selector =>
+["#send-shortcut", "#reduce-motion", "#model-select", "#engine-select", "#agent-workdir", "#claude-user-config", "#experimental-effort", "#start-server", "#personalize-chat"].forEach(selector =>
   document.querySelector(selector).addEventListener("change", saveSettings));
 document.querySelector("#agent-workdir-pick").addEventListener("click", () => {
   const field = document.querySelector("#agent-workdir");
@@ -439,7 +536,6 @@ document.querySelector("#agent-workdir-pick").addEventListener("click", () => {
 
 /* ---- Início ---- */
 if (Api.inTauri) {
-  document.querySelector(".memory-summary .pg-ask__who").textContent = "O agente só lê o que você liberar, e cada leitura fica registrada.";
   // a bandeja do Windows pede uma tela (o painel do servidor) ao abrir esta janela
   Api.on("ia:navegar", route => { if (typeof route === "string") { closeComposerMenus(); navigate(route); } });
 }
@@ -447,4 +543,5 @@ Api.settingsGet().then(applySettings).catch(failure);
 loadModels();
 Api.noticesTake().then(notices => { if (notices.length) toast(notices.join(" ")); }).catch(() => {});
 pollModeState();
-setInterval(pollModeState, 3000);
+setInterval(() => { if (!document.hidden) pollModeState(); }, 3000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) pollModeState(); });

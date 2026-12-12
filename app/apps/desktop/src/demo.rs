@@ -492,6 +492,7 @@ impl DemoBackend {
                 claude_load_user_config: true,
                 agent_permission_mode: PermissionMode::Ask,
                 start_server: true,
+                personalize_chat: true,
             }),
             cancelled: Mutex::new(HashSet::new()),
         }
@@ -633,12 +634,14 @@ impl Backend for DemoBackend {
                 description: "Executa os testes do projeto. O resultado aparece nesta conversa."
                     .into(),
                 who: "Agente · no projeto Local_AI".into(),
+                timeout_secs: 120,
             }))?;
         } else if req.text.to_lowercase().contains("memória") {
             sink(ChatEvent::MemoryGrantRequest(MemoryGrantRequest {
                 id: "demo-memory".into(),
                 scopes: vec![MemoryScope::Profile, MemoryScope::Projects],
                 reason: "O modelo pediu contexto sobre você para responder melhor.".into(),
+                timeout_secs: 120,
             }))?;
         }
         sink(ChatEvent::Done {
@@ -937,6 +940,7 @@ impl Backend for DemoBackend {
                 detail: detail.into(),
                 agent_only,
                 fix: None,
+                missing: Vec::new(),
             };
         let workdir = self
             .settings
@@ -966,6 +970,7 @@ impl Backend for DemoBackend {
         };
         if !installed {
             engines.fix = Some(DiagnosticFix::InstallEngines);
+            engines.missing = vec!["Claude".into(), "Codex".into()];
         }
         let folder = if workdir.trim().is_empty() {
             item(

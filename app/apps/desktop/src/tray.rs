@@ -200,12 +200,51 @@ pub fn open_main(app: &AppHandle, route: Option<&str>) {
     }
     if let Some(main) = app.get_webview_window("main") {
         let _ = main.unminimize();
-        let _ = main.show();
+        crate::main_window::show(&main);
         let _ = main.set_focus();
         if let Some(route) = route {
             let _ = app.emit_to("main", "ia:navegar", route);
         }
     }
+}
+
+/// O que fazer com a janela principal quando o app precisa do dono (pedido de permissão ou de
+/// memória): mostrá-la, só chamar a atenção ou nada.
+#[derive(Debug, PartialEq, Eq)]
+enum Attention {
+    /// Escondida na bandeja: mostra sem pegar o foco e pisca.
+    ShowAndFlash,
+    /// Visível, mas em segundo plano: só pisca.
+    Flash,
+    /// Já está em primeiro plano.
+    None,
+}
+
+fn attention_for(visible: bool, focused: bool) -> Attention {
+    match (visible, focused) {
+        (false, _) => Attention::ShowAndFlash,
+        (true, false) => Attention::Flash,
+        (true, true) => Attention::None,
+    }
+}
+
+/// Avisa o dono de que o app espera uma resposta dele. Com a janela escondida na bandeja, o
+/// pedido ficaria invisível até vencer o prazo e ser negado.
+pub fn request_attention(app: &AppHandle) {
+    let Some(main) = app.get_webview_window("main") else {
+        return;
+    };
+    let action = attention_for(
+        main.is_visible().unwrap_or(true),
+        main.is_focused().unwrap_or(false),
+    );
+    if action == Attention::None {
+        return;
+    }
+    if action == Attention::ShowAndFlash {
+        crate::main_window::show_inactive(&main);
+    }
+    let _ = main.request_user_attention(Some(tauri::UserAttentionType::Informational));
 }
 
 /// Uma tela da janela principal que a bandeja pode abrir: letras, números e hífen.
@@ -227,6 +266,13 @@ mod tests {
         right: 1920.0,
         bottom: 1032.0, // 1080 menos a barra de tarefas
     };
+
+    #[test]
+    fn a_hidden_window_is_shown_and_a_background_one_only_flashes() {
+        assert_eq!(attention_for(false, false), Attention::ShowAndFlash);
+        assert_eq!(attention_for(true, false), Attention::Flash);
+        assert_eq!(attention_for(true, true), Attention::None);
+    }
 
     #[test]
     fn with_the_taskbar_below_the_window_sits_above_the_icon() {

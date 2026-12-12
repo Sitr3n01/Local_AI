@@ -8,9 +8,7 @@
 .settings-search input { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; font-size: var(--text-body); }
 .settings-search input::placeholder { color: var(--ink-muted); opacity: 1; }
 .settings-navigation { overflow-y: auto; min-height: 0; padding: var(--space-1); margin: calc(-1 * var(--space-1)); }
-.settings-nav-group { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-8); }
-.settings-nav-group:last-of-type { margin-bottom: 0; }
-.settings-nav-group h2 { padding: 0 var(--space-3) var(--space-2); font-size: var(--text-body-sm); font-weight: 400; color: var(--ink-muted); }
+.settings-nav-group { display: flex; flex-direction: column; gap: var(--space-1); }
 .settings-nav-item { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); min-height: 40px; width: 100%; border: 0; border-radius: var(--radius-inputs); text-align: left; background: transparent; color: var(--ink-muted); font-size: var(--text-body); }
 .settings-nav-item:hover { background: var(--canvas-raised); color: var(--ink); }
 .settings-nav-item[aria-current="page"] { background: var(--accent); color: var(--on-accent); }
@@ -30,6 +28,7 @@
 /* um aviso dentro da linha: a tinta cheia, sem cor (a paleta é monocromática) */
 .settings-row small.settings-row__warning { color: var(--ink); }
 .settings-row small.settings-row__warning[hidden] { display: none; }
+.settings-row small[hidden] { display: none; }
 .settings-row > .settings-input, .settings-row > .select-wrap { flex: 0 1 280px; min-width: 0; }
 .settings-field-control { flex: 0 1 280px; min-width: 0; }
 .settings-row > .settings-folder { display: flex; align-items: center; gap: var(--space-2); flex-basis: 380px; }
@@ -69,7 +68,6 @@ textarea.settings-input:focus-visible { outline: 2px solid var(--ink); outline-o
   .settings-search { margin-right: 44px; }
   .settings-navigation { display: flex; align-items: center; gap: var(--space-2); overflow-x: auto; padding: var(--space-1); }
   .settings-nav-group { display: contents; }
-  .settings-nav-group h2 { display: none; }
   .settings-nav-item { width: auto; flex: none; white-space: nowrap; }
   .settings-header { padding-bottom: 0; }
   .settings-close { position: absolute; right: 16px; top: 20px; }

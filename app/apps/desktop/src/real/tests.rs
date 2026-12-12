@@ -311,6 +311,7 @@ fn ui_settings(workdir: Option<&Path>) -> Settings {
         claude_load_user_config: true,
         agent_permission_mode: crate::backend::PermissionMode::Ask,
         start_server: true,
+        personalize_chat: true,
     }
 }
 
@@ -954,7 +955,7 @@ fn answering_ui(
             tokio::spawn(async move {
                 backend
                     .memory_grant_answer(MemoryGrantAnswer {
-                        request_id: Some(id),
+                        request_id: id,
                         scopes,
                     })
                     .await
@@ -1039,7 +1040,7 @@ async fn memory_grants_go_through_the_broker_with_allow_deny_and_timeout() {
 }
 
 #[tokio::test]
-async fn memory_is_denied_with_no_run_and_after_a_spontaneous_grant_it_is_pre_authorized() {
+async fn memory_is_denied_with_no_run_and_a_late_answer_is_ignored() {
     let h = harness(Scenario::Text, None).await;
     h.backend.start_memory().await.unwrap();
     let inner = h.backend.inner();
@@ -1049,34 +1050,100 @@ async fn memory_is_denied_with_no_run_and_after_a_spontaneous_grant_it_is_pre_au
     // sem rodada ativa não há a quem perguntar
     assert_eq!(client.ask(&request).await.decision, Decision::Deny);
 
-    // o usuário liberou o perfil "para a próxima conversa"; a próxima sessão herda
-    h.backend
+    // com a interface ligada e ninguém respondendo, o corretor nega no prazo
+    let events = Events::default();
+    inner.active.set(events.sink());
+    assert_eq!(client.ask(&request).await.decision, Decision::Deny);
+    let asked = events
+        .all()
+        .into_iter()
+        .find_map(|e| match e {
+            ChatEvent::MemoryGrantRequest(r) => Some(r),
+            _ => None,
+        })
+        .expect("a interface recebeu o pedido");
+    assert_eq!(asked.timeout_secs, 0, "o prazo de teste é de 400 ms");
+
+    // a resposta que chega depois do prazo não libera nada: o próximo pedido pergunta de novo
+    let late = h
+        .backend
         .memory_grant_answer(MemoryGrantAnswer {
-            request_id: None,
+            request_id: asked.id.clone(),
             scopes: vec![MemoryScope::Profile],
         })
+        .await;
+    assert_eq!(
+        late.unwrap_err(),
+        "Esse pedido já tinha vencido: a leitura foi negada."
+    );
+    assert_eq!(client.ask(&request).await.decision, Decision::Deny);
+    let count = events
+        .all()
+        .iter()
+        .filter(|e| matches!(e, ChatEvent::MemoryGrantRequest(_)))
+        .count();
+    assert_eq!(count, 2);
+    h.backend.shutdown().await;
+}
+
+#[tokio::test]
+async fn the_backend_refuses_answers_to_unknown_or_expired_requests() {
+    let h = harness(Scenario::Text, None).await;
+    let inner = h.backend.inner();
+    let tool = |id: &str| PermissionAnswer {
+        request_id: id.into(),
+        decision: PermissionDecision::Once,
+    };
+    let memory = |id: &str| MemoryGrantAnswer {
+        request_id: id.into(),
+        scopes: vec![MemoryScope::Profile],
+    };
+
+    // id desconhecido: recusa nos dois canais
+    assert!(h.backend.permission_answer(tool("perm-x")).await.is_err());
+    assert!(
+        h.backend
+            .memory_grant_answer(memory("mem-x"))
+            .await
+            .is_err()
+    );
+
+    // pedido esperando: a resposta é aceita uma vez só
+    let waiter = inner.permissions.register("perm-1".into());
+    h.backend.permission_answer(tool("perm-1")).await.unwrap();
+    assert_eq!(
+        waiter.wait(Duration::from_secs(1)).await,
+        Some(PermissionDecision::Once)
+    );
+    assert!(h.backend.permission_answer(tool("perm-1")).await.is_err());
+
+    let waiter = inner.grants.pending.register("mem-1".into());
+    h.backend
+        .memory_grant_answer(memory("mem-1"))
         .await
         .unwrap();
-    inner.grants.start_session("s2");
-    let token2 = inner.registry.register("s2");
-    let request2 = GrantRequest::new(&token2, "s2", "codex/x", Scope::Profile, "perfil_ler", "");
-    assert_eq!(client.ask(&request2).await.decision, Decision::AllowSession);
-    // e só o perfil, só nessa sessão
-    let projects = GrantRequest::new(
-        &token2,
-        "s2",
-        "codex/x",
-        Scope::Projects,
-        "projetos_listar",
-        "",
+    assert_eq!(
+        waiter.wait(Duration::from_secs(1)).await,
+        Some(vec![MemoryScope::Profile])
     );
-    assert_eq!(client.ask(&projects).await.decision, Decision::Deny);
-    // a liberação foi consumida: uma sessão seguinte começa sem nada
-    inner.grants.start_session("s3");
-    let token3 = inner.registry.register("s3");
-    let request3 = GrantRequest::new(&token3, "s3", "codex/x", Scope::Profile, "perfil_ler", "");
-    assert_eq!(client.ask(&request3).await.decision, Decision::Deny);
-    h.backend.shutdown().await;
+    assert!(
+        h.backend
+            .memory_grant_answer(memory("mem-1"))
+            .await
+            .is_err()
+    );
+
+    // pedido vencido (o motor desistiu e largou a espera): recusa
+    drop(inner.permissions.register("perm-2".into()));
+    let error = h
+        .backend
+        .permission_answer(tool("perm-2"))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error,
+        "Esse pedido já tinha vencido: o motor recebeu a recusa."
+    );
 }
 
 // ---- Agente --------------------------------------------------------------------------------
@@ -1460,7 +1527,7 @@ pub(super) fn responding_ui(
                 tokio::spawn(async move {
                     backend
                         .memory_grant_answer(MemoryGrantAnswer {
-                            request_id: Some(id),
+                            request_id: id,
                             scopes,
                         })
                         .await

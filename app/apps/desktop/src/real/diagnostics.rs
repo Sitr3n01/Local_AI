@@ -30,6 +30,7 @@ fn item(id: &str, label: &str, ok: bool, detail: String, agent_only: bool) -> Di
         detail,
         agent_only,
         fix: None,
+        missing: Vec::new(),
     }
 }
 
@@ -198,6 +199,20 @@ pub(super) fn items(input: &Inputs<'_>) -> Vec<DiagnosticItem> {
     if !engines.ok && node_ok {
         engines.fix = Some(DiagnosticFix::InstallEngines);
     }
+    // Os que não rodam: o OpenCode sem nenhum executável achado; os adaptadores do Claude e do
+    // Codex sem instalação, ou sem o Node.js que os roda. Outra versão ainda roda.
+    engines.missing = facts
+        .adapters
+        .iter()
+        .filter(|a| {
+            if a.package == OPENCODE_PACKAGE {
+                facts.opencode.is_none()
+            } else {
+                a.found.is_none() || !node_ok
+            }
+        })
+        .map(|a| engine_name(&a.package).to_string())
+        .collect();
     out.push(engines);
     out.push(item(
         "bridge",
@@ -386,6 +401,11 @@ mod tests {
             engines.detail
         );
         assert_eq!(engines.fix, Some(DiagnosticFix::InstallEngines));
+        assert_eq!(
+            engines.missing,
+            ["Codex"],
+            "só o Codex não está instalado; o OpenCode do npm global roda"
+        );
         assert!(!get("workdir").ok, "a pasta escolhida sumiu");
         assert_eq!(get("workdir").fix, Some(DiagnosticFix::PickWorkdir));
         assert!(get("node").ok && get("node").detail.contains("22.14.0"));

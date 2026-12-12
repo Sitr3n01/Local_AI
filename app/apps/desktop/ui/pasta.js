@@ -100,9 +100,8 @@
     if ((conversation.projectId == null ? null : conversation.projectId) === projectId) { focusChip(); return; }
     if (activeRun && activeRun.conversationId === conversation.id) { toast("Espere a resposta terminar para trocar a pasta."); return; }
     window.Conversations.move(conversation, projectId).then(moved => {
-      const where = folderFor(moved && moved.id);
-      toast(moved ? `A conversa agora é do projeto ${moved.name}${where ? " e trabalha em " + where : ""}.`
-        : `A conversa saiu do projeto${where ? " e trabalha na pasta padrão" : ""}.`);
+      // o caminho fica no título do botão da pasta (render): o aviso só diz o que mudou
+      toast(moved ? `Conversa movida para ${moved.name}.` : "Conversa tirada do projeto.");
       render(); focusChip();
     }).catch(failure);
   }
@@ -151,17 +150,38 @@
       option.setAttribute("aria-checked", String(option.dataset.permissionMode === agentPermissionMode));
     });
   }
-  modeMenu.querySelectorAll("[data-permission-mode]").forEach(option => option.addEventListener("click", () => {
-    const chosen = option.dataset.permissionMode;
-    closeComposerMenu("#permission-mode-menu");
+  /** Grava o modo escolhido; se a gravação falhar, volta ao anterior. */
+  function applyMode(chosen) {
     if (chosen === agentPermissionMode) return;
     const before = agentPermissionMode;
     agentPermissionMode = chosen;
     renderMode();
     saveSettings().then(saved => {
       if (!saved) { agentPermissionMode = before; renderMode(); return; }
-      if (chosen === "full") toast("Controle total: o agente edita e roda comandos sem perguntar e pode ler a memória sem pedir.");
+      if (chosen === "full") toast("Controle total ligado.");
     });
+  }
+  /* O Controle total pede uma confirmação no próprio menu antes de gravar. Falha fechada: Esc, clique
+     fora ou Cancelar fecham o menu e deixam o modo como estava; só "Ligar" grava. */
+  const modeOptions = modeMenu.querySelector("#permission-mode-options");
+  const modeConfirm = modeMenu.querySelector("#permission-confirm");
+  function resetConfirm() { modeConfirm.hidden = true; modeOptions.hidden = false; }
+  modeMenu.addEventListener("toggle", () => { if (!modeMenu.matches(":popover-open")) resetConfirm(); });
+  modeMenu.querySelectorAll("[data-permission-mode]").forEach(option => option.addEventListener("click", () => {
+    const chosen = option.dataset.permissionMode;
+    if (chosen === "full" && agentPermissionMode !== "full") {
+      modeOptions.hidden = true; modeConfirm.hidden = false;
+      positionMenu(modeMenu, menuInvokers.get(modeMenu.id)); // a altura mudou
+      modeConfirm.querySelector('[data-permission-confirm="cancel"]').focus();
+      return;
+    }
+    closeComposerMenu("#permission-mode-menu");
+    applyMode(chosen);
+  }));
+  modeConfirm.querySelectorAll("[data-permission-confirm]").forEach(button => button.addEventListener("click", () => {
+    const on = button.dataset.permissionConfirm === "on";
+    closeComposerMenu("#permission-mode-menu");
+    if (on) applyMode("full");
   }));
   document.addEventListener("ia:permission-mode", renderMode);
   renderMode();

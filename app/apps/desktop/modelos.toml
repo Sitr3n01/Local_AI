@@ -10,12 +10,20 @@
 # e entrou o Qwen 4 35B-A3B. Em 2026-12-08 o dono fixou o elenco definitivo: Gemma 4 12B QAT (o
 # padrão), Qwen 4 35B-A3B (contexto longo) e gpt-oss 20B, os três no chat e no agente. Em
 # 2026-12-09 saíram o Coding-Monkey (aposentado) e uma regra sem modelo; o Gemma 12B Uncensored,
-# o único fora do elenco, fica só no chat pela regra "uncensored".
+# o único fora do elenco, fica só no chat pela regra "uncensored". Em 2026-12-10 o dono pediu esse
+# arquivo também no agente: ele aparece lá desativado até o servidor ligar as ferramentas dele
+# (`function_calling`), que só liga depois da sonda de ferramentas com GPU. Outra variante sem censura
+# continua só no chat.
 
 [[rule]]
 pattern = "hauhaucs"
 role = "chat"
 note = "sem censura: só chat (proteção para variantes futuras)"
+
+[[rule]]
+pattern = "gemma4-12b-uncensored-q4km"
+role = "both"
+note = "pedido do dono (10/12); no agente, só com as ferramentas ligadas no servidor"
 
 [[rule]]
 pattern = "uncensored"

@@ -19,23 +19,31 @@ This is the developer guide for `app/`. The overview, the results and the securi
 | **"Doesn't fit right now"** | When the server refuses a model for lack of VRAM, RAM or commit, the refusal shows up in the answer with the server's numbers and a one-click retry at a context size that fits. |
 | **Server panel** | A read-only side panel and full page: speed, context ring, GPU, VRAM, RAM, temperature and power. |
 | **Tray** | The app lives in the Windows tray, can start with Windows, and has a small window to load, swap and unload models and to start or stop the server. |
-| **Diagnostics** | Nine checks (server, scheduled tasks, monitor, keys, Node, OpenCode, adapters, memory bridge, work folder), each with its fix. |
+| **Diagnostics** | Eight checks (server, scheduled tasks, monitor, keys, Node, the agent engines, memory bridge, work folder), each with its fix. |
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/chat-llama-light.png" alt="Chat mode: Llama Chat inside the app, with a question, the collapsed reasoning and the answer"></td>
-    <td width="50%"><img src="docs/images/server-panel-light.png" alt="The server panel: idle state, the loaded model and context, VRAM, RAM, commit, GPU, speed, power, temperature, CPU, disk and shared memory"></td>
+    <td width="50%"><img src="docs/images/chat-llama-light.png" alt="Chat mode: Llama Chat inside the app answers how to run a minimal HTTP server in Go that accepts only local connections, with the collapsed reasoning, inline code and a Go code block"></td>
+    <td width="50%"><img src="docs/images/agent-engines-light.png" alt="Agent mode: the model menu with the Engine submenu open, OpenCode selected, Claude Agent and Codex marked as not installed with a pointer to Models and agents, and the model, context and effort below"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Chat: Llama Chat inside the app, here against the test mock.</sub></td>
-    <td align="center"><sub>The server panel only reads.</sub></td>
+    <td align="center"><sub>Chat: Llama Chat inside the app, here against the test mock with a sample answer.</sub></td>
+    <td align="center"><sub>Agent: engine, model, context and effort in one menu. A missing engine says where to fix it.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/settings-memory-light.png" alt="Settings, Memory: what agents may read (about you, projects, saved memories), all off, and the saved memories"></td>
-    <td width="50%"><img src="docs/images/settings-diagnostics-light.png" alt="Settings, Models and agents: the diagnostics list, seven of nine checks ready, the two missing ones with a copy-command and a choose-folder button"></td>
+    <td width="50%"><img src="docs/images/server-page-light.png" alt="The server page: ready, the loaded model and context tier, cards for VRAM, physical RAM, virtual memory and GPU, then speed, context, power, temperature, CPU, disk and shared memory"></td>
+    <td width="50%"><img src="docs/images/tray-light.png" alt="The tray window: ready, the loaded model with its context tier, a second model refused for lack of physical RAM (2.4 GiB short), the Unload button, the machine's VRAM, RAM and virtual memory, and Open app, Panel and Stop"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Memory: agents read nothing until you allow it, and every read is logged.</sub></td>
+    <td align="center"><sub>The server page: what the local model is using. It only reads.</sub></td>
+    <td align="center"><sub>The tray: load, swap and unload models, start and stop the server.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/settings-memory-light.png" alt="Settings, Memory: the access history, with a read allowed once, a denied read, a read allowed for the session and a read denied because nobody answered, each with the tool, the agent and the time"></td>
+    <td width="50%"><img src="docs/images/settings-diagnostics-light.png" alt="Settings, Models and agents: the diagnostics list, seven of eight checks ready and the agent engines missing, with an Install button"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Memory: every read an agent asks for is logged. No answer means deny.</sub></td>
     <td align="center"><sub>Diagnostics: each missing piece comes with its fix.</sub></td>
   </tr>
 </table>

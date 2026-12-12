@@ -14,7 +14,7 @@
   --warning: var(--ink-muted); --warning-soft: var(--accent-soft);
   --surface-page-canvas: var(--canvas); --surface-card-surface: var(--surface);
   --surface-active-nav: var(--accent-soft); --surface-button-fill: var(--accent);
-  --sidebar-width: 260px; --reading-width: 800px; --composer-max: 800px; --content-max: 900px;
+  --sidebar-width: 260px; --reading-width: 768px; --composer-max: 768px; --content-max: 900px;
   --radius-inputs: 16px; --radius-cards: 18px; --radius-buttons: 10px;
   --font-sans: 'Inter','Segoe UI',system-ui,sans-serif; --leading-body-lg: 1.6;
   --shadow-subtle: var(--elev-1);
@@ -69,6 +69,7 @@ body { isolation: isolate; }
 .pg-nav__new:hover,.pg-nav__item:hover { background: color-mix(in srgb, var(--accent-soft) 65%, transparent); }
 .pg-nav__item[aria-current='page'] { background: var(--accent-soft); color: var(--ink); box-shadow: none; font-weight: 500; }
 .nav-section { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; flex-shrink: 0; }
+.nav-search-empty { margin-top: 8px; }
 .pg-nav__label { min-height: 32px; padding: 6px 10px; font-size: 13px; line-height: 20px; letter-spacing: 0; font-weight: 500; }
 .pg-nav__future { display: none; }
 .nav-bottom { padding-top: 12px; border-top: 1px solid var(--line); }
@@ -95,7 +96,7 @@ body { isolation: isolate; }
 /* a calha da barra de rolagem fica reservada dos dois lados: a conversa não pula 5 px quando a
    barra aparece e continua centrada com o compositor, que fica fora da rolagem */
 .app-scroll { padding: 8px 30px 0; scrollbar-gutter: stable both-edges; }
-.home { justify-content: center; width: 100%; max-width: var(--composer-max); min-height: 100%; padding: 0 0 7vh; gap: 0; }
+.home { justify-content: center; width: 100%; max-width: var(--composer-max); min-height: 100%; padding: 0 0 84px; gap: 0; } /* a caixa de texto fica no meio da janela, como no Llama Chat */
 .home .pg-composer { min-height: 0; }
 .ahri-composer { width: 100%; max-width: var(--composer-max); padding: 0; gap: 4px; background: transparent; border: 0; border-radius: 0; box-shadow: none; container: composer / inline-size; }
 .ahri-composer:focus-within { outline: 0; border: 0; }
@@ -103,7 +104,7 @@ body { isolation: isolate; }
 .ahri-input-row { display: flex; align-items: flex-end; gap: 8px; }
 .model-trigger { min-width: 0; min-height: 32px; padding: 4px 10px; font-size: 12px; color: var(--ink-muted); border: 1px solid transparent; border-radius: 0; background: transparent; box-shadow: none; }
 .model-trigger:hover,.model-trigger[aria-expanded='true'] { color: var(--ink); background: transparent; border-color: transparent; box-shadow: none; }
-.model-trigger :is(.model-name,.mode-name,.engine-name) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-trigger :is(.model-name,.engine-name) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Numa conversa o modo é fixo: sem a seta, o seletor não promete um menu que não abre. */
 .model-trigger:disabled { cursor: default; }
 .model-trigger:disabled > .pg-icon { display: none; }
@@ -131,6 +132,7 @@ body { isolation: isolate; }
 .agent-answer ol { list-style-type: decimal; }
 .agent-answer ul { list-style-type: disc; }
 .agent-answer li > * + * { margin-top: .25em; }
+.agent-answer blockquote { margin-inline-start: 1.25em; color: var(--ink-muted); }
 .agent-answer pre { max-width: 100%; padding: 10px 12px; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas-raised); }
 .agent-answer pre code { padding: 0; border: 0; background: none; white-space: pre; overflow-wrap: normal; }
 /* -6 px: o ícone (16 px num botão de 28) alinha com a borda do texto da resposta */
@@ -158,7 +160,6 @@ summary.pg-tool__head:focus-visible { outline-offset: -3px; border-radius: calc(
 .memory { padding: 24px; margin-top: 16px; border: 1px solid var(--glass-border); border-radius: 24px; background: var(--surface); backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px); }
 .page-intro { padding: 8px 0 20px; }
 .page-intro h1 { font-size: 24px; letter-spacing: -.6px; }
-.memory-row strong { font-size: 15px; }
 .composer-menu { background: var(--surface); border: 1px solid var(--glass-border); border-radius: 16px; backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px); box-shadow: var(--elev-2); }
 .composer-menu__option[aria-disabled='true'] { opacity: .55; cursor: not-allowed; }
 .account-menu { width: 296px; padding: 8px; }
@@ -213,7 +214,7 @@ body:has(.app[data-reduce-motion='true']) *,body:has(.app[data-reduce-motion='tr
   .ahri-dock { padding: 8px; border-radius: 18px; }
   .pg-composer__input { font-size: 15px; }
   .model-trigger { font-size: 11px; padding-inline: 9px; }
-  .model-trigger :is(.model-name,.mode-name,.engine-name) { overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
+  .model-trigger :is(.model-name,.engine-name) { overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
   .pg-thread { gap: 28px; }
   .pg-msg--user { max-width: 90%; padding: 10px 14px; }
   .conversation-footer { padding: 8px calc(14px + var(--scroll-gutter, 0px)) 10px; }
@@ -227,7 +228,6 @@ body:has(.app[data-reduce-motion='true']) *,body:has(.app[data-reduce-motion='tr
 
 .composer-menu__option[role='menuitem']:not(.submenu-back):not(.submenu-trigger) > .pg-icon { display: none; }
 #context-pill { margin-left: auto; }
-#context-pill[hidden] { display: none; }
 #context-pill + #server-pill { margin-left: 8px; }
 .pf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
 .pf-field { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
@@ -235,7 +235,6 @@ body:has(.app[data-reduce-motion='true']) *,body:has(.app[data-reduce-motion='tr
 .pf-field .select-wrap { width: 100%; }
 .pf-modes { display: inline-flex; gap: var(--space-2); }
 .pf-modes .pg-btn[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.pf-modes [hidden] { display: none; }
 #pf-status { overflow-wrap: anywhere; }
 @media (max-width: 560px) { .pf-grid { grid-template-columns: minmax(0, 1fr); } }
 
@@ -265,7 +264,6 @@ body:has(.app[data-reduce-motion='true']) *,body:has(.app[data-reduce-motion='tr
 @keyframes ahri-thinking { 0%, 100% { opacity: .25; } 50% { opacity: .75; } }
 /* Linha de estado da resposta: o que o servidor faz enquanto não aparece nada novo (carregando, lendo, pensando, na fila). */
 .run-status { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-2) 0 0; color: var(--ink-muted); font-size: var(--text-body-sm); line-height: 1.4; }
-.run-status[hidden] { display: none; }
 .run-status::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ink-muted); animation: ahri-thinking 1.3s ease-in-out infinite; }
 .run-status__hint { opacity: .75; }
 
@@ -309,7 +307,6 @@ body:has(.app[data-reduce-motion='true']) *,body:has(.app[data-reduce-motion='tr
 
 /* O botão da pasta de trabalho no compositor (só no modo agente) e o menu dele (decisão do dono, 04/12) */
 .workspace-trigger { gap: 6px; }
-.workspace-trigger[hidden] { display: none; }
 .workspace-trigger__icon { flex: none; width: 14px; height: 14px; }
 .workspace-name { min-width: 0; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-menu { width: 340px; }
@@ -328,7 +325,6 @@ body:has(.app[data-reduce-motion='true']) *,body:has(.app[data-reduce-motion='tr
 /* O pedido de permissão do agente, preso ao compositor: continua o contorno da caixa de texto, que
    perde os cantos de cima enquanto ele está aberto (decisão do dono, 04/12) */
 .permission-dock { display: flex; flex-direction: column; gap: 8px; margin-bottom: -4px; padding: 12px 14px; border: 1px solid var(--glass-border); border-bottom: 0; border-radius: 20px 20px 0 0; background: var(--surface); backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px); box-shadow: inset 0 1px 0 var(--glass-shine); }
-.permission-dock[hidden] { display: none; }
 .ahri-composer:has(> .permission-dock:not([hidden])) .ahri-dock { border-top-left-radius: 0; border-top-right-radius: 0; border-top-color: var(--line); }
 .permission-dock__head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .permission-dock__icon { flex: none; width: 16px; height: 16px; color: var(--ink-muted); }
@@ -336,8 +332,12 @@ body:has(.app[data-reduce-motion='true']) *,body:has(.app[data-reduce-motion='tr
 .permission-dock__who { min-width: 0; margin-left: auto; overflow: hidden; color: var(--ink-muted); font-size: var(--text-body-sm); text-overflow: ellipsis; white-space: nowrap; }
 .permission-dock__what { max-height: 120px; margin: 0; overflow: auto; padding: 8px 10px; border-radius: 10px; background: var(--canvas); font-family: var(--font-mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .permission-dock__description { margin: 0; color: var(--ink-muted); font-size: var(--text-body-sm); }
-.permission-dock__description[hidden] { display: none; }
 .permission-dock__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+/* o pedido de leitura da memória: "Ver o que está salvo" é um atalho discreto, à esquerda dos botões de decisão */
+.permission-dock__link { margin-right: auto; border-color: transparent; }
+/* dois pedidos ao mesmo tempo (uma ferramenta e uma leitura) formam uma pilha só */
+.permission-dock:not([hidden]):has(+ .permission-dock:not([hidden])) { margin-bottom: 0; }
+.permission-dock:not([hidden]) + .permission-dock:not([hidden]) { border-radius: 0; }
 @media (prefers-reduced-motion: no-preference) { .permission-dock:not([hidden]) { animation: ahri-fade-in var(--motion-fast) var(--ease-out); } }
 
 /* As permissões do agente, à direita da pasta: no controle total, o seletor fica em destaque */
@@ -350,9 +350,7 @@ body:has(.app[data-reduce-motion='true']) *,body:has(.app[data-reduce-motion='tr
 .attach-add:hover { color: var(--ink); background: var(--canvas-raised); }
 .attach-add[aria-disabled="true"] { opacity: .42; cursor: default; }
 .attach-add[aria-disabled="true"]:hover { color: var(--ink-muted); background: transparent; }
-.attach-add[hidden] { display: none; }
 .attach-tray { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 2px 8px; }
-.attach-tray[hidden] { display: none; }
 .attach-item, .msg-attachment { position: relative; flex: none; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--canvas-raised); }
 .attach-item { width: 64px; height: 64px; }
 .attach-item img, .msg-attachment img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -383,10 +381,6 @@ body:has(.app[data-reduce-motion='true']) *,body:has(.app[data-reduce-motion='tr
 .surface-switch__btn[aria-pressed='true'] { color: var(--ink); box-shadow: none; }
 .surface-switch__btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 /* o modo vem do seletor do cabeçalho: o do compositor não aparece */
-.mode-trigger { display: none !important; }
-.llama-model { display: none; }
-.app[data-surface='llama'] .llama-model { display: inline-flex; }
-.app[data-surface='llama'] .top-titles,
 .app[data-surface='llama'] #context-pill,
 .app[data-surface='llama'] .app-scroll,
 .app[data-surface='llama'] .conversation-footer { display: none !important; }
@@ -410,21 +404,56 @@ body:has(.app[data-reduce-motion='true']) *,body:has(.app[data-reduce-motion='tr
    carregando à vista: escondido, um iframe de outra origem pode ter a pintura adiada). */
 .llama-loading { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: var(--canvas); color: var(--ink-muted); font-size: var(--text-body-sm); }
 .llama-loading p { margin: 0; }
+.llama-loading__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .llama-surface[data-chat-state='pronto'] .llama-loading { display: none; }
-.llama-surface[hidden] { display: none; }
 .llama-surface iframe { flex: 1; width: 100%; height: 100%; border: 0; background: var(--canvas); }
 /* a linha de estado do pedido do Llama Chat (decisão do dono, 04/12; refino de 05/12): só por cima dele */
 .llama-status { display: none; margin-left: auto; }
 .app[data-surface='llama'] .llama-status:not([hidden]) { display: inline-flex; }
 #server-pill:not([hidden]) ~ .llama-status { margin-left: 8px; }
-/* as opções do Llama Chat nas Preferências somem sem ele */
-.settings-row[hidden] { display: none; }
+/* as opções do Llama Chat em Configurações → Chat somem sem ele */
 /* A linha reserva o mesmo cabeçalho de 64 px; o apelido fica no rodapé. */
 .brand-row .pg-nav__brand { display: none; }
 /* Configurações → Chat: as partes dos ajustes do Llama Chat em abas, e o quadro com elas */
-.chat-settings[hidden] { display: none; }
 .chat-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .chat-tabs .mem-tab { min-height: 30px; padding: 2px 12px; font-size: 12px; }
 .chat-settings__card { padding: 8px 12px; }
 .chat-settings, .chat-settings__card { overflow-anchor: none; }
 #chat-settings-frame { display: block; width: 100%; height: 480px; border: 0; background: transparent; }
+
+/* Cabeçalho: o título aparece nas duas interfaces (no chat vem da conversa do Llama Chat) */
+.app[data-surface='llama'] .top-titles { min-width: 0; }
+/* Um esmaecimento curto do fundo logo abaixo do cabeçalho, por cima do que rola (e do iframe) */
+.app-top { position: relative; z-index: 2; }
+.app-top::before { content: ""; position: absolute; top: 100%; right: 0; left: 0; height: 20px; background: linear-gradient(to bottom, var(--canvas), transparent); pointer-events: none; }
+/* Até o Llama Chat desenhar, o conteúdo da barra lateral do app não aparece por baixo (o fundo fica) */
+.app[data-surface='llama']:has(.llama-surface:not([data-chat-state='pronto'])) .app-nav > :not(.brand-row) { visibility: hidden; }
+/* antes de superficie.js decidir a interface (o primeiro quadro), nem a barra nem a conversa do app aparecem: no Chat, quem desenha é o Llama Chat */
+.app:not([data-surface]) .app-nav > :not(.brand-row), .app:not([data-surface]) .app-main > * { visibility: hidden; }
+/* Busca na barra lateral */
+.nav-search { margin: 2px 0 4px; }
+/* Saudação do início, como a do Llama Chat vazio */
+/* a mesma saudação do Llama Chat (30/36 px, 600; linha de 18/28 px): trocar de modo não mexe no começo da tela */
+.home-greeting { margin: 0 0 32px; text-align: center; }
+.home-greeting__title { margin: 0; color: var(--ink); font-size: 30px; font-weight: 600; line-height: 36px; letter-spacing: -.025em; }
+.home-greeting__line { margin: 8px 0 0; color: var(--ink-muted); font-size: 18px; line-height: 28px; }
+
+/* Erro depois de uma resposta parcial: uma linha apagada dentro da mensagem */
+.message-error { margin: 0; color: var(--ink-muted); font-size: var(--text-body-sm); line-height: 1.5; }
+/* Cartão de ferramenta sem detalhe: sem seta e sem abrir */
+.pg-tool[data-empty="true"] .pg-tool__chevron { display: none; }
+.pg-tool[data-empty="true"] > summary.pg-tool__head { cursor: default; }
+.pg-tool[data-empty="true"] > summary.pg-tool__head:hover { background: transparent; }
+/* Atalhos (Configurações → Geral) */
+.shortcut-list .settings-row:has(> kbd) { flex-direction: row; align-items: center; }
+.shortcut-list kbd { flex: none; margin-left: 0; padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--canvas); color: var(--ink); font-size: var(--text-body-sm); white-space: nowrap; }
+/* Confirmação do Controle total, dentro do menu de permissões */
+.permission-confirm { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 6px; }
+.permission-confirm p { margin: 0; }
+.permission-confirm__title { color: var(--ink); font-weight: 600; }
+.permission-confirm__text { color: var(--ink-muted); font-size: var(--text-body-sm); line-height: 1.5; }
+.permission-confirm__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+/* Soltar fotos e vídeos sobre o compositor */
+.ahri-composer[data-drop="true"] .ahri-dock { border-color: var(--control-edge); background: var(--canvas-raised); }
+/* Falha de instalação mantida na linha do diagnóstico */
+.diag-error { color: var(--ink) !important; }

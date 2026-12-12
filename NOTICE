@@ -43,6 +43,9 @@ App (app/):
   see app/apps/desktop/ui/vendor/marked-LICENSE.txt.
   https://github.com/markedjs/marked
 
+The license texts of Llama Chat and Marked are installed with the app, in the
+`licencas` folder (llama.cpp-webui-LICENSE.txt and marked-LICENSE.txt).
+
 Rust dependencies come from crates.io under their own licenses (see
 app/Cargo.lock). The ACP adapters (claude-agent-acp, codex-acp), OpenCode and
 Node.js are installed separately and are not distributed here.

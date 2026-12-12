@@ -36,7 +36,6 @@
 .server-head .pg-icon-btn { flex: none; width: 32px; height: 32px; border-radius: 8px; }
 /* Tirar o modelo da memória: só o ícone, junto do fechar (pedido do dono, 10/12) */
 .server-head .server-unload { margin-left: auto; }
-.server-head .pg-icon-btn[hidden] { display: none; }
 
 /* ---- Estado ---- */
 .server-state { padding: 4px 10px 12px; }
@@ -53,7 +52,6 @@
 .server-tag[data-tone='danger'] { border-color: var(--ink); background: var(--ink); color: var(--on-ink); }
 .server-tag[data-tone='active'] { border-color: var(--ink); color: var(--ink); }
 .server-fit { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--ink); }
-.server-fit[hidden] { display: none; }
 
 /* ---- Barras ---- */
 .server-bars { display: flex; flex-direction: column; gap: 12px; }
@@ -96,7 +94,6 @@
 
 /* ---- Compositor: velocidade e anel de contexto, depois do modelo ---- */
 .gen-speed { flex: none; padding: 0 2px 0 4px; color: var(--ink-muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.gen-speed[hidden] { display: none; }
 /* O anel só mostra o contexto: sem fundo, sem contorno; o balão aparece no hover e no foco. */
 .context-ring { position: relative; display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; color: var(--ink); outline-offset: 1px; }
 .context-ring:focus:not(:focus-visible) { outline: none; }
@@ -115,7 +112,6 @@
   .context-ring { width: 26px; height: 26px; }
 }
 /* Motor dentro do menu de modelos: a dica só aparece no modo chat */
-#model-engine-hint[hidden] { display: none; }
 @media (max-width: 1100px) {
   /* gaveta por cima da conversa: desliza da direita, com um fundo que esmaece e fecha */
   .app.server-open { --srv-col: 0px; }
@@ -134,20 +130,20 @@
    Página aberta, sem moldura, como Projetos: os cartões ficam direto no fundo, sem cartão dentro
    de cartão. Cartões em --canvas-raised; monocromático. */
 .server-page { display: flex; flex-direction: column; gap: 18px; max-width: 980px; padding: 28px 4px 56px; font-size: 13px; line-height: 20px; }
-.server-page[hidden] { display: none; }
 .server-page ul { margin: 0; padding: 0; list-style: none; }
 .srv-intro h1 { font-size: 26px; line-height: 32px; font-weight: 600; letter-spacing: -.6px; }
 .srv-intro p { max-width: 62ch; margin-top: 6px; color: var(--ink-muted); font-size: 14px; line-height: 21px; }
 .srv-tabs .pg-chip[aria-selected='true'] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); font-weight: 500; }
 .srv-tabs .pg-chip[aria-selected='true'] .pg-chip__meta { color: inherit; }
 .srv-panel { display: flex; flex-direction: column; gap: 22px; min-width: 0; container: srv / inline-size; }
-.srv-panel[hidden] { display: none; }
 .srv-panel:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; border-radius: 12px; }
 .srv-section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .srv-section__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-width: 0; }
 .srv-section__head h2 { font-size: 15px; font-weight: 600; }
 .srv-section__head h3, .srv-sub { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
 .srv-hint, .srv-note { color: var(--ink-muted); font-size: 12px; line-height: 17px; }
+/* leitura falhando com dados velhos na tela: contorno forte, como o aviso da bandeja */
+.srv-stale { padding: 8px 12px; border: 1px solid var(--ink); border-radius: 10px; color: var(--ink); font-size: 12px; line-height: 17px; box-shadow: var(--focus-glow); }
 .srv-link { padding: 0; border: 0; background: transparent; color: var(--ink); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .srv-card { min-width: 0; padding: 14px 16px; border: 1px solid var(--glass-border); border-radius: 16px; background: var(--canvas-raised); }
 .srv-mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 12px; color: var(--ink-muted); overflow-wrap: anywhere; }
@@ -197,7 +193,6 @@
 .srv-dl dd { margin: 0; overflow-wrap: anywhere; }
 .srv-caps { display: flex; flex-wrap: wrap; gap: 6px; }
 .srv-caps li { padding: 1px 10px; border: 1px solid var(--ink); border-radius: 999px; color: var(--ink); font-size: 12px; }
-.srv-caps li[data-on='false'] { border-color: var(--line); color: var(--ink-faint); text-decoration: line-through; }
 
 /* Requisições */
 .srv-filters { gap: 6px; }

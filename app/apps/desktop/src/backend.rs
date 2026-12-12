@@ -62,6 +62,10 @@ pub struct Settings {
     /// Ao abrir, o app sobe o servidor se ele estiver parado (padrão: ligado).
     #[serde(default = "default_true")]
     pub start_server: bool,
+    /// O chat recebe o "Sobre você" no começo de cada conversa (padrão: ligado). O agente não é
+    /// afetado: ele só lê a memória com a permissão de cada leitura.
+    #[serde(default = "default_true")]
+    pub personalize_chat: bool,
 }
 
 /// Um item do diagnóstico (Configurações → Modelos e agentes).
@@ -78,6 +82,10 @@ pub struct DiagnosticItem {
     /// O conserto que a interface oferece, quando há um.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fix: Option<DiagnosticFix>,
+    /// Só no item dos motores: os que não rodam ("OpenCode", "Claude", "Codex"), que o submenu
+    /// Motor desativa. Um motor só em outra versão ainda roda e não entra.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub missing: Vec<String>,
 }
 
 /// O conserto de um item do diagnóstico.
@@ -800,6 +808,8 @@ pub struct PermissionRequest {
     pub description: String,
     /// Quem pede: motor, modelo e projeto.
     pub who: String,
+    /// Segundos até o pedido ser negado sem resposta (o prazo que decide de fato).
+    pub timeout_secs: u64,
 }
 
 /// Decisão do usuário sobre uma permissão.
@@ -846,15 +856,16 @@ pub struct MemoryGrantRequest {
     pub scopes: Vec<MemoryScope>,
     /// Por que o acesso foi pedido.
     pub reason: String,
+    /// Segundos até o pedido ser negado sem resposta (o prazo do corretor).
+    pub timeout_secs: u64,
 }
 
-/// Resposta a um pedido de memória (ou concessão espontânea).
+/// Resposta a um pedido de memória.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MemoryGrantAnswer {
-    /// Id do pedido; `None` quando o usuário libera sem ter sido perguntado
-    /// (vale para a próxima conversa).
-    pub request_id: Option<String>,
+    /// Id do pedido respondido.
+    pub request_id: String,
     /// Trechos liberados; vazio significa negado.
     pub scopes: Vec<MemoryScope>,
 }
@@ -1211,7 +1222,8 @@ pub trait Backend: Send + Sync + 'static {
     /// `limit` vazio vale 50; o máximo é 200.
     async fn audit_recent(&self, limit: Option<usize>) -> Result<Vec<AuditItem>, String>;
     /// As conversas guardadas, da mais recente para a mais antiga; com `project_id`, só as
-    /// daquele projeto. `limit` vazio vale 50; o máximo é 200.
+    /// daquele projeto. As cópias do Llama Chat (`llama-*`) não entram: `conversation_get` as lê.
+    /// `limit` vazio vale 50; o máximo é 200.
     async fn conversation_list(
         &self,
         limit: Option<usize>,

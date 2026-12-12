@@ -282,7 +282,7 @@ fn live_sink(
                     Vec::new()
                 };
                 let backend = backend.clone();
-                let request_id = Some(request.id.clone());
+                let request_id = request.id.clone();
                 tokio::spawn(async move {
                     let _ = backend
                         .memory_grant_answer(MemoryGrantAnswer { request_id, scopes })
@@ -1566,6 +1566,7 @@ async fn the_app_against_the_real_server() {
         claude_load_user_config: false,
         agent_permission_mode: crate::backend::PermissionMode::Ask,
         start_server: false,
+        personalize_chat: true,
     };
     backend
         .settings_save(settings)
@@ -1620,6 +1621,7 @@ fn permission(title: &str, command: &str) -> PermissionRequest {
         command: command.into(),
         description: String::new(),
         who: "opencode/modelo".into(),
+        timeout_secs: 120,
     }
 }
 

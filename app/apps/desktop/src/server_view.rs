@@ -122,7 +122,13 @@ pub struct HardwareView {
 #[serde(rename_all = "camelCase")]
 pub struct ServerModelView {
     pub id: String,
+    /// O nome do modelo em todas as telas: o nome curto do app, com o do manifesto só de reserva
+    /// e um sufixo curto da quantização quando dois modelos ficariam com o mesmo nome.
     pub name: String,
+    /// A quantização, como o manifesto a escreve ("UD-IQ3_XXS"), para o detalhe do modelo.
+    pub quantization: Option<String>,
+    /// O contexto máximo do manifesto ("512k"), para o detalhe do modelo.
+    pub max_context: Option<String>,
     pub active: bool,
     pub starting: bool,
     /// O edge admite carregar o modelo agora.
@@ -230,13 +236,12 @@ pub fn build(
     };
     let inference = inference.unwrap_or_default();
     let typed = EdgeStatus::from_json(status.clone()).ok();
-    let display = |id: &str| {
+    let manifest = |id: &str| {
         status["models"]
             .as_array()
             .and_then(|list| list.iter().find(|m| m["id"].as_str() == Some(id)))
             .and_then(|m| text(&m["display_name"]))
-            .or_else(|| names(id))
-            .unwrap_or_else(|| id.to_owned())
+            .map(|raw| ManifestName::parse(&raw))
     };
     let loaded_tier_of = |id: &str, entry: Option<&Value>| {
         entry.and_then(|e| text(&e["loaded_tier"])).or_else(|| {
@@ -246,14 +251,23 @@ pub fn build(
                 .map(str::to_owned)
         })
     };
-    let models: Vec<ServerModelView> = status["model_statuses"]
+    let mut models: Vec<ServerModelView> = status["model_statuses"]
         .as_array()
         .map(|list| {
             list.iter()
                 .filter_map(|m| {
                     let id = text(&m["id"])?;
+                    let parts = manifest(&id);
                     Some(ServerModelView {
-                        name: display(&id),
+                        // o nome do app também é cortado: o servidor manda o nome inteiro
+                        // ("Gemma 4 12B QAT | UD-Q4_K_XL | 256k context") e ele vencia o corte
+                        name: names(&id)
+                            .map(|n| short_name(&n))
+                            .filter(|n| !n.is_empty())
+                            .or_else(|| parts.as_ref().map(|p| p.title.clone()))
+                            .unwrap_or_else(|| id.clone()),
+                        quantization: parts.as_ref().and_then(|p| p.quantization.clone()),
+                        max_context: parts.and_then(|p| p.context),
                         active: m["active"].as_bool().unwrap_or(false),
                         starting: m["process_state"].as_str() == Some("starting"),
                         available: m["available"].as_bool().unwrap_or(false),
@@ -266,6 +280,18 @@ pub fn build(
                 .collect()
         })
         .unwrap_or_default();
+    let mut naming: Vec<Naming> = models
+        .iter()
+        .map(|m| Naming {
+            id: m.id.clone(),
+            name: m.name.clone(),
+            quantization: m.quantization.clone(),
+        })
+        .collect();
+    disambiguate(&mut naming);
+    for (model, named) in models.iter_mut().zip(naming) {
+        model.name = named.name;
+    }
     let active_model = text(&status["active_model"]);
     let gate = &status["gate"];
     let live = inference.live.first().map(|l| LiveView {
@@ -323,6 +349,112 @@ pub fn build(
             capacity_ok: status["capacity"]["available"].as_bool().unwrap_or(true),
             capacity_reason: text(&status["capacity"]["reason"]),
         }),
+    }
+}
+
+/// O `display_name` do manifesto ("Qwen 4 35B-A3B | UD-IQ3_XXS | 512k context") em partes.
+struct ManifestName {
+    title: String,
+    quantization: Option<String>,
+    context: Option<String>,
+}
+
+impl ManifestName {
+    fn parse(raw: &str) -> Self {
+        let mut parts = raw
+            .split(['|', '·'])
+            .map(str::trim)
+            .filter(|p| !p.is_empty());
+        let title = parts.next().unwrap_or_default().to_owned();
+        let (mut quantization, mut context) = (None, None);
+        for part in parts {
+            let lower = part.to_ascii_lowercase();
+            if let Some(size) = lower.strip_suffix("context") {
+                context = Some(size.trim().to_owned());
+            } else if quantization.is_none() {
+                quantization = Some(part.to_owned());
+            }
+        }
+        Self {
+            title,
+            quantization,
+            context,
+        }
+    }
+}
+
+/// "UD-IQ3_XXS" vira "IQ3", "Q4_K_M" vira "Q4": o sufixo curto que separa variantes.
+fn short_quantization(quantization: &str) -> String {
+    let trimmed = quantization.trim();
+    let base = match trimmed.get(..3) {
+        Some(head) if head.eq_ignore_ascii_case("ud-") => &trimmed[3..],
+        _ => trimmed,
+    };
+    base.split('_').next().unwrap_or(base).to_owned()
+}
+
+/// O nome curto de um modelo: o título do `display_name` do servidor ("Qwen 4 35B-A3B | UD-IQ3_XXS
+/// | 512k context" vira "Qwen 4 35B-A3B"). Um nome sem partes fica como está.
+pub fn short_name(display_name: &str) -> String {
+    ManifestName::parse(display_name).title
+}
+
+/// Os nomes de uma lista de modelos (`id`, `display_name`), na ordem dela: o nome curto, e dois com
+/// o mesmo nome ganham o sufixo da quantização, como nas telas do servidor. É o nome do menu de
+/// modelos; as telas do servidor chegam ao mesmo nome a partir dele.
+pub fn short_names(models: &[(&str, Option<&str>)]) -> Vec<String> {
+    let mut naming: Vec<Naming> = models
+        .iter()
+        .map(|&(id, display_name)| {
+            let parts = display_name
+                .map(str::trim)
+                .filter(|n| !n.is_empty())
+                .map(ManifestName::parse);
+            Naming {
+                id: id.to_owned(),
+                name: parts
+                    .as_ref()
+                    .map(|p| p.title.clone())
+                    .filter(|t| !t.is_empty())
+                    .unwrap_or_else(|| id.to_owned()),
+                quantization: parts.and_then(|p| p.quantization),
+            }
+        })
+        .collect();
+    disambiguate(&mut naming);
+    naming.into_iter().map(|n| n.name).collect()
+}
+
+/// O que o desempate dos nomes lê de cada modelo.
+struct Naming {
+    id: String,
+    name: String,
+    quantization: Option<String>,
+}
+
+/// Dois modelos com o mesmo nome ganham um sufixo curto ("Qwen 4 35B · IQ3"), o mesmo em todas
+/// as telas. Sem quantização no manifesto, o sufixo é o id.
+fn disambiguate(models: &mut [Naming]) {
+    let collides = |models: &[Naming], i: usize| {
+        models
+            .iter()
+            .enumerate()
+            .any(|(j, other)| j != i && other.name == models[i].name)
+    };
+    let duplicated: Vec<usize> = (0..models.len()).filter(|&i| collides(models, i)).collect();
+    for &i in &duplicated {
+        let suffix = models[i]
+            .quantization
+            .as_deref()
+            .map(short_quantization)
+            .unwrap_or_else(|| models[i].id.clone());
+        models[i].name = format!("{} · {suffix}", models[i].name);
+    }
+    // a mesma quantização curta em dois (IQ3_XXS e IQ3_M): o id desempata
+    for i in duplicated {
+        if collides(models, i) {
+            models[i].name = format!("{} · {}", models[i].name, models[i].id);
+        }
     }
 }
 
@@ -585,6 +717,7 @@ mod tests {
     #[test]
     fn the_ui_reads_every_memory_figure_by_the_name_it_is_sent() {
         let ui = [
+            include_str!("../ui/servidor-comum.js"),
             include_str!("../ui/servidor.js"),
             include_str!("../ui/servidor-pagina.js"),
             include_str!("../ui/bandeja.js"),
@@ -783,5 +916,97 @@ mod tests {
             build(None, None, None, &no_names).health.is_none(),
             "desligado não tem saúde"
         );
+    }
+
+    #[test]
+    fn the_app_name_wins_over_the_manifest_and_the_manifest_is_only_the_fallback() {
+        let status = json!({
+            "models": [
+                { "id": "a", "display_name": "Qwen 4 35B-A3B | UD-IQ3_XXS | 512k context" },
+                { "id": "b", "display_name": "Gemma 4 12B QAT | Q4_0 | 128k context" }
+            ],
+            "model_statuses": [{ "id": "a" }, { "id": "b" }]
+        });
+        let names = |id: &str| (id == "a").then(|| "Qwen 4 35B".to_owned());
+        let view = build(None, Some(&status), None, &names);
+        assert_eq!(view.models[0].name, "Qwen 4 35B", "o nome curto do app");
+        assert_eq!(
+            view.models[1].name, "Gemma 4 12B QAT",
+            "sem nome do app, só o título do manifesto, sem quantização nem contexto"
+        );
+        assert_eq!(view.models[0].quantization.as_deref(), Some("UD-IQ3_XXS"));
+        assert_eq!(view.models[0].max_context.as_deref(), Some("512k"));
+    }
+
+    #[test]
+    fn variants_with_the_same_name_get_a_short_suffix() {
+        let status = json!({
+            "models": [
+                { "id": "q-iq3", "display_name": "Qwen 4 35B-A3B | UD-IQ3_XXS | 512k context" },
+                { "id": "q-iq1", "display_name": "Qwen 4 35B-A3B | UD-IQ1_M | 1024k context" },
+                { "id": "g", "display_name": "Gemma 4 12B" }
+            ],
+            "model_statuses": [{ "id": "q-iq3" }, { "id": "q-iq1" }, { "id": "g" }]
+        });
+        let names = |id: &str| id.starts_with("q-").then(|| "Qwen 4 35B".to_owned());
+        let view = build(None, Some(&status), None, &names);
+        let shown: Vec<&str> = view.models.iter().map(|m| m.name.as_str()).collect();
+        assert_eq!(
+            shown,
+            ["Qwen 4 35B · IQ3", "Qwen 4 35B · IQ1", "Gemma 4 12B"]
+        );
+        assert_eq!(short_quantization("Q4_K_M"), "Q4");
+    }
+
+    /// O menu de modelos mostrava o nome inteiro do servidor (10/12): o nome curto é um só, no menu
+    /// e nas telas do servidor, também quando o app passa o nome inteiro.
+    #[test]
+    fn the_menu_and_the_server_views_share_the_short_name() {
+        let full = [
+            ("q-iq3", Some("Qwen 4 35B-A3B | UD-IQ3_XXS | 512k context")),
+            ("q-iq1", Some("Qwen 4 35B-A3B | UD-IQ1_M | 512k context")),
+            ("g", Some("Gemma 4 12B QAT | UD-Q4_K_XL | 256k context")),
+            ("u", Some("  ")),
+            ("sem-nome", None),
+        ];
+        let menu = short_names(&full);
+        assert_eq!(
+            menu,
+            [
+                "Qwen 4 35B-A3B · IQ3",
+                "Qwen 4 35B-A3B · IQ1",
+                "Gemma 4 12B QAT",
+                "u",
+                "sem-nome"
+            ]
+        );
+        assert_eq!(short_name("Gemma 4 12B QAT"), "Gemma 4 12B QAT");
+
+        // a tela do servidor com o nome do menu chega ao mesmo nome
+        let status = json!({
+            "models": [
+                { "id": "q-iq3", "display_name": full[0].1 },
+                { "id": "q-iq1", "display_name": full[1].1 },
+                { "id": "g", "display_name": full[2].1 }
+            ],
+            "model_statuses": [{ "id": "q-iq3" }, { "id": "q-iq1" }, { "id": "g" }]
+        });
+        let names = |id: &str| {
+            full.iter()
+                .position(|(known, _)| *known == id)
+                .map(|i| menu[i].clone())
+        };
+        let view = build(None, Some(&status), None, &names);
+        let shown: Vec<&str> = view.models.iter().map(|m| m.name.as_str()).collect();
+        assert_eq!(shown, menu[..3]);
+        // e com o nome inteiro do servidor no lugar do nome do app, também
+        let raw = |id: &str| {
+            full.iter()
+                .find(|(known, _)| *known == id)
+                .and_then(|(_, n)| n.map(str::to_owned))
+        };
+        let view = build(None, Some(&status), None, &raw);
+        let shown: Vec<&str> = view.models.iter().map(|m| m.name.as_str()).collect();
+        assert_eq!(shown, menu[..3]);
     }
 }

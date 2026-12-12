@@ -11,6 +11,7 @@ A documentação em dois grupos: a **atual**, que descreve o app como ele é, e 
 | [`CONTRATO-PERFIS.md`](CONTRATO-PERFIS.md) | O contrato com o servidor: perfis de modelo, contexto adaptável e amostragem |
 | [`GUIA.md`](GUIA.md) | Uso e solução de problemas |
 | [`INSTALACAO.md`](INSTALACAO.md) | Instalar, atualizar, voltar à versão anterior e gerar o instalador |
+| [`TESTE-ANTES-DO-LANCAMENTO.md`](TESTE-ANTES-DO-LANCAMENTO.md) | O teste do dono antes de cada tag: o app à mão e o teste ao vivo pelo edge, com o servidor e a GPU |
 | [`../design/ahri/README.md`](../design/ahri/README.md) | A interface Ahri: as decisões aprovadas e cada refino com a captura |
 
 ## Histórico
@@ -28,4 +29,8 @@ Em [`historico/`](historico/), em ordem de data. Descrevem o app e o elenco de m
 | [`RESULTADOS-LLAMA-CHAT-20261205.md`](historico/RESULTADOS-LLAMA-CHAT-20261205.md) | QA de usabilidade do Llama Chat (05/12) |
 | [`RESULTADOS-UX-20261206.md`](historico/RESULTADOS-UX-20261206.md) | Revisão funcional e de UX (06/12) |
 | [`RESULTADOS-TIPOGRAFIA-20261207.md`](historico/RESULTADOS-TIPOGRAFIA-20261207.md) | Hierarquia visual e Markdown nas respostas do agente (07/12) |
+| [`RESULTADOS-CONFIGURACOES-20261210.md`](historico/RESULTADOS-CONFIGURACOES-20261210.md) | As configurações reorganizadas, com nota por ponto (10/12) |
+| [`RESULTADOS-CHAT-AGENTE-20261210.md`](historico/RESULTADOS-CHAT-AGENTE-20261210.md) | O chat, o agente e as barras laterais (10/12) |
+| [`RESULTADOS-RESTO-20261210.md`](historico/RESULTADOS-RESTO-20261210.md) | O servidor, a bandeja, a conversa e os menus (10/12) |
+| [`RESULTADOS-LANCAMENTO-20261210.md`](historico/RESULTADOS-LANCAMENTO-20261210.md) | A verificação de lançamento e a estabilização da 1.2.0, com a validação no app nativo (10/12) |
 

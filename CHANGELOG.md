@@ -7,6 +7,12 @@ Each part keeps its own changelog, with its own versions and tags:
 
 This file records what changes the repository as a whole.
 
+## 2026-12-12: the app 1.2.0 and a drawn architecture
+
+- The app 1.2.0 ([changelog](app/CHANGELOG.md)), with the README screenshots taken again from its demo build: the cover, the chat, the agent's model menu, the server page, the tray window, the memory access history and the diagnostics.
+- The architecture diagram is now an SVG in a light and a dark version, drawn by [`docs/images/architecture.py`](docs/images/architecture.py). It replaces the Mermaid chart and the text diagram in both READMEs.
+- The server builds with Go 1.26.12, for three `net/http` advisories ([server changelog](server/CHANGELOG.md)).
+
 ## 2026-12-09: the launch
 
 - Guides for someone new to the project, in English and Portuguese: [install](docs/guide/INSTALL.md) the server and the app, [use](docs/guide/USE.md) them, and [troubleshoot](docs/guide/TROUBLESHOOTING.md). The server's first installation is scripted end to end, downloads included (`Get-V2Prerequisites.ps1`).

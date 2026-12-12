@@ -148,7 +148,7 @@ function renderEffortMenu(model, prefs, key) {
   if (profile.thinkingToggle) {
     const toggle = menuOption({
       label: "Raciocínio: " + (on ? "ligado" : "desligado"), checked: false,
-      hint: on ? "Toque para desligar." : "Toque para ligar.",
+      hint: on ? "Clique para desligar." : "Clique para ligar.",
       onPick: () => { savePref(model, key, { thinking: on ? "off" : "on" }); closeComposerMenu("#effort-menu", "#model-effort"); }
     });
     toggle.setAttribute("role", "menuitem"); toggle.classList.add("composer-menu__group-start");
@@ -190,14 +190,14 @@ function fillEditor() {
   if (!card) return;
   const { profile } = model;
   const context = pf("context");
-  context.replaceChildren(option("", "Padrão (automático)"), option("auto", "Automático (até " + tierLabel(profile, profile.autoCeiling) + ")"),
+  context.replaceChildren(option("", "Automático (até " + tierLabel(profile, profile.autoCeiling) + ")"),
     ...profile.tiers.map(tier => {
       const blocked = !tier.admissible && !tier.experimental;
       const item = option(tier.name, tier.label + (tier.experimental ? " (experimental, lento)" : "") + (blocked ? " (só no modo dedicado)" : ""));
       item.disabled = blocked; return item;
     }));
   if (profile.fixed) { context.replaceChildren(option("", "Janela fixa")); context.disabled = true; }
-  context.value = prefs.context || "";
+  context.value = prefs.context === "auto" ? "" : prefs.context || "";
   const thinking = pf("thinking");
   thinking.disabled = !profile.thinkingToggle; thinking.value = prefs.thinking || "";
   const effortSelect = pf("effort");

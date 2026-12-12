@@ -209,7 +209,9 @@ mod tests {
             ("qwen36-35b-a3b-huge-256k", Role::Chat),
             // e os aposentados em 09/12
             ("gemma4-12b-coding-monkey-q4km", Role::Chat),
-            ("gemma4-12b-uncensored-q4km-256k", Role::Chat),
+            // o Uncensored do elenco: chat e agente a pedido do dono (10/12); o agente só o usa com as
+            // ferramentas ligadas no servidor
+            ("gemma4-12b-uncensored-q4km-256k", Role::Both),
             ("modelo-novo-sem-regra", Role::Chat),
         ] {
             assert_eq!(c.role_of(id), role, "{id}");
@@ -229,6 +231,8 @@ mod tests {
             assert_eq!(c.role_of(id), Role::Chat, "{id}");
         }
         let pos = |p: &str| c.rules().iter().position(|r| r.pattern == p).unwrap();
+        // a exceção do Uncensored do elenco vem antes da regra geral, e só casa com ele
+        assert!(pos("gemma4-12b-uncensored-q4km") < pos("uncensored"));
         for broad in ["gptoss", "gpt-oss", "qwen4", "gemma4-12b-qat"] {
             assert!(
                 pos("hauhaucs") < pos(broad) && pos("uncensored") < pos(broad),

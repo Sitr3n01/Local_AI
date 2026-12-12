@@ -40,11 +40,21 @@ pub async fn models_list(backend: State<'_, SharedBackend>) -> Result<Vec<ModelI
 /// Envia uma mensagem; os eventos da rodada chegam por `on_event`.
 #[tauri::command]
 pub async fn chat_send(
+    app: AppHandle,
     backend: State<'_, SharedBackend>,
     req: ChatRequest,
     on_event: Channel<ChatEvent>,
 ) -> Result<(), String> {
-    let sink: EventSink = Arc::new(move |event| on_event.send(event).map_err(|e| e.to_string()));
+    let sink: EventSink = Arc::new(move |event| {
+        // Pedido que espera o dono: com a janela na bandeja, ele precisa ser avisado.
+        if matches!(
+            event,
+            ChatEvent::PermissionRequest(_) | ChatEvent::MemoryGrantRequest(_)
+        ) {
+            crate::tray::request_attention(&app);
+        }
+        on_event.send(event).map_err(|e| e.to_string())
+    });
     backend.chat_send(req, sink).await
 }
 

@@ -9,8 +9,11 @@ export function readSettings() {
   settings.loadConfig();
 }
 
+// Grava sempre, mesmo igual ao que está na memória: sem a chave gravada, o b12973 desliga o envio
+// com Enter ao iniciar numa página estreita (o Llama Chat carregado escondido), e um aviso do app
+// que chegasse antes disso não gravaria nada. Com a chave gravada, essa regra não vale mais.
 export function setSendOnEnter(enabled) {
-  if (settings.config.sendOnEnter !== enabled) settings.updateMultipleConfig({ sendOnEnter: enabled });
+  settings.updateMultipleConfig({ sendOnEnter: enabled });
 }
 
 export async function readModel() {

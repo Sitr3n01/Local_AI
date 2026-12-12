@@ -33,8 +33,8 @@ Medido nas mesmas noites, mas fora do deploy (o MTP do Qwen 4, o teto real de VR
 
 | Número | Data | Fonte |
 |---|---|---|
-| Servidor: 911 testes e subtestes Go no Windows, o detector de corrida no Linux, onze suítes de autoteste em PowerShell (no pwsh e no Windows PowerShell 5.1) e sete autotestes em Python | 09/12/2026 | [server-ci](../.github/workflows/server-ci.yml) |
-| App: 569 testes, inclusive os de motores e de modos de permissão contra o `mock-llm` com os motores presos instalados; `clippy -D warnings`, `rustfmt`, `cargo-deny` | 09/12/2026 | [app-ci](../.github/workflows/app-ci.yml) |
+| Servidor: 915 testes e subtestes Go no Windows, o detector de corrida no Linux, onze suítes de autoteste em PowerShell (no pwsh e no Windows PowerShell 5.1) e sete autotestes em Python | 12/12/2026 | [server-ci](../.github/workflows/server-ci.yml) |
+| App: 592 testes, inclusive os de motores e de modos de permissão contra o `mock-llm` com os motores presos instalados; `clippy -D warnings`, `rustfmt`, `cargo-deny` | 12/12/2026 | [app-ci](../.github/workflows/app-ci.yml) |
 
 ## Elencos anteriores (aposentados)
 

@@ -100,7 +100,8 @@ impl Inner {
     }
 
     fn build_view(&self, fetched: &Fetched) -> ServerView {
-        let names = |id: &str| self.model_info(id).and_then(|m| m.display_name);
+        // o nome do menu de modelos: as telas do servidor mostram o mesmo
+        let names = |id: &str| self.model_name(id);
         let mut view = server_view::build(
             fetched.snapshot.as_ref(),
             fetched.status.as_ref(),
