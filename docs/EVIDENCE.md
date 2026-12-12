@@ -33,8 +33,8 @@ Measured on the same nights but not deployed (Qwen 4 MTP, the adapter's real VRA
 
 | Figure | Date | Source |
 |---|---|---|
-| Server: 911 Go tests and subtests on Windows, the race detector on Linux, eleven PowerShell self-test suites (under pwsh and Windows PowerShell 5.1) and seven Python self-tests | 2026-12-09 | [server-ci](../.github/workflows/server-ci.yml) |
-| App: 569 tests, including the engine and permission-mode tests against `mock-llm` with the pinned engines installed; `clippy -D warnings`, `rustfmt`, `cargo-deny` | 2026-12-09 | [app-ci](../.github/workflows/app-ci.yml) |
+| Server: 915 Go tests and subtests on Windows, the race detector on Linux, eleven PowerShell self-test suites (under pwsh and Windows PowerShell 5.1) and seven Python self-tests | 2026-12-12 | [server-ci](../.github/workflows/server-ci.yml) |
+| App: 592 tests, including the engine and permission-mode tests against `mock-llm` with the pinned engines installed; `clippy -D warnings`, `rustfmt`, `cargo-deny` | 2026-12-12 | [app-ci](../.github/workflows/app-ci.yml) |
 
 ## Earlier rosters (retired)
 

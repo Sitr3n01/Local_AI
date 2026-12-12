@@ -19,7 +19,7 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%2011%20%7C%20AMD%20ROCm-0078D6?logo=windows)](#hardware-baseline)
 
 <p align="center">
-  <img src="docs/images/hero.png" width="880" alt="Local AI in agent mode, dark theme: the agent asks for permission to run cargo test --workspace, with Deny, Allow for this session and Allow once on the composer, and the server panel on the right shows the loaded model, VRAM, RAM, commit, GPU, CPU, speed, temperature, power, shared memory and disk, and a model refused for lack of physical RAM">
+  <img src="docs/images/hero.png" width="880" alt="Local AI in agent mode, dark theme: the agent asks for permission to run cargo test --workspace, with Deny, Allow for this session and Allow once on the composer, and the server panel on the right shows the loaded model, VRAM, physical RAM, virtual memory, GPU, CPU, speed, temperature, power, shared memory and disk, and a model refused for lack of physical RAM">
   <br>
   <sub>Agent mode, dark theme: the agent asks before it runs a command, and the server panel shows what the local model is using. Demo data; the UI is in Portuguese.</sub>
 </p>
@@ -48,18 +48,14 @@ Two parts in one repository, built to work together:
 | **Server** | A Go control plane in front of `llama.cpp`: authentication, validation, admission by RAM, commit and VRAM, a FIFO queue, protocol adaptation (OpenAI Chat, Responses and Anthropic Messages), supervision and a browser monitor. Only an inference and admission plane: no conversation history, no prompt store, no path to any cloud provider. | [`server/`](server/) |
 | **App** | A Rust desktop app (Tauri 2): chat through Llama Chat, coding agents (OpenCode, Claude Agent, Codex) over the Agent Client Protocol, a personal memory in SQLite that agents read only with your consent, and the only tray, which loads models and starts or stops the server. | [`app/`](app/) |
 
-```
-┌──────────────────────── Local AI app (Rust, Tauri 2) ────────────────────────┐
-│  Chat (Llama Chat)  │  Agent (ACP: OpenCode, Claude Agent, Codex)  │  Tray    │
-│  one GPU slot, FIFO │  permissions that fail closed                │  panel   │
-│  memory: SQLite + FTS5 + audit ◄── a grant per read, over a named pipe       │
-└──────────────────────────────────────┬───────────────────────────────────────┘
-                                       │ 127.0.0.1 only
-┌──────────────────────── server (Go) ─▼───────────────────────────────────────┐
-│ cia-edge :18090 data / :18091 control → llama-swap → llama-server (ROCm)     │
-│ cia-supervisor · cia-monitor :18095 · cia-mcp · cia-mcp-inference · cia-tray │
-└──────────────────────────────────────────────────────────────────────────────┘
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.svg">
+    <img src="docs/images/architecture-light.svg" alt="Architecture. Inside the Local AI app, which gives chat and agent one GPU slot in arrival order: the tray and server panel, Llama Chat, the agents over ACP (OpenCode, Claude Agent, Codex) and the personal memory in SQLite with FTS5 and an audit log. The app and other clients (Codex, OpenCode, Claude Local, a cloud agent with cia-mcp-inference) reach the server only on 127.0.0.1: chat, agents and clients call cia-edge on port 18090, which hands requests to llama-swap on 19292 and llama-server on ROCm. The tray loads, swaps and unloads models through cia-edge's control port 18091 and admin pipe, and reads cia-monitor on 18095; cia-mcp and cia-monitor use the same control port. Agents reach the memory only through central-mcp, a read-only bridge started over MCP stdio that asks you on every read over a named pipe. Models come from Unsloth through a promotion gate, and llama-server loads only qualified GGUF weights. cia-supervisor contains the services and restarts them with backoff; keys stay in Windows Credential Manager.">
+  </picture>
+  <br>
+  <sub>Every hop stays on loopback, and chat and agent take turns on one GPU slot. Drawn by <a href="docs/images/architecture.py"><code>architecture.py</code></a>, in a light and a dark version.</sub>
+</p>
 
 > **Names.** The project is *Local AI*. Until 2026-12-08 the server was *Local AI Provider* and the app *IA_SH_2*, each in its own repository. Every server executable carries the `cia-` prefix, from the install root `C:\IA` (*IA* is Portuguese for *AI*). No relation to the agency.
 
@@ -75,7 +71,7 @@ Measured on the [hardware below](#hardware-baseline). Every row links to the ver
 | Decode | One runtime for the three models: **65.5 tok/s** for Gemma and **80.6 tok/s** for gpt-oss at 16k occupancy; **35 tok/s** (UD-IQ1_M) and **28 tok/s** (UD-IQ3_XXS) for Qwen 4 at 32k and 128k, with part of the experts on the CPU | [Model promotion](server/docs/MODEL_PROMOTION.md#roster-changes-from-the-night-of-2026-12-09) |
 | Contracts | Tools **9/9** for Gemma and each Qwen 4 file and **8/9** for gpt-oss (its one miss comes from the GGUF template and disappears through the edge); image input and JSON schema output pass on all three | [Model promotion](server/docs/MODEL_PROMOTION.md#roster-changes-from-the-night-of-2026-12-09) |
 | Edge overhead | p95 of **18.2 ms** over 30 short, warm request pairs, against a 50 ms gate; throughput difference −0.085%, within noise | [Readiness review](server/docs/history/reports/2026-10-01-deploy-readiness.md#evidence-completed-in-this-review) |
-| Tests (2026-12-09) | Server: **911** Go tests and subtests on Windows, the race detector on Linux, the PowerShell self-tests under pwsh and Windows PowerShell 5.1. App: **569** tests, the engine and permission tests included, run against `mock-llm` with the pinned engines installed; `clippy -D warnings`, `rustfmt`, `cargo-deny` | [server-ci](.github/workflows/server-ci.yml) · [app-ci](.github/workflows/app-ci.yml) |
+| Tests (2026-12-12) | Server: **915** Go tests and subtests on Windows, the race detector on Linux, the PowerShell self-tests under pwsh and Windows PowerShell 5.1. App: **592** tests, the engine and permission tests included, run against `mock-llm` with the pinned engines installed; `clippy -D warnings`, `rustfmt`, `cargo-deny` | [server-ci](.github/workflows/server-ci.yml) · [app-ci](.github/workflows/app-ci.yml) |
 | Earlier rosters (retired) | Qwen3.6 35B-A3B: **120/120** recall to 240k tokens at 50.4 and 32.9 tok/s; Codex fixing a failing Go test in **114 s** on the October profile; 27 and 28 protocol contract checks; reproducible edge builds | [Evidence index](docs/EVIDENCE.md#earlier-rosters-retired) |
 
 ## The server
@@ -100,26 +96,7 @@ The deliberate scope limit is the point: this is an **inference and admission-co
 
 ### Architecture
 
-```mermaid
-flowchart LR
-    C["Codex profile"] --> E
-    O["OpenCode provider"] --> E
-    K["Claude Local<br/>Claude Desktop, 3P"] --> E
-    D["Cloud agent +<br/>cia-mcp-inference"] --> E
-    APP["Local AI app<br/>chat and agents"] --> E
-    E["cia-edge<br/>data :18090"] --> S
-    S["llama-swap :19292"] --> L["llama-server<br/>ROCm"]
-    L --> G["Qualified GGUF"]
-    T["Local AI app<br/>tray, server panel"] --> P
-    W["cia-monitor<br/>browser monitor"] --> P
-    M["cia-mcp<br/>read-only"] --> P
-    A["cia-mcp-admin<br/>opt-in, unregistered"] -.-> P
-    P["cia-edge<br/>control :18091"]
-    U["Unsloth<br/>train / export"] --> Q["Promotion gate"]
-    Q --> G
-```
-
-Ports are the canary deployment's; the final deployment uses `8090`, `8091` and `9292`. Requests enter on loopback only. The edge strips the client's `Authorization` header, validates the payload against a route-specific contract, injects a *separate* router credential, and streams upstream bytes back incrementally with cancellation propagation. An unknown route, unknown model, unsupported encoding, or malformed tool shape **fails closed**: there is no second opinion to fall back to.
+The [diagram above](#what-it-is) draws the whole path. Ports are the canary deployment's; the final deployment uses `8090`, `8091` and `9292`. Requests enter on loopback only. The edge strips the client's `Authorization` header, validates the payload against a route-specific contract, injects a *separate* router credential, and streams upstream bytes back incrementally with cancellation propagation. An unknown route, unknown model, unsupported encoding, or malformed tool shape **fails closed**: there is no second opinion to fall back to.
 
 Full detail: [Architecture](server/docs/ARCHITECTURE.md) · [Threat model](server/docs/THREAT_MODEL.md) · [Runbook](server/docs/RUNBOOK.md) · [Tuning](server/docs/TUNING.md) · [ADRs](server/docs/adr/README.md)
 
@@ -191,19 +168,27 @@ candidate ──▶ qualified ──▶ enabled ──▶ retired
 
 <table>
   <tr>
-    <td width="50%"><img src="app/docs/images/chat-llama-light.png" alt="Chat mode: Llama Chat inside the app, with a question, the collapsed reasoning and the answer"></td>
-    <td width="50%"><img src="app/docs/images/server-panel-light.png" alt="The server panel: idle state, the loaded model and context, VRAM, RAM, commit, GPU, speed, power, temperature, CPU, disk and shared memory"></td>
+    <td width="50%"><img src="app/docs/images/chat-llama-light.png" alt="Chat mode: Llama Chat inside the app answers how to run a minimal HTTP server in Go that accepts only local connections, with the collapsed reasoning, inline code and a Go code block"></td>
+    <td width="50%"><img src="app/docs/images/agent-engines-light.png" alt="Agent mode: the model menu with the Engine submenu open, OpenCode selected, Claude Agent and Codex marked as not installed with a pointer to Models and agents, and the model, context and effort below"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Chat: Llama Chat inside the app, here against the test mock.</sub></td>
-    <td align="center"><sub>The server panel: resources, sensors and models.</sub></td>
+    <td align="center"><sub>Chat: Llama Chat inside the app, here against the test mock with a sample answer.</sub></td>
+    <td align="center"><sub>Agent: engine, model, context and effort in one menu. A missing engine says where to fix it.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="app/docs/images/settings-memory-light.png" alt="Settings, Memory: what agents may read (about you, projects, saved memories), all off, and the saved memories"></td>
-    <td width="50%"><img src="app/docs/images/settings-diagnostics-light.png" alt="Settings, Models and agents: the diagnostics list, seven of nine checks ready, the two missing ones with a copy-command and a choose-folder button"></td>
+    <td width="50%"><img src="app/docs/images/server-page-light.png" alt="The server page: ready, the loaded model and context tier, cards for VRAM, physical RAM, virtual memory and GPU, then speed, context, power, temperature, CPU, disk and shared memory"></td>
+    <td width="50%"><img src="app/docs/images/tray-light.png" alt="The tray window: ready, the loaded model with its context tier, a second model refused for lack of physical RAM (2.4 GiB short), the Unload button, the machine's VRAM, RAM and virtual memory, and Open app, Panel and Stop"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Memory: agents read nothing until you allow it, and every read is logged.</sub></td>
+    <td align="center"><sub>The server page: what the local model is using. It only reads.</sub></td>
+    <td align="center"><sub>The tray: load, swap and unload models, start and stop the server.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="app/docs/images/settings-memory-light.png" alt="Settings, Memory: the access history, with a read allowed once, a denied read, a read allowed for the session and a read denied because nobody answered, each with the tool, the agent and the time"></td>
+    <td width="50%"><img src="app/docs/images/settings-diagnostics-light.png" alt="Settings, Models and agents: the diagnostics list, seven of eight checks ready and the agent engines missing, with an Install button"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Memory: every read an agent asks for is logged. No answer means deny.</sub></td>
     <td align="center"><sub>Diagnostics: each missing piece comes with its fix.</sub></td>
   </tr>
 </table>
@@ -228,7 +213,7 @@ The app talks to the server and keeps four promises:
 | **"Doesn't fit right now"** | When the server refuses a model for lack of VRAM, RAM or commit, the refusal shows up in the answer with the server's numbers and a one-click retry at a context size that fits. |
 | **Server panel** | A side panel and a full page: speed, context ring, GPU, VRAM, RAM, temperature and power. The side panel's eject button takes the loaded model out of memory. |
 | **Tray** | The app lives in the Windows tray, can start with Windows, and has a small window to load, swap and unload models and to start or stop the server. |
-| **Diagnostics** | Nine checks (server, scheduled tasks, monitor, keys, Node, OpenCode, adapters, memory bridge, work folder), each with its fix. |
+| **Diagnostics** | Eight checks (server, scheduled tasks, monitor, keys, Node, the agent engines, memory bridge, work folder), each with its fix. |
 
 ### How it works
 
@@ -410,7 +395,7 @@ Server releases are tagged `server-v*` and carry the Windows binaries, an SBOM a
 
 | App version | Date | What changed |
 |---|---|---|
-| [1.2.0](https://github.com/Sitr3n01/Local_AI/releases/tag/app-v1.2.0) | Dec 10, 2026 | Fixes and tidying from the first real use. Photos in Llama Chat stop counting as millions of tokens, Llama Chat settings save as you type, and the settings are six pages (Preferências is now Geral). The agent marks models without server tools, the model menu uses short names, and the server panel and tray are clearer. The installer ships the third-party licenses. |
+| [1.2.0](https://github.com/Sitr3n01/Local_AI/releases/tag/app-v1.2.0) | Dec 12, 2026 | Fixes and tidying from the first real use. Photos in Llama Chat stop counting as millions of tokens, Llama Chat settings save as you type, and the settings are six pages (Preferências is now Geral). The agent marks models without server tools, the model menu uses short names, and the server panel and tray are clearer. The installer ships the third-party licenses. |
 | [1.1.2](https://github.com/Sitr3n01/Local_AI/releases/tag/app-v1.1.2) | Dec 10, 2026 | Fixes from the first real use: the chat scrolls again, Llama Chat no longer falls back to the custom interface by itself, the token badges stop copying on click and use one number format, web search is off by default. New: an eject button in the server panel and the theme button in Llama Chat's sidebar. |
 | [1.1.1](https://github.com/Sitr3n01/Local_AI/releases/tag/app-v1.1.1) | Dec 10, 2026 | The agent engines updated: OpenCode 1.19.6, the Claude adapter 0.115.0 and the Codex adapter 2.13.0. The diagnostic offers **Instalar** to anyone on the 1.1.0 engines, and it now checks the version of the OpenCode in the app's folder too. |
 | [1.1.0](https://github.com/Sitr3n01/Local_AI/releases/tag/app-v1.1.0) | Dec 9, 2026 | The launch: the agent engines install from the app, no setup reminders on the home screen, Hermes removed, `local-ai.exe` with an uninstaller that turns off the Windows startup entry, loopback-only server clients, and the app now lives in this repository. |

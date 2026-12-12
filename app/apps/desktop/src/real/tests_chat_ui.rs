@@ -933,6 +933,25 @@ async fn chat_ui_preview() {
         completion_tokens: 9,
     });
     h.mock.set_token_delay(Duration::from_millis(120));
+    // IA_SH_CHAT_PREVIEW_RESPOSTA=<arquivo>: a resposta vem do arquivo (Markdown, UTF-8), em pedaços de
+    // poucas palavras, para as capturas do README mostrarem uma resposta de exemplo
+    if let Some(path) = std::env::var_os("IA_SH_CHAT_PREVIEW_RESPOSTA") {
+        let text = std::fs::read_to_string(&path).expect("arquivo da resposta");
+        let content: Vec<String> = text
+            .split_inclusive(' ')
+            .collect::<Vec<_>>()
+            .chunks(3)
+            .map(|piece| piece.concat())
+            .collect();
+        let completion_tokens = u32::try_from(content.len() * 3).unwrap_or(u32::MAX);
+        h.mock.set_chat_script(ChatScript {
+            reasoning: vec!["Pensando no ".into(), "pedido…".into()],
+            content,
+            prompt_tokens: 48,
+            completion_tokens,
+        });
+        h.mock.set_token_delay(Duration::from_millis(15));
+    }
     // IA_SH_CHAT_PREVIEW_CARGA=1: o servidor fica "carregando o modelo", para ver a linha de estado
     if std::env::var_os("IA_SH_CHAT_PREVIEW_CARGA").is_some() {
         let env = &h.backend.inner().env;

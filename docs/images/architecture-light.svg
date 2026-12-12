@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="780" viewBox="0 0 1220 780" role="img" aria-labelledby="title desc">
+<title id="title">Local AI architecture</title>
+<desc id="desc">The app (tray, chat, agents and personal memory) and other clients reach the server only on 127.0.0.1: cia-edge on :18090 hands requests to llama-swap and llama-server on ROCm; the tray and cia-mcp use the control port and the admin pipe; agents read memory through central-mcp, which asks on every read; models reach llama-server only through the promotion gate.</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#59636e"/></marker>
+</defs>
+<rect x="0.5" y="0.5" width="1219" height="779" rx="14" fill="#ffffff" stroke="#d0d7de"/>
+<g font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace">
+<rect x="30" y="150" width="290" height="600" rx="10" fill="rgba(130,80,223,0.06)" stroke="#8250df" stroke-width="1.5"/>
+<text x="175.0" y="174" text-anchor="middle" font-size="14" fill="#8250df">Local AI app · one GPU slot, FIFO</text>
+<rect x="590" y="150" width="600" height="450" rx="10" fill="rgba(14,138,131,0.06)" stroke="#0e8a83" stroke-width="1.5"/>
+<text x="890.0" y="174" text-anchor="middle" font-size="14" fill="#0e8a83">server · 127.0.0.1 only</text>
+<text x="890.0" y="566" text-anchor="middle" font-size="12" fill="#59636e">cia-supervisor: Job Object containment, restart backoff</text>
+<text x="890.0" y="584" text-anchor="middle" font-size="12" fill="#59636e">keys in Windows Credential Manager, never in files or logs</text>
+<polyline points="290,224 334,224 334,122 1030,122 1030,186" fill="none" stroke="#59636e" stroke-width="1.5" marker-end="url(#arrow)"/>
+<polyline points="290,254 352,254 352,334 615,334" fill="none" stroke="#59636e" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#arrow)"/>
+<polyline points="290,368 570,368 570,440 615,440" fill="none" stroke="#59636e" stroke-width="1.5" marker-end="url(#arrow)"/>
+<polyline points="560,462 615,462" fill="none" stroke="#59636e" stroke-width="1.5" marker-end="url(#arrow)"/>
+<polyline points="290,492 362,492 362,572 580,572 580,482 615,482" fill="none" stroke="#59636e" stroke-width="1.5" marker-end="url(#arrow)"/>
+<polyline points="290,530 340,530 340,668 615,668" fill="none" stroke="#59636e" stroke-width="1.5" marker-end="url(#arrow)"/>
+<polyline points="615,700 290,700" fill="none" stroke="#59636e" stroke-width="1.5" marker-end="url(#arrow)"/>
+<polyline points="795,230 860,230" fill="none" stroke="#59636e" stroke-width="1.5" marker-end="url(#arrow)"/>
+<polyline points="795,334 818,334 818,252 860,252" fill="none" stroke="#59636e" stroke-width="1.5" marker-end="url(#arrow)"/>
+<polyline points="795,458 835,458" fill="none" stroke="#59636e" stroke-width="1.5" marker-end="url(#arrow)"/>
+<polyline points="985,458 1015,458" fill="none" stroke="#59636e" stroke-width="1.5" marker-end="url(#arrow)"/>
+<polyline points="560,68 760,68" fill="none" stroke="#59636e" stroke-width="1.5" marker-end="url(#arrow)"/>
+<polyline points="930,68 1010,68" fill="none" stroke="#59636e" stroke-width="1.5" marker-end="url(#arrow)"/>
+<polyline points="1090,94 1090,420" fill="none" stroke="#59636e" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="60" y="200" width="230" height="76" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.5"/>
+<text x="175.0" y="233.5" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">Tray and server panel</text>
+<text x="175.0" y="252.5" text-anchor="middle" font-size="13" fill="#59636e">load models, start the server</text>
+<rect x="60" y="330" width="230" height="76" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.5"/>
+<text x="175.0" y="363.5" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">Chat</text>
+<text x="175.0" y="382.5" text-anchor="middle" font-size="13" fill="#59636e">Llama Chat</text>
+<rect x="60" y="460" width="230" height="96" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.5"/>
+<text x="175.0" y="494.0" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">Agents over ACP</text>
+<text x="175.0" y="513.0" text-anchor="middle" font-size="13" fill="#59636e">OpenCode · Claude Agent</text>
+<text x="175.0" y="532.0" text-anchor="middle" font-size="13" fill="#59636e">Codex</text>
+<rect x="60" y="640" width="230" height="90" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.5"/>
+<text x="175.0" y="680.5" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">Personal memory</text>
+<text x="175.0" y="699.5" text-anchor="middle" font-size="13" fill="#59636e">SQLite + FTS5 + audit</text>
+<rect x="370" y="392" width="190" height="156" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.5"/>
+<text x="465.0" y="437.0" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">Other clients</text>
+<text x="465.0" y="456.0" text-anchor="middle" font-size="13" fill="#59636e">Codex · OpenCode</text>
+<text x="465.0" y="475.0" text-anchor="middle" font-size="13" fill="#59636e">Claude Local</text>
+<text x="465.0" y="494.0" text-anchor="middle" font-size="13" fill="#59636e">cloud agent +</text>
+<text x="465.0" y="513.0" text-anchor="middle" font-size="13" fill="#59636e">cia-mcp-inference</text>
+<rect x="615" y="196" width="180" height="68" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.5"/>
+<text x="705.0" y="225.5" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">cia-mcp</text>
+<text x="705.0" y="244.5" text-anchor="middle" font-size="13" fill="#59636e">read-only</text>
+<rect x="860" y="186" width="200" height="88" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.5"/>
+<text x="960.0" y="216.0" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">cia-edge</text>
+<text x="960.0" y="235.0" text-anchor="middle" font-size="13" fill="#59636e">control :18091</text>
+<text x="960.0" y="254.0" text-anchor="middle" font-size="13" fill="#59636e">+ admin pipe</text>
+<rect x="615" y="300" width="180" height="68" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.5"/>
+<text x="705.0" y="329.5" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">cia-monitor</text>
+<text x="705.0" y="348.5" text-anchor="middle" font-size="13" fill="#59636e">:18095</text>
+<rect x="615" y="420" width="180" height="76" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.5"/>
+<text x="705.0" y="453.5" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">cia-edge</text>
+<text x="705.0" y="472.5" text-anchor="middle" font-size="13" fill="#59636e">data :18090</text>
+<rect x="835" y="420" width="150" height="76" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.5"/>
+<text x="910.0" y="453.5" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">llama-swap</text>
+<text x="910.0" y="472.5" text-anchor="middle" font-size="13" fill="#59636e">:19292</text>
+<rect x="1015" y="420" width="150" height="76" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.5"/>
+<text x="1090.0" y="453.5" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">llama-server</text>
+<text x="1090.0" y="472.5" text-anchor="middle" font-size="13" fill="#59636e">ROCm</text>
+<rect x="615" y="642" width="200" height="76" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.5"/>
+<text x="715.0" y="675.5" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">central-mcp</text>
+<text x="715.0" y="694.5" text-anchor="middle" font-size="13" fill="#59636e">read-only bridge</text>
+<rect x="370" y="34" width="190" height="68" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.5"/>
+<text x="465.0" y="63.5" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">Unsloth</text>
+<text x="465.0" y="82.5" text-anchor="middle" font-size="13" fill="#59636e">train / export</text>
+<rect x="760" y="42" width="170" height="52" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.5"/>
+<text x="845.0" y="73.0" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">Promotion gate</text>
+<rect x="1010" y="42" width="160" height="52" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.5"/>
+<text x="1090.0" y="73.0" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">Qualified GGUF</text>
+<rect x="497.0" y="111" width="176" height="22" rx="11" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="585" y="126.5" text-anchor="middle" font-size="12.5" fill="#1f2328">load · swap · unload</text>
+<rect x="452.0" y="323" width="56" height="22" rx="11" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="480" y="338.5" text-anchor="middle" font-size="12.5" fill="#1f2328">reads</text>
+<rect x="414.0" y="657" width="128" height="22" rx="11" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="478" y="672.5" text-anchor="middle" font-size="12.5" fill="#1f2328">MCP over stdio</text>
+<rect x="304.0" y="689" width="296" height="22" rx="11" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="452" y="704.5" text-anchor="middle" font-size="12.5" fill="#1f2328">asks you on every read · named pipe</text>
+<rect x="1054.0" y="319" width="72" height="22" rx="11" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="1090" y="334.5" text-anchor="middle" font-size="12.5" fill="#1f2328">weights</text>
+</g>
+</svg>
