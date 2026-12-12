@@ -48,6 +48,13 @@ pre-releases (`2.0.0-canary.N`).
   Python: a virtual environment early on PATH hid the installed Python. It now
   takes every `python.exe` on PATH, or the one `-PythonPath` names.
 
+### Security
+
+- Go 1.26.12 (from 1.26.11), for three `net/http` advisories that
+  `govulncheck` reports on the server's call paths: GO-2026-7049, GO-2026-7051
+  and GO-2026-7052, all fixed in 1.26.12. The install guide and the READMEs
+  name the new floor.
+
 ## [2.0.0-canary.2] - 2026-12-09
 
 ### Changed

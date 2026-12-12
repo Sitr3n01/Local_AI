@@ -317,7 +317,7 @@ O runtime é preso pelo SHA-256 medido, não pelo nome da pasta, porque os nomes
 | Precisa de | Para |
 |---|---|
 | Windows 11 e PowerShell 5.1 ou mais novo (o WebView2 já vem no Windows 11) | tudo |
-| Go 1.26.11 ou mais novo (o [`server/go.mod`](server/go.mod) fixa o piso; o CI tira a versão dele) | o servidor |
+| Go 1.26.12 ou mais novo (o [`server/go.mod`](server/go.mod) fixa o piso; o CI tira a versão dele) | o servidor |
 | Uma GPU AMD da linha Radeon RX 9070 (16 GB); o `Get-V2Prerequisites.ps1` baixa o runtime ROCm preso, o `llama-swap` e os modelos, cada um conferido pelo SHA-256 | servir modelos ([Instalar](docs/guide/INSTALL.pt-BR.md#o-servidor)) |
 | Node.js 20.19 ou mais novo | só o lint e os testes de DOM da página do monitor |
 | Rust 1.88 ou mais novo, alvo MSVC | o app |

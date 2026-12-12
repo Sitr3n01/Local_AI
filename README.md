@@ -317,7 +317,7 @@ The runtime is pinned by measured SHA-256 rather than by its directory label, be
 | Needs | For |
 |---|---|
 | Windows 11 and PowerShell 5.1 or later (WebView2 ships with Windows 11) | everything |
-| Go 1.26.11 or later ([`server/go.mod`](server/go.mod) sets the toolchain floor; CI resolves its version from that file) | the server |
+| Go 1.26.12 or later ([`server/go.mod`](server/go.mod) sets the toolchain floor; CI resolves its version from that file) | the server |
 | An AMD Radeon RX 9070-class GPU (16 GB); `Get-V2Prerequisites.ps1` fetches the pinned ROCm runtime, `llama-swap` and the models, each checked by SHA-256 | serving models ([Install](docs/guide/INSTALL.md#the-server)) |
 | Node.js 20.19 or later | only the monitor page's lint and DOM tests |
 | Rust 1.88 or newer, MSVC target | the app |
