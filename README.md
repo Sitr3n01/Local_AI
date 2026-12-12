@@ -132,7 +132,7 @@ The thinking models carry `reasoning_budget: 6144` under the server's output cei
 
 The three models run on the Unsloth `b13042-mix` ROCm build. The official b12973 zip ships without `hipblas.dll` and lists no GPU; on the same machine the mix matched the older runtimes of Gemma and gpt-oss in every suite and was faster (decode 58.8 → 65.5 tok/s for Gemma and 75.1 → 80.6 for gpt-oss). A runtime change invalidates qualification, so Gemma is `candidate` again until the live app run repeats on it. For Qwen 4, at 32k and 128k part of its 40 expert layers stay on the CPU (24 for UD-IQ1_M, 30 for UD-IQ3_XXS), and from 256k all of them do.
 
-Outside the roster, the Gemma 4 12B Uncensored (chat only, refusals removed) and the Gemma 4 12B Coding-Monkey (a coding LoRA) stay canary candidates. The earlier profiles (the October Qwen3.8 27B Deep and Agent, the Qwen3.6 35B-A3B Huge, and the candidates of 2026-11-28) are `retired`; their evidence stays in [the reports](server/docs/history/reports/).
+Outside the roster, the Gemma 4 12B Uncensored (refusals removed; in the agent too since 2026-12-10, once its tools pass through the edge) stays a canary candidate, and the Gemma 4 12B Coding-Monkey (a coding LoRA) was retired on 2026-12-09. The earlier profiles (the October Qwen3.8 27B Deep and Agent, the Qwen3.6 35B-A3B Huge, and the candidates of 2026-11-28) are `retired`; their evidence stays in [the reports](server/docs/history/reports/).
 
 <details>
 <summary>Screenshot: the model cards in the monitor, with capability flags and admission</summary>
@@ -302,7 +302,7 @@ The runtime is pinned by measured SHA-256 rather than by its directory label, be
 | Needs | For |
 |---|---|
 | Windows 11 and PowerShell 5.1 or later (WebView2 ships with Windows 11) | everything |
-| Go 1.26.11 or later ([`server/go.mod`](server/go.mod) sets the toolchain floor; CI resolves its version from that file) | the server |
+| Go 1.26.12 or later ([`server/go.mod`](server/go.mod) sets the toolchain floor; CI resolves its version from that file) | the server |
 | An AMD Radeon RX 9070-class GPU (16 GB); `Get-V2Prerequisites.ps1` fetches the pinned ROCm runtime, `llama-swap` and the models, each checked by SHA-256 | serving models ([Install](docs/guide/INSTALL.md#the-server)) |
 | Node.js 20.19 or later | only the monitor page's lint and DOM tests |
 | Rust 1.88 or newer, MSVC target | the app |

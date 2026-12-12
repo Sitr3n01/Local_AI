@@ -36,7 +36,7 @@
                                                                                 },
                                                       "gemma4-12b-uncensored-q4km-256k":  {
                                                                                               "name":  "Gemma 4 12B Uncensored | Q4_K_M | 256k context",
-                                                                                              "tool_call":  false,
+                                                                                              "tool_call":  true,
                                                                                               "reasoning":  false,
                                                                                               "attachment":  false,
                                                                                               "limit":  {

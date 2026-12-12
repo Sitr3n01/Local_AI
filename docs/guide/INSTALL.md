@@ -14,7 +14,7 @@ This guide reproduces the reference setup. The server's scripts are written for 
 | GPU | AMD Radeon RX 9070 XT, 16 GB (RDNA4, gfx1201), current Adrenalin driver | The runtime is a ROCm build for gfx120X; the memory envelopes were measured on this card |
 | RAM | 32 GB | Large tiers keep expert layers and the prompt cache in system memory |
 | Disk | about 80 GB free on `C:` | All the roster's model files; about 8 GB for the default model alone |
-| Go | 1.26.11 on `PATH` | Builds the server binaries (`server/go.mod`) |
+| Go | 1.26.12 on `PATH` | Builds the server binaries (`server/go.mod`) |
 | Node.js | 22 or newer on `PATH` | Only for the app's agent mode (OpenCode, Claude, Codex) |
 | PowerShell | Windows PowerShell 5.1 (built in) | Every script runs in it; some steps need an elevated window |
 

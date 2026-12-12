@@ -52,6 +52,7 @@ type manifestModel struct {
 	CacheRAMMiB      *int     `yaml:"cache_ram_mib"`
 	ContextTokens    *int     `yaml:"context_tokens"`
 	MaxOutputTokens  *int     `yaml:"max_output_tokens"`
+	ImageTokens      *int     `yaml:"image_tokens"`
 	NPredict         *int     `yaml:"n_predict"`
 	ReasoningBudget  *int     `yaml:"reasoning_budget"`
 	CompactThreshold *int     `yaml:"compact_threshold_tokens"`
@@ -241,6 +242,7 @@ func LoadModels(path, environment string) ([]Model, string, error) {
 			ContextTokens:   entry.ContextTokens,
 			Profile: ProfileSummary{
 				MaxOutputTokens:  entry.MaxOutputTokens,
+				ImageTokens:      entry.ImageTokens,
 				NPredict:         entry.NPredict,
 				ReasoningBudget:  entry.ReasoningBudget,
 				CompactThreshold: entry.CompactThreshold,

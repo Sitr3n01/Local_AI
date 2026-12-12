@@ -162,6 +162,7 @@ type ProfileSummary struct {
 	CacheTypeK       string             `json:"cache_type_k,omitempty"`
 	CacheTypeV       string             `json:"cache_type_v,omitempty"`
 	MaxOutputTokens  *int               `json:"max_output_tokens,omitempty"`
+	ImageTokens      *int               `json:"image_tokens,omitempty"`
 	NPredict         *int               `json:"n_predict,omitempty"`
 	ReasoningBudget  *int               `json:"reasoning_budget,omitempty"`
 	CompactThreshold *int               `json:"compact_threshold_tokens,omitempty"`
