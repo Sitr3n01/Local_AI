@@ -14,7 +14,7 @@ Este guia reproduz a configuração de referência. Os scripts do servidor foram
 | GPU | AMD Radeon RX 9070 XT, 16 GB (RDNA4, gfx1201), driver Adrenalin atual | O runtime é um build ROCm para gfx120X; os envelopes de memória foram medidos nesta placa |
 | RAM | 32 GB | Os degraus grandes deixam camadas de especialistas e o cache do prompt na memória do sistema |
 | Disco | cerca de 80 GB livres no `C:` | Todos os arquivos dos modelos do elenco; uns 8 GB só para o modelo padrão |
-| Go | 1.26.11 no `PATH` | Compila os binários do servidor (`server/go.mod`) |
+| Go | 1.26.12 no `PATH` | Compila os binários do servidor (`server/go.mod`) |
 | Node.js | 22 ou mais novo no `PATH` | Só para o modo agente do app (OpenCode, Claude, Codex) |
 | PowerShell | Windows PowerShell 5.1 (vem com o Windows) | Todos os scripts rodam nele; alguns passos pedem uma janela elevada |
 
