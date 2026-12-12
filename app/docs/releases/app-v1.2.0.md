@@ -20,6 +20,7 @@
 - **"Liberar para a próxima conversa" is removed** from memory settings. It was a one-click action that sat next to the real switches.
 - **Notifications queue** and last as long as their text needs.
 - **Search in settings** matches the start of words, so "tema" no longer finds "sistema".
+- **One icon to unload a model:** an arrow over a rounded base, in the tray ("Descarregar" now has an icon), in the server panel's eject button and in Llama Chat's model selector. "Anexar arquivos" (attach files) in Llama Chat no longer shows the glasses badge for vision models.
 
 ## Fixed
 

@@ -264,7 +264,8 @@
   function setButton(button, spec) {
     button.hidden = !spec;
     if (!spec) return;
-    button.textContent = spec.label;
+    button.querySelector("span").textContent = spec.label;
+    button.dataset.action = spec.kind;
     button.title = spec.title || "";
     button.disabled = spec.disabled;
     button.classList.toggle("pg-btn--filled", Boolean(spec.filled));

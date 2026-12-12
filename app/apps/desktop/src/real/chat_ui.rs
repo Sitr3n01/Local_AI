@@ -1075,6 +1075,18 @@ const SETTINGS_PAGE: &str = "_app/immutable/nodes/7.6lZRlp0Q.js";
 const MODULE_PATCHES: &[(&str, &str, &str)] = &[
     // O app é Windows; o Llama Chat b12973 desenha o modificador como ⌘ em todo sistema.
     (MAIN, "<span>⌘</span>", "<span>Ctrl</span>"),
+    // Tira o selo de visão de "Anexar arquivos" nas duas versões do menu.
+    (
+        MAIN,
+        ",[nm.HAS_VISION_MODALITY]:{icon:ah[eh.VISION],label:Ig[nm.HAS_VISION_MODALITY]}",
+        "",
+    ),
+    // Usa o mesmo desenho de ejeção da bandeja.
+    (
+        MAIN,
+        "name:`eject`,size:24,node:[[`path`,{d:`M4 13a1 1 0 0 1-.72-1.695l7.257-7.668a2 2 0 0 1 2.926 0l7.256 7.668A1 1 0 0 1 20 13z`}],[`rect`,{x:`3`,y:`17`,width:`18`,height:`4`,rx:`1`}]]",
+        "name:`eject`,size:24,node:[[`path`,{d:`M12 12V3m-4 4 4-4 4 4`}],[`rect`,{x:`4`,y:`16`,width:`16`,height:`5`,rx:`2`}]]",
+    ),
     (
         MAIN,
         "share:A,get showDeleteDialog",

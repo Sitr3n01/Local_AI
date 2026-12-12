@@ -815,3 +815,11 @@ Pedido do dono: conferir se o ícone ficava pixelizado no app. Conferido no app 
 ![Os quadros do icon.ico: a cabeça de 16 a 48 px e a imagem inteira de 64 a 256 px](evidencias/icone-tamanhos-20261207.png)
 
 ![Antes e depois, no app: a barra de título em 20 px e a barra de tarefas em 30 px](evidencias/icone-antes-depois-20261207.png)
+
+## Refino: os ícones de anexar e descarregar (11/12/2026, 1.2.0)
+
+- O menu do Llama Chat mostra “Anexar arquivos” com o ícone de documento. O selo de óculos que acompanhava a opção em modelos com visão foi removido.
+- “Descarregar” usa uma seta de ejeção acima de uma base arredondada. O desenho é o mesmo nos três lugares que tiram o modelo da memória: a bandeja, o botão de ejetar do painel do servidor (`#i-eject`, de 10/12) e o seletor de modelos embutido do Llama Chat. Na bandeja, ele acompanha a ação principal do modelo ativo e a ação secundária ao selecionar outro modelo.
+- Feito pelo Codex no checkout antigo (`IA_SH_2`) e portado para cá; o painel entrou no porte, para o desenho ser um só.
+
+![Antes e depois de Anexar arquivos e Descarregar, nas prévias com modelos simulados](evidencias/icones-anexar-descarregar-20261211.png)

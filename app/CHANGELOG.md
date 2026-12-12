@@ -72,6 +72,7 @@ A terceira rodada do pedido do dono: o resto do app, com o mesmo rigor. As notas
   - um estado só na bandeja.
 - **Teclado:** o Esc com a gaveta do servidor aberta não interrompe mais a resposta. O Ctrl+, abre as configurações. Geral ganhou a seção "Atalhos".
 - **Erros na conversa:** uma linha dentro da mensagem quando a resposta para no meio, sem aviso repetido.
+- **Um ícone só para tirar o modelo da memória** (11/12): uma seta acima de uma base arredondada, na bandeja ("Descarregar" passa a ter ícone), no botão de ejetar do painel e no seletor de modelos do Llama Chat. "Anexar arquivos", no Llama Chat, não mostra mais o selo de óculos dos modelos com visão.
 - **O Controle total pede confirmação** antes de ligar.
 - **A interface própria do chat** usa o Markdown do agente e aceita arrastar e soltar anexos (`dragDropEnabled: false` na janela principal). Os anexos agora têm limite de tamanho e um aviso só para os recusados.
 - **Avisos em fila**, com a duração pelo tamanho do texto. "Clique" no lugar de "toque".

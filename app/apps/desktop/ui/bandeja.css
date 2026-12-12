@@ -50,6 +50,8 @@ body.tray-body { margin: 0; overflow: hidden; background: var(--canvas); color: 
 /* ---- Ações ---- */
 .server-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .server-actions .pg-btn { min-height: 34px; padding: 6px 14px; font-size: 13px; }
+.server-actions .tray-unload-icon { display: none; }
+.server-actions [data-action="unload"] .tray-unload-icon { display: block; }
 .server-actions--even > .pg-btn { flex: 1 1 0; }
 /* na janela pequena, o botão de contorno em cinza parece desabilitado: os que valem ficam na tinta */
 .tray .pg-btn:not(.pg-btn--filled):not(:disabled) { color: var(--ink); }
