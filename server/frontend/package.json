@@ -14,7 +14,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.9.1",
-    "globals": "^17.11.0",
-    "jsdom": "^30.0.1"
+    "globals": "^17.15.0",
+    "jsdom": "^31.0.1"
   }
 }
