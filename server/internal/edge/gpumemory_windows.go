@@ -152,17 +152,15 @@ func gpuMemoryStatus() (gpuMemorySnapshot, error) {
 		return gpuMemorySnapshot{}, errGPUMemoryUnavailable
 	}
 
-	// A missing shared counter is reported as zero rather than as a failure: the
-	// dedicated reading is still worth having, and shared usage of zero is a
-	// truthful description of an adapter that is not paging.
-	sharedBytes := 0.0
-	if shared, sharedErr := readAdapterCounter(counterSharedUsage); sharedErr == nil {
-		sharedBytes = shared[busiest]
-	}
+	// The dedicated counter still gates base profiles if shared usage is
+	// unavailable. Fast alternatives require both readings.
+	shared, sharedErr := readAdapterCounter(counterSharedUsage)
+	sharedBytes, known := shared[busiest]
 
 	return gpuMemorySnapshot{
-		Adapter:      busiest,
-		DedicatedMiB: busiestBytes / bytesPerMiB,
-		SharedMiB:    sharedBytes / bytesPerMiB,
+		Adapter:       busiest,
+		DedicatedMiB:  busiestBytes / bytesPerMiB,
+		SharedMiB:     sharedBytes / bytesPerMiB,
+		SharedUnknown: sharedErr != nil || !known,
 	}, nil
 }

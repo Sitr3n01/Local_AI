@@ -30,6 +30,7 @@ proposed, superseded or withdrawn).
 
 | Document | Subject |
 |---|---|
+| [32k inference candidates](experimental/32k-inference-2026-12-18.md) | Direct ROCm and Vulkan measurements, admission limits and pending checks (2026-12-18) |
 | [Measured, not deployed](experimental/MEASURED-NOT-DEPLOYED.md) | Qwen 4 MTP, the adapter's real VRAM ceiling, "dedicated" profiles and the reasoning stop (2026-12-09) |
 
 ## History

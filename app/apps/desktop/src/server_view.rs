@@ -146,8 +146,11 @@ pub struct ServerModelView {
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CapacityView {
-    /// O degrau do veredicto: num modelo com degraus cujo teto não cabe agora, o maior que cabe.
+    /// O degrau em uso ou escolhido para a próxima carga.
     pub tier: Option<String>,
+    /// Resultado por janela pedida. Servidores antigos só informavam o degrau do veredicto.
+    #[serde(skip)]
+    pub(crate) tier_reasons: std::collections::BTreeMap<String, String>,
     #[serde(rename = "requiredVramGiB")]
     pub required_vram_gib: Option<f64>,
     #[serde(rename = "deviceVramGiB")]
@@ -474,11 +477,60 @@ fn num(v: &Value) -> Option<f64> {
     v.as_f64().filter(|n| n.is_finite())
 }
 
+impl CapacityView {
+    /// Tenta a menor janela estável que atende ao pedido. Se nenhuma tem esse
+    /// tamanho, oferece a maior que cabe. O botão só altera a rodada repetida.
+    pub(crate) fn retry_tier(
+        &self,
+        profile: Option<&app_core::profiles::ModelProfileInfo>,
+        tried: Option<&str>,
+    ) -> Option<String> {
+        if let Some(profile) = profile
+            && !self.tier_reasons.is_empty()
+        {
+            let requested = profile
+                .tiers
+                .iter()
+                .find(|t| Some(t.name.as_str()) == tried);
+            let fits = profile.tiers.iter().filter(|t| {
+                !t.experimental
+                    && t.admissible
+                    && Some(t.name.as_str()) != tried
+                    && self
+                        .tier_reasons
+                        .get(&t.name)
+                        .is_some_and(|r| r == "available")
+            });
+            if let Some(t) = requested
+                .and_then(|target| {
+                    fits.clone()
+                        .filter(|t| t.tokens >= target.tokens)
+                        .min_by_key(|t| t.tokens)
+                })
+                .or_else(|| fits.max_by_key(|t| t.tokens))
+            {
+                return Some(t.name.clone());
+            }
+            return None;
+        }
+        self.tier
+            .clone()
+            .or_else(|| profile.map(|p| p.auto_ceiling.clone()))
+            .filter(|name| !name.is_empty() && Some(name.as_str()) != tried)
+    }
+}
+
 fn capacity(c: &Value) -> CapacityView {
     let reclaim_physical = num(&c["reclaimable_physical_gib"]);
     let reclaim_commit = num(&c["reclaimable_commit_gib"]);
     CapacityView {
         tier: text(&c["tier"]),
+        tier_reasons: c["tier_reasons"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(name, reason)| Some((name.clone(), text(reason)?)))
+            .collect(),
         required_vram_gib: num(&c["required_vram_gib"]),
         device_vram_gib: num(&c["device_vram_gib"]),
         reserve_vram_gib: num(&c["reserve_vram_gib"]),
@@ -687,6 +739,47 @@ mod tests {
 
     fn no_names(_: &str) -> Option<String> {
         None
+    }
+
+    #[test]
+    fn retry_uses_the_requested_window_instead_of_the_preload() {
+        let mut profile = app_core::profiles::ModelProfileInfo::fixed(32768);
+        profile.tiers = [32, 64, 128, 256, 512, 1024]
+            .into_iter()
+            .map(|size| app_core::profiles::TierInfo {
+                name: format!("{size}k"),
+                tokens: size * 1024,
+                compact: None,
+                max_output: None,
+                experimental: size == 1024,
+                admissible: true,
+            })
+            .collect();
+        profile.auto_ceiling = "512k".into();
+        let c = capacity(&json!({"tier": "32k", "tier_reasons": {
+            "32k": "available", "64k": "insufficient_vram_now",
+            "128k": "available", "256k": "insufficient_physical_memory",
+            "512k": "available", "1024k": "available"
+        }}));
+        assert_eq!(
+            c.retry_tier(Some(&profile), Some("64k")).as_deref(),
+            Some("128k")
+        );
+        assert_eq!(
+            c.retry_tier(Some(&profile), Some("1024k")).as_deref(),
+            Some("512k")
+        );
+        let old = capacity(&json!({"tier": "32k"}));
+        assert_eq!(
+            old.retry_tier(Some(&profile), Some("1024k")).as_deref(),
+            Some("32k")
+        );
+        assert_eq!(old.retry_tier(Some(&profile), Some("32k")), None);
+        let unnamed = capacity(&json!({}));
+        assert_eq!(
+            unnamed.retry_tier(Some(&profile), Some("1024k")).as_deref(),
+            Some("512k")
+        );
     }
 
     fn status() -> Value {

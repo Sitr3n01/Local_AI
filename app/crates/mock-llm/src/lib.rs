@@ -406,9 +406,9 @@ pub struct Rejection {
     pub retry_after_s: Option<u32>,
 }
 
-/// Recusa por memória do edge: `/v1/chat/completions` responde 503 `insufficient_capacity` com
-/// `message`, a não ser que o pedido traga `X-CIA-Context` igual a `fits`. O status mostra `fits`
-/// como o degrau de `model` que cabe agora (`model_statuses[i].capacity.tier`).
+/// Simula uma recusa por memória com `insufficient_capacity`. O status publica
+/// `fits` na janela de carga. Também aceita as janelas marcadas como disponíveis
+/// em `set_capacity_tier_reasons`.
 #[derive(Clone, Debug)]
 pub struct CapacityRefusal {
     pub model: String,
@@ -436,6 +436,7 @@ struct ControlState {
     capacity_refusal_all_routes: bool,
     /// Com a recusa ligada e `fits` vazio, o status diz que o modelo cabe, sem nomear o degrau.
     capacity_ceiling_fits: bool,
+    capacity_tier_reasons: std::collections::BTreeMap<String, String>,
     /// Bloco `capabilities` por id de modelo (aparece em `/v1/models`).
     model_capabilities: std::collections::HashMap<String, Value>,
     busy: Option<MockBusy>,
@@ -559,7 +560,18 @@ impl MockServer {
 
     /// Liga a recusa por memória das rotas de chat (`None` = desliga).
     pub fn set_capacity_refusal(&self, refusal: Option<CapacityRefusal>) {
-        self.control.state().capacity_refusal = refusal;
+        let mut st = self.control.state();
+        st.capacity_refusal = refusal;
+        st.capacity_tier_reasons.clear();
+    }
+
+    /// Define quais janelas aceitam o pedido ao simular uma recusa.
+    /// Chame depois de definir a recusa. Uma nova recusa limpa o mapa.
+    pub fn set_capacity_tier_reasons(&self, reasons: &[(&str, &str)]) {
+        self.control.state().capacity_tier_reasons = reasons
+            .iter()
+            .map(|&(name, reason)| (name.to_owned(), reason.to_owned()))
+            .collect();
     }
 
     /// Estende a recusa por memória de [`set_capacity_refusal`](Self::set_capacity_refusal) às
@@ -687,14 +699,20 @@ impl MockServer {
 /// O 503 da recusa por memória, no formato de erro do edge, salvo quando o pedido já veio no
 /// degrau que cabe.
 fn capacity_check(shared: &Shared, headers: &HeaderMap, wire: Wire) -> Option<Response> {
+    let asked = headers.get("x-cia-context").and_then(|v| v.to_str().ok());
     let (refusal, all_routes) = {
         let st = shared.control.state();
+        if asked
+            .and_then(|tier| st.capacity_tier_reasons.get(tier))
+            .is_some_and(|reason| reason == "available")
+        {
+            return None;
+        }
         (st.capacity_refusal.clone()?, st.capacity_refusal_all_routes)
     };
     if wire != Wire::Chat && !all_routes {
         return None;
     }
-    let asked = headers.get("x-cia-context").and_then(|v| v.to_str().ok());
     if refusal.fits.is_some() && refusal.fits.as_deref() == asked {
         return None;
     }
@@ -832,7 +850,7 @@ async fn edge_status(State(shared): State<Arc<Shared>>, headers: HeaderMap) -> J
             body: Value::Null,
             headers: header_pairs(&headers),
         });
-    let (busy, loaded, reloading, refusal, ceiling_fits) = {
+    let (busy, loaded, reloading, refusal, ceiling_fits, reasons) = {
         let st = shared.control.state();
         (
             st.busy.clone(),
@@ -840,6 +858,7 @@ async fn edge_status(State(shared): State<Arc<Shared>>, headers: HeaderMap) -> J
             st.reloading.clone(),
             st.capacity_refusal.clone(),
             st.capacity_ceiling_fits,
+            st.capacity_tier_reasons.clone(),
         )
     };
     let mut gate = json!({ "active": 0, "queued": 0, "max_active": 1, "max_queue": 8,
@@ -876,8 +895,11 @@ async fn edge_status(State(shared): State<Arc<Shared>>, headers: HeaderMap) -> J
         && let Some(list) = status["model_statuses"].as_array_mut()
     {
         let available = refusal.fits.is_some() || ceiling_fits;
-        let capacity = json!({ "model": refusal.model, "tier": refusal.fits,
-                               "available": available });
+        let mut capacity = json!({ "model": refusal.model, "tier": refusal.fits,
+                                   "available": available });
+        if !reasons.is_empty() {
+            capacity["tier_reasons"] = json!(reasons);
+        }
         match list.iter_mut().find(|m| m["id"] == refusal.model.as_str()) {
             Some(entry) => {
                 entry["available"] = json!(available);

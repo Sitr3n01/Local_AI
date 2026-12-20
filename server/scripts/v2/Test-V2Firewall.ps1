@@ -33,10 +33,8 @@ $serverRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $schema = Join-Path $serverRoot 'config\models.schema.json'
 $root = Join-Path ([IO.Path]::GetTempPath()) ('cia-v2-firewall-' + [Guid]::NewGuid().ToString('N'))
 $installRoot = Join-Path $root 'install'
-$runtimeExe = Join-Path $root 'runtime\llama-server.exe'
-New-Item -ItemType Directory -Force -Path (Join-Path $installRoot 'bin'), (Split-Path -Parent $runtimeExe) | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $installRoot 'bin') | Out-Null
 [IO.File]::WriteAllText((Join-Path $installRoot 'bin\cia-edge.exe'), 'fixture')
-[IO.File]::WriteAllText($runtimeExe, 'fixture')
 
 function Invoke-Child {
     param([string]$ManifestPath)
@@ -63,13 +61,29 @@ function Write-FixtureManifest {
 
 try {
     $manifest = Get-Content -Raw -LiteralPath (Join-Path $serverRoot 'config\models.yaml') | ConvertFrom-Json
-    $deployed = @($manifest.models | Where-Object {
+    $active = @($manifest.models | Where-Object {
             [string]$_.state -ne 'retired' -and @($_.deployments).Count -gt 0
-        } | ForEach-Object { [string]$_.runtime } | Sort-Object -Unique)
+        })
+    $ids = foreach ($model in $active) {
+        $model.runtime
+        if ($null -eq $model.PSObject.Properties['placements']) { continue }
+        foreach ($tier in $model.placements) {
+            if ($null -eq $tier.PSObject.Properties['variants']) { continue }
+            foreach ($v in $tier.variants) {
+                if ($null -ne $v.PSObject.Properties['runtime']) { $v.runtime }
+            }
+        }
+    }
+    $deployed = @($ids | Sort-Object -Unique)
     $undeployed = @($manifest.runtimes | Where-Object { [string]$_.id -notin $deployed })
     Assert-True ($deployed.Count -gt 0) 'the repository manifest deploys no runtime'
     Assert-True ($undeployed.Count -gt 0) 'the repository manifest has no runtime outside a deployment, so this test proves nothing'
+    $runtimePaths = @()
     foreach ($runtime in @($manifest.runtimes | Where-Object { [string]$_.id -in $deployed })) {
+        $runtimeExe = Join-Path $root "$($runtime.id)\llama-server.exe"
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $runtimeExe) | Out-Null
+        [IO.File]::WriteAllText($runtimeExe, 'fixture')
+        $runtimePaths += $runtimeExe
         $runtime.artifact.path = $runtimeExe
     }
     $fixture = Join-Path $root 'models.yaml'
@@ -79,19 +93,21 @@ try {
         $child = Invoke-Child -ManifestPath $fixture
         Assert-True ($child.exit -eq 0) "preview failed: $($child.text)"
         $programs = Get-PlannedPrograms -Text $child.text
-        Assert-True ($programs -contains $runtimeExe) "the deployed runtime has no rule: $($programs -join ', ')"
+        foreach ($path in $runtimePaths) {
+            Assert-True ($programs -contains $path) "missing egress rule for $path"
+        }
         Assert-True ($programs -contains (Join-Path $installRoot 'bin\cia-edge.exe')) "the installed binary has no rule: $($programs -join ', ')"
         foreach ($runtime in $undeployed) {
             Assert-True ($programs -notcontains [string]$runtime.artifact.path) "runtime '$($runtime.id)' outside any deployment got a rule"
         }
-        Assert-True ($programs.Count -eq 2) "expected 2 rules, got $($programs.Count): $($programs -join ', ')"
+        Assert-True ($programs.Count -eq (1 + $deployed.Count)) "unexpected rules: $($programs -join ', ')"
     }
 
     Test-Case 'a missing runtime of a deployment fails closed' {
         $broken = Get-Content -Raw -LiteralPath $fixture | ConvertFrom-Json
-        foreach ($runtime in @($broken.runtimes | Where-Object { [string]$_.id -in $deployed })) {
-            $runtime.artifact.path = Join-Path $root 'missing\llama-server.exe'
-        }
+        $private = @($broken.runtimes | Where-Object { $_.id -in $deployed -and $_.id -notin $active.runtime })
+        Assert-True ($private.Count -gt 0) 'fixture must include a variant-only executable'
+        $private[0].artifact.path = Join-Path $root 'missing\llama-server.exe'
         $brokenPath = Join-Path $root 'models-missing.yaml'
         Write-FixtureManifest -Manifest $broken -Path $brokenPath
         $child = Invoke-Child -ManifestPath $brokenPath

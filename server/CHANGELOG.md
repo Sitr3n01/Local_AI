@@ -9,6 +9,38 @@ pre-releases (`2.0.0-canary.N`).
 
 ### Changed
 
+- Seven measured Qwen 4 alternatives at 32k select the pinned Unsloth
+  b13171 ROCm build. All base windows, larger windows, GPT-OSS and Gemma
+  retain b13042. The monitor identifies the selected build per request.
+  The generator checks flags against each executable. The firewall and
+  release inventory include both. The new combination awaits integration
+  checks. See the [build selection notes](docs/experimental/32k-inference-2026-12-18.md#runtime-selection-after-the-trials).
+- `Get-V2Prerequisites.ps1 -Offline` can reuse previously acquired ZIP
+  archives after size and SHA-256 checks, without a network fallback.
+
+- The monitor separates shared GPU memory attributed to a single server
+  process from the adapter total. During inference it shows the change
+  from that process's last idle reading when both are available.
+
+- Automatic context starts administrative preloads of both Qwen 4 candidates
+  at 32k. A larger stable window can still serve a larger request, or a
+  smaller one when moving more experts to the CPU is the only way to fit.
+  Each explicit context request has a separate capacity verdict. A resident
+  process keeps its prefix while the window suffices.
+- A long text input with a short output limit can prefer a faster prompt
+  processor for IQ1_M. This does not lower the output limit, choose a
+  different window or replace a running process.
+- The GPT-OSS 20B and Qwen 4 candidates can use measured 32k alternatives
+  on a cold load. Selection checks the current desktop, host RAM and commit
+  before launch and after a swap. The reference runtime imposes a tighter
+  12,544 MiB live limit on these alternatives. Public model IDs, larger
+  window profiles and capability declarations are unchanged.
+  See [ADR 0031](docs/adr/0031-measured-placements-within-a-window.md) and
+  the [direct measurements](docs/experimental/32k-inference-2026-12-18.md).
+- The monitor reports the selected placement, first streamed text and
+  optional draft counts. An overflow retry is attributed to the process
+  that serves it. An unreadable shared GPU counter leaves pressure unknown.
+
 - The Gemma 12B Uncensored declares `function_calling`, at the owner's request
   to use it in the agent: `edge_contract.py` straight on `llama-server` gave 9/9
   on the mix at 32k. The round trip through the edge, which the flag cannot

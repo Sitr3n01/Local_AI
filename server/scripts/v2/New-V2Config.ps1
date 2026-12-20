@@ -68,7 +68,7 @@ if ($Environment -eq 'Final') {
     }
 }
 
-$runtimeIds = @($models | ForEach-Object { $_.runtime } | Select-Object -Unique)
+$runtimeIds = @(Get-V2RuntimeIds -Models $models)
 
 # Artifact resolution differs by environment, and only by location.
 #
@@ -86,7 +86,7 @@ if ($Environment -eq 'Final') {
     $artifactSource = 'production'
     foreach ($runtimeId in $runtimeIds) {
         $runtime = @($manifest.runtimes | Where-Object { $_.id -eq $runtimeId })[0]
-        $productionPath = Assert-V2ProductionArtifact -InstallRoot $OutputRoot -Kind Runtime -Id $runtimeId -Artifact $runtime.artifact -VerifyHash:$Apply
+        $productionPath = Assert-V2ProductionArtifact -InstallRoot $OutputRoot -Kind Runtime -Id $runtimeId -Artifact $runtime.artifact -VerifyHash
         $effectiveRuntimes[$runtimeId] = ConvertTo-V2ProductionEntry -Entry $runtime -ProductionPath $productionPath
     }
     foreach ($model in $models) {
@@ -103,7 +103,7 @@ if ($Environment -eq 'Final') {
 else {
     foreach ($runtimeId in $runtimeIds) {
         $runtime = @($manifest.runtimes | Where-Object { $_.id -eq $runtimeId })[0]
-        Assert-V2Artifact -Artifact $runtime.artifact -Label "Runtime '$runtimeId'" -VerifyHash:$Apply
+        Assert-V2Artifact -Artifact $runtime.artifact -Label "Runtime '$runtimeId'" -VerifyHash
         $effectiveRuntimes[$runtimeId] = $runtime
     }
     foreach ($model in $models) {
@@ -133,27 +133,29 @@ $trayVbsPath = Join-Path $launcherRoot ("tray-{0}.vbs" -f $settings.Name)
 # SHA-256 that Assert-V2Artifact verified above, so a directory name can never
 # stand in for the bytes actually being invoked.
 $runtimeFlagCache = @{}
-function Get-V2RuntimeSupportedFlags {
-    param([Parameter(Mandatory = $true)][object]$Runtime)
-
-    $key = $Runtime.artifact.sha256
+foreach ($runtimeId in $runtimeIds) {
+    $runtime = $effectiveRuntimes[$runtimeId]
+    $key = $runtime.artifact.sha256
     if (-not $runtimeFlagCache.ContainsKey($key)) {
-        $runtimeFlagCache[$key] = Get-V2SupportedFlags -HelpText (Get-V2RuntimeHelpText -Path $Runtime.artifact.path)
+        $runtimeFlagCache[$key] = Get-V2SupportedFlags -HelpText (Get-V2RuntimeHelpText -Path $runtime.artifact.path)
+        if ($null -eq $runtimeFlagCache[$key] -or @($runtimeFlagCache[$key]).Count -eq 0) {
+            throw "Empty option list for runtime '$runtimeId'."
+        }
     }
-    return $runtimeFlagCache[$key]
 }
 
 $modelBlocks = [System.Collections.Generic.List[string]]::new()
 foreach ($declaredModel in $models) {
     # The effective entry differs from the declared one only in artifact.path,
     # and only for Final. Every other field, including the pinned SHA-256, is
-    # the manifest's. A model with placements becomes one llama-swap block per
-    # context tier (docs/adr/0024); one without them keeps its single block,
-    # byte for byte.
+    # the manifest's. The router gets one block for each context tier and
+    # each of its measured variants (ADRs 0024 and 0031). Models without
+    # placements keep a single block, byte for byte.
     $model = $effectiveModels[$declaredModel.id]
     $runtime = $effectiveRuntimes[$declaredModel.runtime]
     $blockLines = New-V2SwapModelBlocks -Model $model -Runtime $runtime -RouterAPIKeyPath $routerAPIKeyPath `
-        -ManifestSha256 $manifestSha256 -SupportedFlags (Get-V2RuntimeSupportedFlags -Runtime $runtime)
+        -ManifestSha256 $manifestSha256 -SupportedFlags $runtimeFlagCache[$runtime.artifact.sha256] `
+        -RuntimesById $effectiveRuntimes -FlagsByHash $runtimeFlagCache
     foreach ($line in $blockLines) { $modelBlocks.Add($line) }
 }
 
@@ -172,7 +174,7 @@ $deployment = [ordered]@{
     manifest_sha256 = $manifestSha256
     schema_sha256 = $schemaSha256
     models = @($models | ForEach-Object { $_.id })
-    # Public model id -> its context tiers and the llama-swap router key of each.
+    # Public model id -> context tiers with base and optional variant router keys.
     # Only models with placements appear; the rest are served under their own id.
     router_keys = (Get-V2RouterKeyMap -Models $models)
     # Records whether the generated router configuration invokes candidate

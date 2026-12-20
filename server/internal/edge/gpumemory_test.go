@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -274,6 +275,21 @@ func TestMetricsOmitGaugesWhenProbeUnavailable(t *testing.T) {
 	}
 }
 
+func TestPartialGPUReadingKeepsDedicatedButOmitsUnknownShared(t *testing.T) {
+	partial := gpuMemorySnapshot{Adapter: "luid_test", DedicatedMiB: 8000, SharedUnknown: true}
+	for _, budget := range []float64{0, 16304} {
+		p := classifyGPUPressure(partial, budget, nil)
+		if p.State != gpuPressureUnknown || p.SharedMiB != nil || p.DedicatedMiB == nil || *p.DedicatedMiB != 8000 || (p.Occupancy != nil) != (budget > 0) {
+			t.Errorf("partial GPU reading misreported: %+v", p)
+		}
+	}
+	server := newGPUStatusServer(t, partial, nil)
+	body := controlRequest(t, server.ControlHandler(), http.MethodGet, "/metrics", nil).Body.String()
+	if strings.Contains(body, "cia_edge_gpu_shared_mib") || !strings.Contains(body, "cia_edge_gpu_dedicated_mib 8000") || !strings.Contains(body, "cia_edge_gpu_memory_pressure -1") {
+		t.Fatalf("partial counters misreported: %s", body)
+	}
+}
+
 func TestMetricsEmitGaugesWhenMeasured(t *testing.T) {
 	server := newGPUStatusServer(t, gpuMemorySnapshot{Adapter: "luid_test", DedicatedMiB: 15720, SharedMiB: 514}, nil)
 
@@ -296,4 +312,21 @@ func TestMetricsEmitGaugesWhenMeasured(t *testing.T) {
 // is not judged against the GPU of the machine running the tests.
 func idleGPU() (gpuMemorySnapshot, error) {
 	return gpuMemorySnapshot{DedicatedMiB: 600, SharedMiB: 400}, nil
+}
+
+func TestInvalidCountersCannotEnableAPlacement(t *testing.T) {
+	for _, bad := range []float64{-1, math.NaN(), math.Inf(1)} {
+		var cache gpuMemoryCache
+		if _, err := cache.sample(func() (gpuMemorySnapshot, error) {
+			return gpuMemorySnapshot{DedicatedMiB: bad}, nil
+		}); err == nil {
+			t.Fatalf("accepted invalid dedicated usage %v", bad)
+		}
+		snapshot, err := cache.read(func() (gpuMemorySnapshot, error) {
+			return gpuMemorySnapshot{DedicatedMiB: 2000, SharedMiB: bad}, nil
+		}, true)
+		if err != nil || !snapshot.SharedUnknown || snapshot.DedicatedMiB != 2000 {
+			t.Fatalf("invalid shared usage %v: %+v, %v", bad, snapshot, err)
+		}
+	}
 }

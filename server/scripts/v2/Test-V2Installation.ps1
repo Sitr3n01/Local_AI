@@ -28,8 +28,8 @@ function Add-Check([string]$Name, [bool]$Pass, [string]$Detail) {
 # protected-tree check below as well. A runtime counts when a non-retired model
 # uses it: one that only retired models reference is history too, and a clean
 # installation never has it.
-$activeRuntimeIds = @($manifest.models | Where-Object { $_.state -ne 'retired' } |
-        ForEach-Object { [string]$_.runtime } | Sort-Object -Unique)
+$activeModels = @($manifest.models | Where-Object { $_.state -ne 'retired' })
+$activeRuntimeIds = @(Get-V2RuntimeIds -Models $activeModels)
 foreach ($runtime in @($manifest.runtimes | Where-Object { [string]$_.id -in $activeRuntimeIds })) {
     try {
         Assert-V2Artifact -Artifact $runtime.artifact -Label "Runtime '$($runtime.id)'" -VerifyHash:$VerifyHashes
@@ -114,7 +114,7 @@ if (Test-Path -LiteralPath $deploymentPath -PathType Leaf) {
                 }
                 catch { Add-Check "artifacts:model:$($model.id)" $false $_.Exception.Message }
             }
-            foreach ($runtimeId in @($deployedModels | ForEach-Object { $_.runtime } | Select-Object -Unique)) {
+            foreach ($runtimeId in @(Get-V2RuntimeIds -Models $deployedModels)) {
                 $runtime = @($manifest.runtimes | Where-Object { $_.id -eq $runtimeId })[0]
                 try {
                     $resolved = Assert-V2ProductionArtifact -InstallRoot $InstallRoot -Kind Runtime -Id ([string]$runtimeId) -Artifact $runtime.artifact -VerifyHash:$VerifyHashes

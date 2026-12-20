@@ -2,6 +2,9 @@
 
 ## Status
 
+[ADR 0031](0031-measured-placements-within-a-window.md) proposes measured alternatives
+within one window and a separate preference for cold administrative loads.
+
 Proposed, 2026-11-29. First slice: the manifest, the schema, the generator and
 the data. **Amended by [ADR 0027](0027-request-shaping-and-adaptive-context.md):**
 the edge now acts on all of it (tier selection, admission per tier, the overflow

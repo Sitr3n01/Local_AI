@@ -391,6 +391,11 @@
               "type": "integer",
               "minimum": 1
             },
+            "variant_vram_limit_mib": {
+              "type": "integer",
+              "minimum": 1,
+              "$comment": "Optional tighter limit for launching measured placement variants. Counts the desktop and the process together. Must not exceed usable_vram_mib."
+            },
             "usable_vram_mib": {
               "type": "integer",
               "minimum": 1,
@@ -480,6 +485,9 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 16
+        },
+        "draft_n_ubatch": {
+          "$ref": "#/$defs/placement/properties/ubatch_size"
         }
       }
     },
@@ -864,6 +872,10 @@
               "$ref": "#/$defs/mode_override"
             }
           }
+        },
+        "preload_tier": {
+          "$ref": "#/$defs/tier_name",
+          "$comment": "Initial stable window for a cold administrative load with automatic context selection enabled. Omit to start from the ceiling."
         },
         "placements": {
           "type": "array",
@@ -1295,6 +1307,41 @@
         }
       }
     },
+    "placement_variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "$comment": "A measured alternative for the same context window. Inherits the tier's limits, weights and cache precision. An explicit runtime selects a pinned release on the same device. Variants are tried in order before the base tier.",
+      "required": ["name", "ubatch_size", "moe_offload", "resources"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9]{0,15}$" },
+        "runtime": { "$ref": "#/$defs/id" },
+        "prefer_for": {
+          "$comment": "For a cold text request with an effective output cap, prefer matching alternatives first. Compare the low prompt estimate and the output reserve. This never changes the requested limit or bypasses admission.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min_prompt_tokens", "max_output_tokens"],
+          "properties": {
+            "min_prompt_tokens": { "type": "integer", "minimum": 1 },
+            "max_output_tokens": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "ubatch_size": { "$ref": "#/$defs/placement/properties/ubatch_size" },
+        "moe_offload": { "$ref": "#/$defs/moe_offload" },
+        "cache_ram_mib": { "$ref": "#/$defs/placement/properties/cache_ram_mib" },
+        "threads": { "$ref": "#/$defs/placement/properties/threads" },
+        "mmproj_offload": { "type": "boolean" },
+        "spec_decoding": { "$ref": "#/$defs/spec_decoding" },
+        "resources": {
+          "$ref": "#/$defs/placement_resources",
+          "properties": {
+            "provenance": { "const": "measured" },
+            "peak_vram_gib": { "type": "number", "exclusiveMinimum": 0 },
+            "peak_commit_gib": { "type": "number", "exclusiveMinimum": 0 },
+            "peak_ram_gib": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        }
+      }
+    },
     "placement": {
       "type": "object",
       "additionalProperties": false,
@@ -1303,8 +1350,14 @@
         "context_tokens",
         "resources"
       ],
-      "$comment": "One context tier of a model. Every optional field overrides the model-level value for this tier only; an absent field inherits it. The generator emits one llama-swap block per tier, keyed <model id>--<name>, all serving the same public model id (docs/adr/0024).",
+      "$comment": "One context tier of a model. Optional fields override model values for this tier only. Internal router keys may add a measured variant suffix (ADRs 0024 and 0031).",
       "properties": {
+        "variants": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 9,
+          "items": { "$ref": "#/$defs/placement_variant" }
+        },
         "name": {
           "$ref": "#/$defs/tier_name"
         },

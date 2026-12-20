@@ -272,8 +272,8 @@ func buildGPUProcesses(dedicated, utilization, video map[uint32]float64, table m
 	return list
 }
 
-// processDedicatedMiB is one process's dedicated memory on one adapter.
-func processDedicatedMiB(processes map[string]float64, pid uint32, adapter string) *float64 {
+// processGPUMiB reads one PID and adapter from a dedicated or shared counter.
+func processGPUMiB(processes map[string]float64, pid uint32, adapter string) *float64 {
 	if adapter == "" || processes == nil {
 		return nil
 	}

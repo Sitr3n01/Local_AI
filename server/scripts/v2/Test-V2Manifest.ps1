@@ -40,7 +40,7 @@ $script:SemanticTuningFields = @(
     # Context tiers and the sampling profile describe the first real model. A test
     # that mutates models[0] would otherwise fight them (the tiers must agree with
     # the model-level context and resources); the tier tests below build their own.
-    'placements', 'sampling_profile', 'reasoning_control', 'effort_policy', 'weight_class'
+    'placements', 'preload_tier', 'sampling_profile', 'reasoning_control', 'effort_policy', 'weight_class'
 )
 
 function Copy-V2ManifestForSemanticTest {
@@ -472,6 +472,74 @@ function Assert-V2CandidateSchema {
 }
 Assert-V2CandidateSchema -Candidate $tiered -ExpectValid $true -Label 'the tiered fixture'
 
+# Variants produce extra launch targets for one public window.
+$withVariant = New-V2TieredManifestForTest -Manifest $manifest
+$target = $withVariant.models[0]
+Set-V2ObjectProperty -Object $withVariant.runtimes[0].device -Name 'usable_vram_mib' -Value 12990
+Set-V2ObjectProperty -Object $withVariant.runtimes[0].device -Name 'variant_vram_limit_mib' -Value 12544
+$invalidLimit = $withVariant | ConvertTo-Json -Depth 20 | ConvertFrom-Json
+$invalidLimit.runtimes[0].device.variant_vram_limit_mib = 12991
+Assert-V2SemanticRejection -Candidate $invalidLimit -ExpectedMessage 'variant_vram_limit_mib'
+$invalidLimit.runtimes[0].device.PSObject.Properties.Remove('usable_vram_mib')
+Assert-V2SemanticRejection -Candidate $invalidLimit -ExpectedMessage 'variant_vram_limit_mib'
+Set-V2ObjectProperty -Object $target -Name 'preload_tier' -Value '32k'
+Set-V2ObjectProperty -Object $target -Name 'context_shift' -Value $false
+Set-V2ObjectProperty -Object $target.placements[0] -Name 'variants' -Value @([pscustomobject]@{
+        prefer_for = [pscustomobject]@{ min_prompt_tokens = 6144; max_output_tokens = 256 }
+        name = 'speed'; ubatch_size = 512; threads = 12; cache_ram_mib = 512; moe_offload = [pscustomobject]@{ cpu_layers = 3 }
+        spec_decoding = [pscustomobject]@{ type = 'draft-mtp'; draft_n_max = 1; draft_n_ubatch = 64 }
+        resources = [pscustomobject]@{ peak_vram_gib = 10; peak_commit_gib = 11; peak_ram_gib = 12; provenance = 'measured' }
+    })
+Assert-V2CandidateSchema -Candidate $withVariant -ExpectValid $true -Label 'a measured variant'
+Assert-V2ManifestSemantics -Manifest $withVariant
+$processes = @(Get-V2RouterPlacements -Model $target)
+if ($processes.Count -ne 4 -or @(Get-V2ModelPlacements -Model $target).Count -ne 3 -or
+    $processes[1].RouterKey -cne "$($target.id)--32k--speed" -or $processes[1].Model.resources.peak_ram_gib -ne 12 -or
+    $processes[0].Model.resources.peak_ram_gib -eq 12 -or (Test-V2ModelSettingDeclared -Model $processes[0].Model -Name 'spec_decoding')) {
+    throw 'A variant changed a public window or lost the measured resources.'
+}
+foreach ($case in @(
+        @{ Expect = 'preload_tier'; Mutate = { param($m) $m.preload_tier = '1024k' } },
+        @{ Expect = 'preload_tier'; Mutate = { param($m) $m.preload_tier = '64k' } },
+        @{ Expect = 'duplicate variant'; Mutate = { param($m) $m.placements[0].variants += $m.placements[0].variants[0] } },
+        @{ Expect = 'requires a stable tier'; Mutate = { param($m) Set-V2ObjectProperty -Object $m.placements[2] -Name 'variants' -Value $m.placements[0].variants } },
+        @{ Expect = 'invalid prefer_for'; Schema = $true; Mutate = { param($m) $m.placements[0].variants[0].prefer_for.min_prompt_tokens = 0 } },
+        @{ Expect = 'invalid prefer_for'; Schema = $true; Mutate = { param($m) $m.placements[0].variants[0].prefer_for.PSObject.Properties.Remove('max_output_tokens') } },
+        @{ Expect = 'invalid prefer_for'; Mutate = { param($m) $m.placements[0].variants[0].prefer_for.max_output_tokens = 32768 } },
+        @{ Expect = 'invalid threads'; Schema = $true; Mutate = { param($m) $m.placements[0].variants[0].threads = 0 } },
+        @{ Expect = 'invalid cache_ram_mib'; Schema = $true; Mutate = { param($m) $m.placements[0].variants[0].cache_ram_mib = -1 } },
+        @{ Expect = 'invalid draft_n_ubatch'; Schema = $true; Mutate = { param($m) $m.placements[0].variants[0].spec_decoding.draft_n_ubatch = 128 } },
+        @{ Expect = 'invalid draft_n_ubatch'; Mutate = { param($m) $m.placements[0].variants[0].spec_decoding.draft_n_ubatch = 262144 } },
+        @{ Expect = 'invalid ubatch'; Mutate = { param($m) $m.placements[0].variants[0].ubatch_size = 262144 } },
+        @{ Expect = 'context_shift'; Mutate = { param($m) $m.context_shift = $true } },
+        @{ Expect = 'Invalid placement variant'; Schema = $true; Mutate = { param($m) $m.placements[0].variants[0].name = 'bad--key' } },
+        @{ Expect = 'measured resources'; Schema = $true; Mutate = { param($m) $m.placements[0].variants[0].resources.provenance = 'estimated' } },
+        @{ Expect = 'positive resources'; Schema = $true; Mutate = { param($m) $m.placements[0].variants[0].resources.peak_vram_gib = $null } },
+        @{ Expect = 'invalid ubatch'; Schema = $true; Mutate = { param($m) $m.placements[0].variants[0].ubatch_size = 128 } }
+    )) {
+    $copy = $withVariant | ConvertTo-Json -Depth 20 | ConvertFrom-Json
+    & $case.Mutate $copy.models[0]
+    Assert-V2SemanticRejection -Candidate $copy -ExpectedMessage $case.Expect
+    if ($case.ContainsKey('Schema')) { Assert-V2CandidateSchema -Candidate $copy -ExpectValid $false -Label $case.Expect }
+}
+
+
+# The same public model may run a second pinned build only on the same GPU.
+foreach ($case in @(
+        @{ Expect = 'unknown runtime'; Mutate = { param($v, $r) $v.runtime = 'not-registered' } },
+        @{ Expect = 'in state.*retired'; Mutate = { param($v, $r) $r.state = 'retired' } },
+        @{ Expect = 'match the base device'; Mutate = { param($v, $r) $r.device.variant_vram_limit_mib -= 1 } },
+        @{ Expect = 'match the base HIP_VISIBLE_DEVICES'; Mutate = { param($v, $r) $r.environment.HIP_VISIBLE_DEVICES = '0' } },
+        @{ Expect = 'separately pinned release'; Mutate = { param($v, $r) $r.PSObject.Properties.Remove('source') } }
+    )) {
+    $copy = $manifest | ConvertTo-Json -Depth 30 | ConvertFrom-Json
+    $qwen = @($copy.models | Where-Object { $_.id -eq 'qwen4-35b-a3b-iq3xxs-512k' })[0]
+    $alt = $qwen.placements[0].variants[0]
+    $otherRuntime = @($copy.runtimes | Where-Object { $_.id -eq $alt.runtime })[0]
+    & $case.Mutate $alt $otherRuntime
+    Assert-V2SemanticRejection -Candidate $copy -ExpectedMessage $case.Expect
+}
+
 # Mutations are applied to a fresh tiered manifest each time. Each case names the
 # rule it exercises and the text its refusal must carry, so a manifest refused for
 # some other reason fails the test instead of passing it.
@@ -682,14 +750,14 @@ if (@($routerKeyFixture.valid).Count -lt 1 -or @($routerKeyFixture.invalid).Coun
     throw 'testdata/router-keys.json lost its valid or invalid rows.'
 }
 foreach ($row in @($routerKeyFixture.valid)) {
-    $key = Get-V2PlacementRouterKey -Id ([string]$row.id) -Name ([string]$row.tier)
+    $key = Get-V2PlacementRouterKey -Id ([string]$row.id) -Name ([string]$row.tier) -Variant (Get-V2ModelSetting -Model $row -Name 'variant' -Default '')
     if ($key -cne [string]$row.key) {
         throw "Get-V2PlacementRouterKey('$($row.id)', '$($row.tier)') returned '$key'; the shared fixture says '$($row.key)'."
     }
 }
 foreach ($row in @($routerKeyFixture.invalid)) {
     $refused = $false
-    try { [void](Get-V2PlacementRouterKey -Id ([string]$row.id) -Name ([string]$row.tier)) }
+    try { [void](Get-V2PlacementRouterKey -Id ([string]$row.id) -Name ([string]$row.tier) -Variant (Get-V2ModelSetting -Model $row -Name 'variant' -Default '')) }
     catch { $refused = $true }
     if (-not $refused) {
         throw "Get-V2PlacementRouterKey accepted ('$($row.id)', '$($row.tier)'), which the shared fixture refuses ($($row.why))."

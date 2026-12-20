@@ -76,6 +76,7 @@
         "selector": "ROCm0 after HIP isolation",
         "gpu": "AMD Radeon RX 9070 XT (gfx1201)",
         "vram_mib": 16304,
+        "variant_vram_limit_mib": 12544,
         "usable_vram_mib": 12990
       },
       "environment": {
@@ -86,6 +87,35 @@
         "archive_name": "app-b13042-mix-4eb7550-windows-x64-rocm-gfx120X.zip",
         "archive_bytes": 520135464,
         "archive_sha256": "B615AF6E9424E2FD341731433E92EA40D3B6D5163D11889B77589D54F383E01B"
+      }
+    },
+    {
+      "id": "amd-rocm-b13171-mix",
+      "state": "candidate",
+      "engine": "llama.cpp",
+      "version_label": "b13171-mix-b01aa90 (Unsloth release, build 13171)",
+      "build_commit": "cf15641df",
+      "artifact": {
+        "path": "C:\\IA\\runtimes\\llama.cpp\\b13171-mix-b01aa90-rocm-gfx120X\\llama-server.exe",
+        "bytes": 25920,
+        "sha256": "BB5C167F93D9AC337DF2A0D765A19F95C2D10DD51C182EEE387369A24D9F3954"
+      },
+      "device": {
+        "backend": "ROCm",
+        "selector": "ROCm0 after HIP isolation",
+        "gpu": "AMD Radeon RX 9070 XT (gfx1201)",
+        "vram_mib": 16304,
+        "variant_vram_limit_mib": 12544,
+        "usable_vram_mib": 12990
+      },
+      "environment": {
+        "HIP_VISIBLE_DEVICES": "1"
+      },
+      "source": {
+        "release_url": "https://github.com/unslothai/llama.cpp/releases/download/b13171-mix-b01aa90/app-b13171-mix-b01aa90-windows-x64-rocm-gfx120X.zip",
+        "archive_name": "app-b13171-mix-b01aa90-windows-x64-rocm-gfx120X.zip",
+        "archive_bytes": 531786391,
+        "archive_sha256": "AB611A7A8E026775D1908BCC8E1974DAE34C9BAF212C5A55F489D0D3667541F2"
       }
     }
   ],
@@ -1275,6 +1305,60 @@
           "name": "32k",
           "context_tokens": 32768,
           "compact_threshold_tokens": 23552,
+          "variants": [
+            {
+              "name": "cpu2u1024",
+              "ubatch_size": 1024,
+              "moe_offload": {
+                "cpu_layers": 2
+              },
+              "resources": {
+                "peak_vram_gib": 11.11,
+                "peak_commit_gib": 11.84,
+                "peak_ram_gib": 11.48,
+                "provenance": "measured"
+              }
+            },
+            {
+              "name": "cpu4u1024",
+              "ubatch_size": 1024,
+              "moe_offload": {
+                "cpu_layers": 4
+              },
+              "resources": {
+                "peak_vram_gib": 10.32,
+                "peak_commit_gib": 11.02,
+                "peak_ram_gib": 10.89,
+                "provenance": "measured"
+              }
+            },
+            {
+              "name": "cpu5u768",
+              "ubatch_size": 768,
+              "moe_offload": {
+                "cpu_layers": 5
+              },
+              "resources": {
+                "peak_vram_gib": 9.87,
+                "peak_commit_gib": 11.59,
+                "peak_ram_gib": 10.85,
+                "provenance": "measured"
+              }
+            },
+            {
+              "name": "cpu5u512",
+              "ubatch_size": 512,
+              "moe_offload": {
+                "cpu_layers": 5
+              },
+              "resources": {
+                "peak_vram_gib": 9.8,
+                "peak_commit_gib": 11.31,
+                "peak_ram_gib": 10.81,
+                "provenance": "measured"
+              }
+            }
+          ],
           "resources": {
             "peak_vram_gib": 10.14,
             "peak_commit_gib": 10.9,
@@ -1952,6 +2036,7 @@
           }
         }
       },
+      "preload_tier": "32k",
       "placements": [
         {
           "name": "32k",
@@ -1962,6 +2047,133 @@
           "moe_offload": {
             "cpu_layers": 30
           },
+          "variants": [
+            {
+              "name": "mix30c2048m2",
+              "runtime": "amd-rocm-b13171-mix",
+              "ubatch_size": 2048,
+              "moe_offload": {
+                "cpu_layers": 30
+              },
+              "spec_decoding": {
+                "type": "draft-mtp",
+                "draft_n_max": 2,
+                "draft_n_ubatch": 64
+              },
+              "cache_ram_mib": 2048,
+              "threads": 12,
+              "resources": {
+                "peak_vram_gib": 9.72,
+                "peak_commit_gib": 17.35,
+                "peak_ram_gib": 15.1,
+                "provenance": "measured"
+              }
+            },
+            {
+              "name": "mix30c512m2",
+              "runtime": "amd-rocm-b13171-mix",
+              "ubatch_size": 2048,
+              "moe_offload": {
+                "cpu_layers": 30
+              },
+              "spec_decoding": {
+                "type": "draft-mtp",
+                "draft_n_max": 2,
+                "draft_n_ubatch": 64
+              },
+              "cache_ram_mib": 512,
+              "threads": 12,
+              "resources": {
+                "peak_vram_gib": 9.72,
+                "peak_commit_gib": 12.11,
+                "peak_ram_gib": 14.09,
+                "provenance": "measured"
+              }
+            },
+            {
+              "name": "cpu30u2048m2",
+              "ubatch_size": 2048,
+              "moe_offload": {
+                "cpu_layers": 30
+              },
+              "spec_decoding": {
+                "type": "draft-mtp",
+                "draft_n_max": 2,
+                "draft_n_ubatch": 64
+              },
+              "cache_ram_mib": 512,
+              "threads": 12,
+              "resources": {
+                "peak_vram_gib": 9.65,
+                "peak_commit_gib": 17.4,
+                "peak_ram_gib": 19.89,
+                "provenance": "measured"
+              }
+            },
+            {
+              "name": "mix34c2048m2",
+              "runtime": "amd-rocm-b13171-mix",
+              "ubatch_size": 2048,
+              "moe_offload": {
+                "cpu_layers": 34
+              },
+              "spec_decoding": {
+                "type": "draft-mtp",
+                "draft_n_max": 2,
+                "draft_n_ubatch": 64
+              },
+              "cache_ram_mib": 2048,
+              "threads": 12,
+              "resources": {
+                "peak_vram_gib": 8.21,
+                "peak_commit_gib": 17.13,
+                "peak_ram_gib": 16.48,
+                "provenance": "measured"
+              }
+            },
+            {
+              "name": "mix36c512m2",
+              "runtime": "amd-rocm-b13171-mix",
+              "ubatch_size": 2048,
+              "moe_offload": {
+                "cpu_layers": 36
+              },
+              "spec_decoding": {
+                "type": "draft-mtp",
+                "draft_n_max": 2,
+                "draft_n_ubatch": 64
+              },
+              "cache_ram_mib": 512,
+              "threads": 12,
+              "resources": {
+                "peak_vram_gib": 7.52,
+                "peak_commit_gib": 9.89,
+                "peak_ram_gib": 16.09,
+                "provenance": "measured"
+              }
+            },
+            {
+              "name": "mix34c512m2",
+              "runtime": "amd-rocm-b13171-mix",
+              "ubatch_size": 2048,
+              "moe_offload": {
+                "cpu_layers": 34
+              },
+              "spec_decoding": {
+                "type": "draft-mtp",
+                "draft_n_max": 2,
+                "draft_n_ubatch": 64
+              },
+              "cache_ram_mib": 512,
+              "threads": 12,
+              "resources": {
+                "peak_vram_gib": 8.21,
+                "peak_commit_gib": 10.61,
+                "peak_ram_gib": 15.47,
+                "provenance": "measured"
+              }
+            }
+          ],
           "resources": {
             "peak_vram_gib": 9.85,
             "peak_commit_gib": 10.28,
@@ -2117,6 +2329,7 @@
           }
         }
       },
+      "preload_tier": "32k",
       "placements": [
         {
           "name": "32k",
@@ -2127,6 +2340,178 @@
           "moe_offload": {
             "cpu_layers": 24
           },
+          "variants": [
+            {
+              "name": "mix10c2048m2",
+              "runtime": "amd-rocm-b13171-mix",
+              "ubatch_size": 1024,
+              "moe_offload": {
+                "cpu_layers": 10
+              },
+              "spec_decoding": {
+                "type": "draft-mtp",
+                "draft_n_max": 2,
+                "draft_n_ubatch": 64
+              },
+              "cache_ram_mib": 2048,
+              "threads": 12,
+              "resources": {
+                "peak_vram_gib": 9.66,
+                "peak_commit_gib": 13.31,
+                "peak_ram_gib": 14.12,
+                "provenance": "measured"
+              }
+            },
+            {
+              "name": "cpu6u2048",
+              "ubatch_size": 2048,
+              "moe_offload": {
+                "cpu_layers": 6
+              },
+              "prefer_for": {
+                "min_prompt_tokens": 6144,
+                "max_output_tokens": 256
+              },
+              "threads": 12,
+              "resources": {
+                "peak_vram_gib": 10.12,
+                "peak_commit_gib": 12.79,
+                "peak_ram_gib": 16.59,
+                "provenance": "measured"
+              }
+            },
+            {
+              "name": "cpu8u2048",
+              "ubatch_size": 2048,
+              "moe_offload": {
+                "cpu_layers": 8
+              },
+              "prefer_for": {
+                "min_prompt_tokens": 6144,
+                "max_output_tokens": 256
+              },
+              "threads": 12,
+              "resources": {
+                "peak_vram_gib": 9.77,
+                "peak_commit_gib": 12.39,
+                "peak_ram_gib": 16.57,
+                "provenance": "measured"
+              }
+            },
+            {
+              "name": "cpu14u2048m2",
+              "ubatch_size": 2048,
+              "moe_offload": {
+                "cpu_layers": 14
+              },
+              "spec_decoding": {
+                "type": "draft-mtp",
+                "draft_n_max": 2,
+                "draft_n_ubatch": 64
+              },
+              "threads": 12,
+              "resources": {
+                "peak_vram_gib": 9.25,
+                "peak_commit_gib": 12.68,
+                "peak_ram_gib": 16.6,
+                "provenance": "measured"
+              }
+            },
+            {
+              "name": "cpu16u2048m2",
+              "ubatch_size": 2048,
+              "moe_offload": {
+                "cpu_layers": 16
+              },
+              "spec_decoding": {
+                "type": "draft-mtp",
+                "draft_n_max": 2,
+                "draft_n_ubatch": 64
+              },
+              "threads": 12,
+              "resources": {
+                "peak_vram_gib": 8.83,
+                "peak_commit_gib": 12.18,
+                "peak_ram_gib": 16.53,
+                "provenance": "measured"
+              }
+            },
+            {
+              "name": "cpu20u2048m2",
+              "ubatch_size": 2048,
+              "moe_offload": {
+                "cpu_layers": 20
+              },
+              "spec_decoding": {
+                "type": "draft-mtp",
+                "draft_n_max": 2,
+                "draft_n_ubatch": 64
+              },
+              "cache_ram_mib": 512,
+              "threads": 12,
+              "resources": {
+                "peak_vram_gib": 8.02,
+                "peak_commit_gib": 11.37,
+                "peak_ram_gib": 15.44,
+                "provenance": "measured"
+              }
+            },
+            {
+              "name": "cpu24u2048m1",
+              "ubatch_size": 2048,
+              "moe_offload": {
+                "cpu_layers": 24
+              },
+              "spec_decoding": {
+                "type": "draft-mtp",
+                "draft_n_max": 1,
+                "draft_n_ubatch": 64
+              },
+              "cache_ram_mib": 512,
+              "threads": 12,
+              "resources": {
+                "peak_vram_gib": 7.21,
+                "peak_commit_gib": 10.54,
+                "peak_ram_gib": 15.32,
+                "provenance": "measured"
+              }
+            },
+            {
+              "name": "mix24c512m2",
+              "runtime": "amd-rocm-b13171-mix",
+              "ubatch_size": 2048,
+              "moe_offload": {
+                "cpu_layers": 24
+              },
+              "spec_decoding": {
+                "type": "draft-mtp",
+                "draft_n_max": 2,
+                "draft_n_ubatch": 64
+              },
+              "cache_ram_mib": 512,
+              "threads": 12,
+              "resources": {
+                "peak_vram_gib": 7.1,
+                "peak_commit_gib": 10.64,
+                "peak_ram_gib": 10.53,
+                "provenance": "measured"
+              }
+            },
+            {
+              "name": "cpu24u2048",
+              "ubatch_size": 2048,
+              "moe_offload": {
+                "cpu_layers": 24
+              },
+              "cache_ram_mib": 512,
+              "resources": {
+                "peak_vram_gib": 6.49,
+                "peak_commit_gib": 9.06,
+                "peak_ram_gib": 14.67,
+                "provenance": "measured"
+              }
+            }
+          ],
           "resources": {
             "peak_vram_gib": 7.53,
             "peak_commit_gib": 9.11,

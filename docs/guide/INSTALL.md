@@ -35,7 +35,7 @@ cd Local_AI\server
 
 ### 2. Download what the manifest pins
 
-[`Get-V2Prerequisites.ps1`](../../server/scripts/v2/Get-V2Prerequisites.ps1) downloads llama-swap, the runtime and every model file of the roster, checks each by size and SHA-256, and never downloads a file that is already there and correct:
+[`Get-V2Prerequisites.ps1`](../../server/scripts/v2/Get-V2Prerequisites.ps1) checks llama-swap, all referenced runtimes and every model file in the roster. It verifies sizes and SHA-256 hashes on apply and skips files that already match.
 
 ```powershell
 .\scripts\v2\Get-V2Prerequisites.ps1          # what is missing, the URLs and the disk space
@@ -44,15 +44,18 @@ cd Local_AI\server
 
 The deployment serves every model of the canary roster, so all of them must be present. To install fewer, remove a model from `deployments` in the manifest first; it is then neither downloaded nor served.
 
-### 3. Point the runtime at your GPU
+The Qwen 4 canary uses b13042 and b13171 in separate directories. The second ZIP is about 507 MiB. To reuse cached ZIPs with downloads disabled, see the [offline instructions](../../server/docs/RUNBOOK.md#2-install-pinned-artifacts).
 
-The manifest (`config/models.yaml`) sets `HIP_VISIBLE_DEVICES=1` for the runtime, because the reference machine also has an integrated GPU at index 0. List the devices the runtime sees:
+### 3. Point both runtimes at your GPU
+
+The manifest (`config/models.yaml`) sets `HIP_VISIBLE_DEVICES=1` for both builds because the reference machine has an integrated GPU at index 0. Check that both list the same adapter.
 
 ```powershell
 & 'C:\IA\runtimes\llama.cpp\b13042-mix-4eb7550-rocm-gfx120X\llama-server.exe' --list-devices
+& 'C:\IA\runtimes\llama.cpp\b13171-mix-b01aa90-rocm-gfx120X\llama-server.exe' --list-devices
 ```
 
-If your card is not index 1, change `runtimes[].environment.HIP_VISIBLE_DEVICES` in the manifest to the index of your RX 9070-class card.
+If your card uses another index, set `runtimes[].environment.HIP_VISIBLE_DEVICES` to that index for both builds.
 
 ### 4. Build the binaries
 

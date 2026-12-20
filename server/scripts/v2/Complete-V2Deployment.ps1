@@ -332,12 +332,13 @@ try {
     # Record the artifacts this release actually serves, taken from the installed
     # manifest rather than the source tree.
     $installedManifest = Read-V2Manifest -Path (Join-Path $configRoot 'models.yaml')
-    foreach ($model in @($installedManifest.models | Where-Object { $_.deployments -contains $environmentName })) {
+    $deployedModels = @($installedManifest.models | Where-Object { $_.deployments -contains $environmentName })
+    foreach ($model in $deployedModels) {
         Add-V2ReleaseArtifact -Transaction $transaction -Kind 'model' -Id ([string]$model.id) -Path ([string]$model.artifact.path) -Sha256 ([string]$model.artifact.sha256) -Bytes ([long]$model.artifact.bytes)
-        $runtime = @($installedManifest.runtimes | Where-Object { $_.id -eq $model.runtime })[0]
-        if (@($transaction.artifacts | Where-Object { $_.kind -eq 'runtime' -and $_.id -eq [string]$runtime.id }).Count -eq 0) {
-            Add-V2ReleaseArtifact -Transaction $transaction -Kind 'runtime' -Id ([string]$runtime.id) -Path ([string]$runtime.artifact.path) -Sha256 ([string]$runtime.artifact.sha256) -Bytes ([long]$runtime.artifact.bytes)
-        }
+    }
+    foreach ($runtimeId in @(Get-V2RuntimeIds -Models $deployedModels)) {
+        $runtime = @($installedManifest.runtimes | Where-Object { $_.id -eq $runtimeId })[0]
+        Add-V2ReleaseArtifact -Transaction $transaction -Kind 'runtime' -Id ([string]$runtime.id) -Path ([string]$runtime.artifact.path) -Sha256 ([string]$runtime.artifact.sha256) -Bytes ([long]$runtime.artifact.bytes)
     }
 }
 catch {

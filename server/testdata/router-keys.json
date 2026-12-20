@@ -1,7 +1,9 @@
 {
   "version": 1,
-  "comment": "Router keys are <model id>--<tier name>. Read by Test-V2Manifest.ps1 (Get-V2PlacementRouterKey) and internal/edge/placements_test.go (PlacementRouterKey); both must agree on every row.",
+  "comment": "Router keys are <model id>--<tier name> with an optional --<variant> suffix. Read by Test-V2Manifest.ps1 (Get-V2PlacementRouterKey) and internal/edge/placements_test.go (PlacementRouterKey); both must agree on every row.",
   "valid": [
+    { "id": "local-model", "tier": "32k", "variant": "speed2", "key": "local-model--32k--speed2" },
+    { "id": "local-model", "tier": "128k", "variant": "a123456789012345", "key": "local-model--128k--a123456789012345" },
     {
       "id": "gemma4-12b-qat-ud-q4xl-256k",
       "tier": "32k",
@@ -59,6 +61,11 @@
     }
   ],
   "invalid": [
+    { "id": "local-model", "tier": "32k", "variant": "fast--bad", "why": "separator in a variant" },
+    { "id": "local-model", "tier": "32k", "variant": "Fast", "why": "uppercase variant" },
+    { "id": "local-model", "tier": "32k", "variant": "0cpu", "why": "variant starts with a digit" },
+    { "id": "local-model", "tier": "32k", "variant": "a1234567890123456", "why": "variant exceeds 16 characters" },
+    { "id": "a123456789012345678901234567890123456789012345678901234567", "tier": "32k", "variant": "fast", "why": "variant suffix makes key too long" },
     {
       "id": "a--b",
       "tier": "32k",

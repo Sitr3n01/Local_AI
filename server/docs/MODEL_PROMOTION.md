@@ -212,7 +212,9 @@ Remove the model from every deployment before setting `retired`. A runtime, temp
 
 ## Capacity rule
 
-A load is admitted only if the measured profile peak plus at least 1 GiB dedicated VRAM reserve and 4 GiB system commit reserve fits current capacity. An unknown resource envelope is never eligible for final deployment.
+The edge requires the profile peak plus a 3 GiB static dedicated VRAM reserve
+and a 4 GiB system commit reserve. An unknown resource envelope is never
+eligible for final deployment.
 
 Both reserves are enforced in `internal/edge/capacity.go`. The commit requirement includes any `cache_ram_mib` the model declares, because llama-server's host-RAM prompt cache is charged against the Windows commit limit exactly like the process working set. The VRAM requirement is compared against `runtimes[].device.vram_mib`; a static device budget is valid only because `provider.max_loaded_models` is pinned to `1`.
 
@@ -234,6 +236,34 @@ experimental tier (served only when asked for by name) is not part of the
 promotion decision and becomes admissible only after it has been measured and a
 long-context retrieval check has passed at its depth.
 
+### Alternatives within one tier
+
+[ADR 0031](adr/0031-measured-placements-within-a-window.md) describes ordered
+`placements[].variants`. Only stable tiers can declare them. Each alternative
+must have its own three positive measured peaks. Copying estimates from a
+different split, microbatch, projector placement or speculative depth can
+understate either host or device costs. Include the effective CPU thread
+count, host cache setting and any separate draft microbatch in that identity.
+The base window uses the model's runtime. A measured variant may specify
+`runtime` to bind its measurements to a different pinned release on the
+same device. A source-built fork still needs its own model and promotion
+path. A change of build requires new evidence for that variant. For each
+alternative record the runtime,
+weights, launch arguments, idle desktop, working set, cold commit, dedicated
+and shared GPU peaks, cache behavior, retention and capability checks. Keep the
+original process as a fallback. A `prefer_for` rule needs measured short and
+long completions on the same inputs, text retrieval probes and a check that
+a working prefix wins over a cold speed preference. Verify launch and admission
+separately from a direct engine benchmark.
+
+Live admission checks the process peak plus current dedicated usage against
+`device.usable_vram_mib`. For a variant, a lower `variant_vram_limit_mib`
+also applies, without the 0.5 GiB tolerance used for base processes. Both
+live admission and automatic context must be enabled. A faster cold
+placement changes neither the advertised window nor promotion status. See
+the [32k candidate results](experimental/32k-inference-2026-12-18.md) for the
+limits of the reference evidence.
+
 ## Measuring the resource envelope
 
 The three peaks are not interchangeable and are not all read from the same place:
@@ -241,7 +271,7 @@ The three peaks are not interchangeable and are not all read from the same place
 | Field | What to record | Where |
 |---|---|---|
 | `peak_vram_gib` | Worst observed dedicated VRAM for the model process | GPU counters |
-| `peak_commit_gib` | Worst observed **increase** in system committed bytes, not the absolute total | Commit charge, before minus after |
+| `peak_commit_gib` | Worst observed **increase** in system committed bytes, not the absolute total | Peak commit charge during startup and the first request minus the idle baseline |
 | `peak_ram_gib` | Worst observed process working set | Process counters |
 
 Two rules make these numbers usable:

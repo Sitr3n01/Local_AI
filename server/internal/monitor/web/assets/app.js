@@ -580,6 +580,9 @@
         facts.push({ label: 'Velocidade', value: live.phase === 'generating' ? core.rate(live.tokens_per_second) : DASH, unit: 'tok/s', tone: 'accent' });
         facts.push({ label: 'Saída', value: core.int(live.output_tokens), unit: ceiling ? '/ ' + core.tokens(ceiling) : '' });
         facts.push({ label: '1º token', value: core.duration(live.ttft_ms) });
+        if (isNum(live.first_text_ms) && live.first_text_ms !== live.ttft_ms) {
+          facts.push({ label: '1º texto', value: core.duration(live.first_text_ms) });
+        }
         facts.push({ label: 'Decorrido', value: core.duration(live.elapsed_ms) });
         if (phase === 'generating' && ceiling) {
           setProgress('determinate', live.output_tokens / ceiling, 'accent', core.int(live.output_tokens) + ' de ' + core.int(ceiling) + ' tokens de saída (' + core.percent(live.output_tokens / ceiling) + ')');
@@ -914,7 +917,7 @@
         vram.chipTone = occupancy >= 0.97 ? 'danger' : occupancy >= 0.92 ? 'warn' : 'muted';
         var state = status.gpu_memory ? status.gpu_memory.state : '';
         vram.sub = 'Modelo ' + core.gibFromMiB(modelMiB) + ' GiB · resto do sistema ' + core.gibFromMiB(others) + ' GiB' +
-          (state === 'pressured' ? ' · paginando' : state === 'elevated' ? ' · perto de paginar' : '');
+          (state === 'pressured' ? ' · risco de paginação' : state === 'elevated' ? ' · ocupação alta' : '');
         vram.subTone = state === 'pressured' ? 'danger' : state === 'elevated' || occupancy >= 0.95 ? 'warn' : null;
       } else if (id && status) {
         var outlook = domain.vramOutlook(snap, id);
@@ -1148,12 +1151,25 @@
     var status = edgeDown(snap) ? null : statusOf(snap);
     var verdict = status && status.gpu_memory ? status.gpu_memory.state : null;
     var verdicts = {
-      ok: { tag: 'normal', tone: 'accent', sub: 'sem paginação da VRAM para a RAM' },
+      ok: { tag: 'normal', tone: 'accent', sub: 'uso dentro da margem observada' },
       elevated: { tag: 'elevada', tone: 'warn', sub: 'a VRAM está quase cheia' },
-      pressured: { tag: 'paginando', tone: 'danger', sub: 'VRAM cheia: o driver pagina pela PCIe' }
+      pressured: { tag: 'pressão alta', tone: 'danger', sub: 'risco de paginação da VRAM' }
     };
     var judged = verdicts[verdict];
-    setTile('shared', core.gibFromMiB(hardware.vram_shared_mib), judged ? judged.sub : 'memória do sistema usada pela GPU', judged ? judged.tag : '', judged ? judged.tone : null);
+    var shared = judged ? judged.sub : 'memória do sistema usada pela GPU';
+    var proc = hardware.model_process;
+    var hint = shared + '.';
+    if (proc && proc.count === 1 && isNum(proc.vram_shared_mib)) {
+      shared = 'llama-server ' + core.int(proc.vram_shared_mib) + ' MiB';
+      if (isNum(proc.shared_delta_mib)) {
+        var delta = Math.round(proc.shared_delta_mib);
+        shared += ' · ' + (delta > 0 ? '+' : '') + core.int(delta) + ' MiB';
+        hint += ' Variação desde a última amostra em repouso do mesmo processo.';
+      }
+      hint += ' O contador do processo e o total da placa podem incluir alocações compartilhadas. Confira a velocidade de leitura do pedido.';
+    }
+    setTile('shared', core.gibFromMiB(hardware.vram_shared_mib), shared, judged ? judged.tag : '', judged ? judged.tone : null);
+    $('tile-shared-sub').title = hint;
     setTone(document.querySelector('.tile[data-tile="shared"]'), judged && judged.tone !== 'accent' ? judged.tone : null);
     core.drawSpark('shared', history.vram_shared_mib, Math.max(2048, core.seriesMax(history.vram_shared_mib) * 1.15));
   }
@@ -1206,6 +1222,22 @@
     setText(cells[6], view.rate);
     cells[6].title = view.rateTitle || '';
     setText(cells[7], view.duration);
+    cells[7].title = view.durationTitle || '';
+  }
+
+  function requestTitle(record) {
+    return [record.model, record.tier, record.variant, record.runtime_id].filter(Boolean).join(' · ');
+  }
+
+  function requestTimingTitle(record) {
+    var times = [];
+    if (isNum(record.ttft_ms)) {
+      times.push('1º token em ' + core.duration(record.ttft_ms));
+    }
+    if (isNum(record.first_text_ms)) {
+      times.push('1º texto em ' + core.duration(record.first_text_ms));
+    }
+    return times.join(' · ');
   }
 
   function requestView(status, record) {
@@ -1221,12 +1253,26 @@
     var via = external ? (record.source_label || record.label) + ' · log do servidor' : estimate ? (record.label || '') + ' · estimado pelo uso da GPU' :
       'cia-edge' + (record.route ? ' · ' + domain.routeLabel(record.route) : '');
     var decode = isNum(record.decode_tokens_per_second) ? record.decode_tokens_per_second : record.tokens_per_second;
+    var rates = [domain.metricEvidence(evidence.decode_rate, decode)];
+    if (isNum(record.prompt_tokens_per_second)) {
+      rates.push('Leitura de ' + core.rate(record.prompt_tokens_per_second) + ' tok/s');
+    }
+    if (Number.isSafeInteger(record.draft_n_accepted) && Number.isSafeInteger(record.draft_n) &&
+        record.draft_n > 0 && record.draft_n_accepted >= 0 && record.draft_n_accepted <= record.draft_n) {
+      rates.push(core.int(record.draft_n_accepted) + ' de ' + core.int(record.draft_n) + ' tokens de rascunho aceitos (' + core.percent(record.draft_n_accepted / record.draft_n) + ')');
+      // A stricter draft threshold may raise acceptance while contributing fewer tokens.
+      // Stream events are not output token counts.
+      if (!estimate && !record.output_estimated && Number.isSafeInteger(record.output_tokens) &&
+          record.output_tokens > 0 && record.draft_n_accepted <= record.output_tokens) {
+        rates.push('Aceitos equivalem a ' + core.percent(record.draft_n_accepted / record.output_tokens) + ' da saída');
+      }
+    }
     return {
-      time: core.clock(record.started_at), model: name, via: via, title: record.model || '', badges: badges,
+      time: core.clock(record.started_at), model: name, via: via, title: requestTitle(record), badges: badges,
       prompt: core.int(record.prompt_tokens), promptTitle: domain.metricEvidence(evidence.prompt, record.prompt_tokens),
       cached: isNum(record.cached_tokens) ? core.int(record.cached_tokens) : DASH,
       output: (record.output_estimated ? '≈' : '') + core.int(record.output_tokens), outputTitle: domain.metricEvidence(evidence.output, record.output_tokens),
-      rate: (evidence.decode_rate === 'wall-clock-estimate' ? '≈' : '') + core.rate(decode), rateTitle: domain.metricEvidence(evidence.decode_rate, decode),
+      rate: (evidence.decode_rate === 'wall-clock-estimate' ? '≈' : '') + core.rate(decode), rateTitle: rates.filter(Boolean).join(' · '), durationTitle: requestTimingTitle(record),
       duration: core.duration(record.duration_ms), failed: !!finish.failed, external: external || estimate
     };
   }
@@ -1234,7 +1280,7 @@
   function liveView(status, live) {
     var ceiling = isNum(live.max_output_tokens) ? live.max_output_tokens : null;
     return {
-      time: 'agora', model: domain.shortName(status, live.model), via: 'cia-edge · ' + (domain.routeLabel(live.route) || '') + ' · ao vivo', title: live.model,
+      time: 'agora', model: domain.shortName(status, live.model), via: 'cia-edge · ' + (domain.routeLabel(live.route) || '') + ' · ao vivo', title: requestTitle(live), durationTitle: requestTimingTitle(live),
       badges: [{ text: live.phase === 'generating' ? 'gerando' : 'lendo', tone: 'accent' }].concat(live.cold_start ? [{ text: 'frio', tone: 'info' }] : []),
       prompt: DASH, cached: DASH, output: core.int(live.output_tokens) + (ceiling ? ' / ' + core.tokens(ceiling) : ''),
       rate: live.phase === 'generating' ? core.rate(live.tokens_per_second) : DASH, duration: core.duration(live.elapsed_ms), live: true
@@ -1687,12 +1733,37 @@
 
     var ceiling = isNum(profile.n_predict) ? profile.n_predict : profile.max_output_tokens;
     var facts = [
-      ['Contexto', core.tokens(entry.context_tokens) + ' tokens'],
+      [capacity.tier ? 'Limite de contexto' : 'Contexto', core.tokens(entry.context_tokens) + ' tokens'],
       ['Saída máx.', core.tokens(ceiling)],
       ['Cache K/V', profile.cache_type_k ? profile.cache_type_k + ' / ' + profile.cache_type_v : DASH]
     ];
     if (profile.weights) {
       facts.push(['Pesos', profile.weights]);
+    }
+    if (isNum(profile.max_output_tokens) && profile.max_output_tokens !== ceiling) {
+      facts.push(['Reserva de saída padrão', core.tokens(profile.max_output_tokens) + ' tokens']);
+    }
+    if (capacity.tier) {
+      var windowLabel = entry.active ? 'Janela carregada' : entry.available ? 'Janela de pré-carga' : 'Janela avaliada';
+      facts.push([windowLabel, capacity.tier + (capacity.variant ? ' · ' + capacity.variant : '')]);
+    }
+    if (isNum(profile.ubatch_size)) {
+      facts.push(['Microlote', core.int(profile.ubatch_size) + ' tokens']);
+    }
+    if (isNum(profile.threads)) {
+      facts.push(['Threads da CPU', core.int(profile.threads)]);
+    }
+    if (isNum(profile.cache_ram_mib)) {
+      facts.push(['Cache de prompts', core.int(profile.cache_ram_mib) + ' MiB']);
+    }
+    if (isNum(profile.draft_n_ubatch)) {
+      facts.push(['Microlote do rascunho', core.int(profile.draft_n_ubatch) + ' tokens']);
+    }
+    if (isNum(profile.draft_n_max)) {
+      facts.push(['MTP', 'até ' + core.int(profile.draft_n_max) + (profile.draft_n_max === 1 ? ' token' : ' tokens') + ' por passo']);
+    }
+    if (typeof profile.mmproj_offload === 'boolean') {
+      facts.push(['Projetor de visão', profile.mmproj_offload ? 'GPU' : 'CPU']);
     }
     if (profile.moe_offload) {
       facts.push(['MoE na CPU', profile.moe_offload.cpu_all ? 'todos os especialistas' : isNum(profile.moe_offload.cpu_layers) ? profile.moe_offload.cpu_layers + ' camadas' : DASH]);
@@ -1703,7 +1774,7 @@
     if (isNum(profile.compact_threshold_tokens)) {
       facts.push(['Compactação', 'em ' + core.tokens(profile.compact_threshold_tokens)]);
     }
-    facts.push(['Runtime', ([runtime.engine, runtime.variant].filter(Boolean).join(' ') + (runtime.backend ? ' · ' + runtime.backend : '')) || DASH]);
+    facts.push(['Runtime', [runtime.id, [runtime.engine, runtime.variant].filter(Boolean).join(' '), runtime.backend].filter(Boolean).join(' · ') || DASH]);
     var requirements = [];
     if (isNum(capacity.required_physical_gib)) {
       requirements.push('RAM ' + core.one(capacity.required_physical_gib));
@@ -2229,7 +2300,8 @@
     var type;
     if (format === 'csv') {
       var columns = ['started_at', 'source_label', 'model', 'route', 'status', 'finish', 'prompt_tokens', 'cached_tokens', 'output_tokens',
-        'prompt_tokens_per_second', 'decode_tokens_per_second', 'ttft_ms', 'duration_ms', 'context_tokens', 'output_estimated'];
+        'prompt_tokens_per_second', 'decode_tokens_per_second', 'ttft_ms', 'duration_ms', 'context_tokens', 'output_estimated',
+        'tier', 'variant', 'first_text_ms', 'draft_n', 'draft_n_accepted', 'runtime_id'];
       var escape = function (value) {
         if (value === null || value === undefined) {
           return '';

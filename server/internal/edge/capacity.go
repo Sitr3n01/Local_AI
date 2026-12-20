@@ -52,11 +52,13 @@ type memorySnapshot struct {
 }
 
 type capacityStatus struct {
-	Admission string `json:"admission"`
-	Model     string `json:"model"`
+	TierReasons map[string]string `json:"tier_reasons,omitempty"`
+	Admission   string            `json:"admission"`
+	Model       string            `json:"model"`
 	// Tier names the context window this verdict is about; empty for a model
 	// judged as a whole.
 	Tier                string   `json:"tier,omitempty"`
+	Variant             string   `json:"variant,omitempty"`
 	ModelRunning        bool     `json:"model_running"`
 	CommitHeadroomGiB   *float64 `json:"commit_headroom_gib"`
 	RequiredCommitGiB   *float64 `json:"required_commit_gib"`
@@ -98,10 +100,7 @@ type runningResponse struct {
 
 func (s *Server) capacityFor(ctx context.Context, model Model) (capacityStatus, map[string]string) {
 	snapshot := s.routerSnapshot(ctx)
-	memory, metricErr := s.memoryStatus()
-	capacity := capacityFromTiers(model, s.cfg.Models, snapshot.running, snapshot.tiers, snapshot.err, memory, metricErr)
-	gpu, gpuErr := s.gpuReading()
-	return s.liveVRAM(capacity, model, snapshot.running, snapshot.tiers, gpu, gpuErr), snapshot.running
+	return s.statusChoice(model, s.admissionReading(snapshot, false)).capacity, snapshot.running
 }
 
 // vramSlackGiB is how far a model's peak may exceed the VRAM free right now and
@@ -141,7 +140,13 @@ func liveVRAMVerdict(capacity capacityStatus, model Model, allowed []Model, runn
 	if reclaim > 0 {
 		capacity.ReclaimableVRAMGiB = floatPointer(roundGiB(reclaim))
 	}
-	if *model.PeakVRAMGiB > free+vramSlackGiB {
+	// Spend the tolerance only on the existing base profile. Newly selected
+	// variants must fit inside the measured runtime ceiling on their own.
+	slack := vramSlackGiB
+	if model.Variant != "" {
+		slack = 0
+	}
+	if *model.PeakVRAMGiB > free+slack {
 		capacity.Available = false
 		capacity.Reason = "insufficient_vram_now"
 	}
@@ -152,7 +157,7 @@ func liveVRAMVerdict(capacity capacityStatus, model Model, allowed []Model, runn
 // model out: its manifest peak at the tier it runs at. Unlike host memory, an
 // estimated peak is credited too, because this projection only decides whether
 // to try the unload; the verdict that admits the incoming model is taken again,
-// on a fresh reading, once the unload is done (capacityAfterUnload).
+// on a fresh reading, once the unload is done (chooseAfterUnload).
 func reclaimableVRAMFrom(allowed []Model, running, loadedTier map[string]string) float64 {
 	var reclaim float64
 	for _, candidate := range allowed {
@@ -160,7 +165,7 @@ func reclaimableVRAMFrom(allowed []Model, running, loadedTier map[string]string)
 			continue
 		}
 		if name := loadedTier[candidate.ID]; name != "" {
-			if tier, found := candidate.tierByName(name); found {
+			if tier, found := candidate.tierBySlot(name); found {
 				candidate = candidate.viewOf(tier)
 			}
 		}
@@ -169,47 +174,6 @@ func reclaimableVRAMFrom(allowed []Model, running, loadedTier map[string]string)
 		}
 	}
 	return reclaim
-}
-
-// liveFittingTier is the largest non-experimental tier of a model that passes
-// static admission and fits the VRAM free right now. The status and the
-// control load otherwise judge a model by its ceiling tier, and on a busy
-// desktop a model whose 512k tier does not fit can still serve its 256k one.
-// False when no tier fits: the caller then reports the ceiling's refusal, which
-// says what to close.
-func (s *Server) liveFittingTier(model Model, running, loadedTier map[string]string, gpu gpuMemorySnapshot, gpuErr error) (Tier, bool) {
-	tiers := model.tierList()
-	for index := len(tiers) - 1; index >= 0; index-- {
-		tier := tiers[index]
-		if tier.Experimental {
-			continue
-		}
-		view := model.viewOf(tier)
-		if !staticallyAdmissible(view) {
-			continue
-		}
-		if liveVRAMVerdict(capacityStatus{Available: true}, view, s.cfg.Models, running, loadedTier, gpu, gpuErr).Available {
-			return tier, true
-		}
-	}
-	return Tier{}, false
-}
-
-// statusCapacity is a model's verdict as /api/v1/status reports it: the static
-// and host-memory checks, then the live VRAM check. A tiered model whose
-// ceiling does not fit right now is still available when a smaller tier does,
-// and the verdict is then that tier's.
-func (s *Server) statusCapacity(model Model, running, loadedTier map[string]string, runningErr error, memory memorySnapshot, metricErr error, gpu gpuMemorySnapshot, gpuErr error) capacityStatus {
-	capacity := s.liveVRAM(capacityFromTiers(model, s.cfg.Models, running, loadedTier, runningErr, memory, metricErr),
-		model, running, loadedTier, gpu, gpuErr)
-	if capacity.Reason == "insufficient_vram_now" && model.hasTiers() {
-		if tier, ok := s.liveFittingTier(model, running, loadedTier, gpu, gpuErr); ok {
-			view := model.viewOf(tier)
-			capacity = s.liveVRAM(capacityFromTiers(view, s.cfg.Models, running, loadedTier, runningErr, memory, metricErr),
-				view, running, loadedTier, gpu, gpuErr)
-		}
-	}
-	return capacity
 }
 
 // liveVRAM applies liveVRAMVerdict when the live check is on.
@@ -230,7 +194,7 @@ func (s *Server) gpuReading() (gpuMemorySnapshot, error) {
 
 // After an unload the outgoing process has exited, but the driver can take a
 // moment to hand its memory back, and the cached reading still shows it.
-// capacityAfterUnload reads fresh, a few times, before calling a model too big.
+// chooseAfterUnload reads fresh, a few times, before calling a model too big.
 var (
 	afterUnloadVRAMReads    = 8
 	afterUnloadVRAMInterval = 250 * time.Millisecond
@@ -260,7 +224,7 @@ func reclaimableFrom(allowed []Model, running map[string]string, loadedTier map[
 			continue
 		}
 		if name := loadedTier[candidate.ID]; name != "" {
-			if tier, found := candidate.tierByName(name); found {
+			if tier, found := candidate.tierBySlot(name); found {
 				candidate = candidate.viewOf(tier)
 			}
 		}
@@ -288,7 +252,7 @@ func capacityFrom(model Model, allowed []Model, running map[string]string, runni
 func capacityFromTiers(model Model, allowed []Model, running map[string]string, loadedTier map[string]string, runningErr error, memory memorySnapshot, metricErr error) capacityStatus {
 	_, isRunning := running[model.ID]
 	if isRunning && model.Tier != "" && loadedTier != nil {
-		if name, known := loadedTier[model.ID]; known && name != model.Tier {
+		if name, known := loadedTier[model.ID]; known && name != slotName(model.Tier, model.Variant) {
 			isRunning = false
 		}
 	}
@@ -303,6 +267,7 @@ func capacityFromTiers(model Model, allowed []Model, running map[string]string, 
 		Admission:          "commit-headroom",
 		Model:              model.ID,
 		Tier:               model.Tier,
+		Variant:            model.Variant,
 		ModelRunning:       isRunning,
 		ReserveCommitGiB:   commitReserveGiB,
 		ReservePhysicalGiB: physicalReserveGiB,
@@ -483,49 +448,6 @@ func exceedsVRAMBudget(model Model) bool {
 	return *model.PeakVRAMGiB+vramReserveGiB > *model.DeviceVRAMGiB
 }
 
-// prepareInferenceCapacity runs while the inference slot is held. A measured
-// peak is an upper bound, not the memory an outgoing process currently holds.
-// Projected reclaim may justify trying an unload, but only the fresh host
-// measurements after that unload can admit the incoming model.
-func (s *Server) prepareInferenceCapacity(ctx context.Context, model Model) (capacityStatus, error) {
-	capacity, running := s.capacityFor(ctx, model)
-	if !capacity.Available || capacity.ModelRunning || len(running) == 0 {
-		return capacity, nil
-	}
-	if err := s.routerOperation(ctx, http.MethodPost, "/api/models/unload"); err != nil {
-		return capacity, err
-	}
-	return s.capacityAfterUnload(ctx, model)
-}
-
-func (s *Server) capacityAfterUnload(ctx context.Context, model Model) (capacityStatus, error) {
-	running, err := s.runningModels(ctx)
-	if err != nil {
-		return capacityStatus{}, err
-	}
-	if len(running) != 0 {
-		return capacityStatus{}, errors.New("router still reports a loaded model after unload")
-	}
-	memory, metricErr := s.memoryStatus()
-	capacity := capacityFrom(model, s.cfg.Models, running, nil, memory, metricErr)
-	if !s.cfg.VRAMAdmission || !capacity.Available || s.gpuMemory == nil {
-		return capacity, nil
-	}
-	verdict := capacity
-	for attempt := 1; ; attempt++ {
-		gpu, gpuErr := s.gpuMemory()
-		verdict = liveVRAMVerdict(capacity, model, s.cfg.Models, running, nil, gpu, gpuErr)
-		if verdict.Available || attempt >= afterUnloadVRAMReads {
-			return verdict, nil
-		}
-		select {
-		case <-ctx.Done():
-			return verdict, nil
-		case <-time.After(afterUnloadVRAMInterval):
-		}
-	}
-}
-
 // refusalText is what a client shows for a refused model. The process table
 // is read only for a memory refusal, and only once the refusal is certain.
 func (s *Server) refusalText(capacity capacityStatus) string {
@@ -537,10 +459,8 @@ func (s *Server) refusalText(capacity capacityStatus) string {
 }
 
 // routerSnapshot is what the router reports as running, by public model ID: the
-// router's state for the process, and the tier it is loaded at. A router key is
-// <id>--<tier> for a model with tiers and the ID itself for one without; both
-// resolve to the same public model, so nothing outside this file ever sees a
-// key.
+// process state and the exact slot. A missing slot for a running model
+// with alternatives is ambiguous. Never guess which one holds the prefix.
 type routerSnapshot struct {
 	running map[string]string
 	tiers   map[string]string
@@ -580,10 +500,22 @@ func (s *Server) routerSnapshot(ctx context.Context) routerSnapshot {
 	for _, item := range payload.Running {
 		modelID, tier, known := routerKeyOf(s.cfg.Models, item.Model)
 		if !known {
-			if _, allowed := s.allowed[item.Model]; !allowed {
-				continue
-			}
 			modelID = item.Model
+			if _, allowed := s.allowed[modelID]; !allowed {
+				// A stale private key still occupies the model's reserved
+				// namespace. Record the model without claiming to know its slot.
+				id, _, private := strings.Cut(item.Model, routerKeySeparator)
+				model, found := s.modelByID(id)
+				if !private || !found || !model.hasVariants() {
+					continue
+				}
+				modelID = id
+			}
+		}
+		if _, seen := snapshot.running[modelID]; seen && snapshot.tiers[modelID] != tier {
+			// Contradictory slots must remain ambiguous in either order.
+			delete(snapshot.tiers, modelID)
+			tier = ""
 		}
 		snapshot.running[modelID] = strings.TrimSpace(item.State)
 		if tier != "" {

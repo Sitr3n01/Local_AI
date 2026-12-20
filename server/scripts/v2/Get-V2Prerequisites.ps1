@@ -15,7 +15,8 @@ gets exactly the bytes the roster was qualified with:
 Every file is checked by size and SHA-256 before it is moved into place, and a
 file already present is only verified, never downloaded again. Preview is the
 default: it lists what is present, what is missing, the URLs and the disk space
-needed, and changes nothing. -Apply downloads.
+needed, and changes nothing. -Apply downloads. Use -Offline with -DownloadRoot
+to consume only previously acquired archives. No network fallback is allowed.
 
 The install layout is the manifest's (C:\IA\models, C:\IA\runtimes and
 C:\IA\local-ai-v2). Run it before the first deployment, or elevated once the
@@ -35,6 +36,7 @@ param(
     [switch]$SkipModels,
     [string]$HuggingFaceBaseUri = 'https://huggingface.co',
     [string]$DownloadRoot = (Join-Path $env:TEMP 'cia-v2-prerequisites'),
+    [switch]$Offline,
     # Also hash the files already present (always done by -Apply before skipping one).
     [switch]$VerifyPresent,
     # For the self-test only: accept file:// sources.
@@ -129,7 +131,7 @@ if ($Models.Count -gt 0) {
     $deployable = @($deployable | Where-Object { [string]$_.id -in $Models })
 }
 
-foreach ($runtimeId in @($deployable | ForEach-Object { [string]$_.runtime } | Sort-Object -Unique)) {
+foreach ($runtimeId in @(Get-V2RuntimeIds -Models $deployable)) {
     $runtime = @($manifest.runtimes | Where-Object { [string]$_.id -eq $runtimeId })[0]
     if (-not (Test-V2Property $runtime 'source')) {
         $items.Add([pscustomobject]@{ kind = 'runtime'; id = $runtimeId; uri = ''; destination = $runtime.artifact.path
@@ -163,15 +165,22 @@ $drives = @($toFetch | Group-Object { [IO.Path]::GetPathRoot($_.destination) } |
 
 $report = [pscustomobject]@{
     mode = $(if ($Apply) { 'apply' } else { 'preview' })
+    offline = [bool]$Offline
     manifest = (Resolve-Path -LiteralPath $ManifestPath).Path
     environment = $environmentName
     items = @($unique | Select-Object kind, id, state, bytes, destination, uri)
-    to_download = $toFetch.Count
+    to_download = $(if ($Offline) { 0 } else { $toFetch.Count })
+    required_from_cache = $(if ($Offline) { $toFetch.Count } else { 0 })
     disk = $drives
 }
 if (-not $Apply) {
     $report | ConvertTo-Json -Depth 5
-    Write-Host 'Preview only. Nothing was downloaded or written. Re-run with -Apply to download and verify the missing files.'
+    if ($Offline) {
+        Write-Host "Preview only. Offline apply requires matching archives in '$DownloadRoot'. No files changed."
+    }
+    else {
+        Write-Host 'Preview only. Nothing was downloaded or written. Re-run with -Apply to download and verify the missing files.'
+    }
     return
 }
 
@@ -184,12 +193,33 @@ foreach ($item in $noSource) {
         throw "A file is present but differs from the manifest; move it away and run again: $($item.destination)"
     }
 }
-$curl = Get-Command curl.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-if ($null -eq $curl) { throw 'curl.exe is required (it ships with Windows 10 1803 and later).' }
-New-Item -ItemType Directory -Force -Path $DownloadRoot | Out-Null
+function Get-V2CachedArchive {
+    param([object]$Item)
+    if (-not $Item.archive_member) { return }
+    $path = Join-Path $DownloadRoot ([IO.Path]::GetFileName(([uri]$Item.uri).LocalPath))
+    if ((Get-V2FileState -Path $path -Bytes $Item.archive_bytes -Sha256 $Item.archive_sha256 -NoSize:($Item.archive_bytes -eq 0)) -eq 'present') {
+        return $path
+    }
+}
+
+if ($Offline) {
+    # Check the complete set before placing anything. Never overwrite a bad
+    # cached file with a download, even when it vanishes after this preflight.
+    foreach ($item in $toFetch) {
+        if (-not (Get-V2CachedArchive -Item $item)) {
+            throw "Offline preparation requires a matching cached archive for '$($item.id)'. No download attempted."
+        }
+    }
+}
+else {
+    $curl = Get-Command curl.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($null -eq $curl) { throw 'curl.exe is required (it ships with Windows 10 1803 and later).' }
+    New-Item -ItemType Directory -Force -Path $DownloadRoot | Out-Null
+}
 
 function Invoke-V2Download {
     param([string]$Uri, [string]$Target, [long]$Bytes, [string]$Sha256)
+    if ($Offline) { throw 'Downloads are disabled in offline mode.' }
     & $curl.Source --fail --location --silent --show-error --retry 3 --continue-at - --output $Target $Uri
     if ($LASTEXITCODE -ne 0) { throw "Download failed (curl exit $LASTEXITCODE): $Uri" }
     if ($Bytes -gt 0 -and (Get-Item -LiteralPath $Target).Length -ne $Bytes) {
@@ -206,9 +236,9 @@ $done = [System.Collections.Generic.List[object]]::new()
 foreach ($item in $toFetch) {
     $directory = Split-Path -Parent $item.destination
     if ($item.archive_member) {
-        $archive = Join-Path $DownloadRoot ([IO.Path]::GetFileName(([uri]$item.uri).LocalPath))
-        if (-not (Test-Path -LiteralPath $archive -PathType Leaf) -or
-            (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $item.archive_sha256) {
+        $archive = Get-V2CachedArchive -Item $item
+        if (-not $archive) {
+            $archive = Join-Path $DownloadRoot ([IO.Path]::GetFileName(([uri]$item.uri).LocalPath))
             Invoke-V2Download -Uri $item.uri -Target $archive -Bytes $item.archive_bytes -Sha256 $item.archive_sha256
         }
         $staging = Join-Path $DownloadRoot ('extract-' + [Guid]::NewGuid().ToString('N'))
@@ -247,7 +277,7 @@ foreach ($item in $toFetch) {
 
 $report.items = @($unique | ForEach-Object {
         $state = $_.state
-        if ($done -contains $_.destination) { $state = 'downloaded' }
+        if ($done -contains $_.destination) { $state = if ($Offline) { 'from-cache' } else { 'downloaded' } }
         [pscustomobject]@{ kind = $_.kind; id = $_.id; state = $state; bytes = $_.bytes; destination = $_.destination }
     })
 $report | ConvertTo-Json -Depth 5

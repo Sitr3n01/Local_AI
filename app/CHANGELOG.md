@@ -2,6 +2,14 @@
 
 Formato livre, do mais novo para o mais antigo. Datas em dia/mês de 2026.
 
+## Em desenvolvimento
+
+- O app consulta a memória disponível para a janela pedida. Uma pré-carga
+  em 32k pode coexistir com uma janela maior disponível. Assim, um erro de
+  outro tipo no agente deixa de parecer falta de memória só por causa do
+  tamanho da pré-carga. Na recusa, “Tentar com” considera as janelas estáveis
+  que o servidor avaliou e continua funcionando com versões anteriores.
+
 ## 1.2.0 (12/12)
 
 O primeiro uso de verdade pediu rodadas de correção: o chat, o agente, a barra lateral, as configurações, o servidor e os menus. A última foi a verificação de lançamento, com as notas em `docs/historico/RESULTADOS-LANCAMENTO-20261210.md`.

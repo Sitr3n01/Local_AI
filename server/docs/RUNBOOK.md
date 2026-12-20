@@ -16,6 +16,26 @@ The installation check is expected to report missing v2 files before the first d
 
 ## 2. Install pinned artifacts
 
+The canary with Qwen 4 requires both Unsloth ROCm gfx120X releases in
+separate directories. Keep b13042 for the base windows and b13171 for
+selected 32k alternatives. Both must see the same GPU. The archive name
+and both SHA-256 pins for each release are in `config/models.yaml`.
+
+To reuse previously downloaded archives, point `-DownloadRoot` at the
+directory holding the original ZIP files. With `-Offline` the prerequisite
+script cannot download a replacement. A preview lists the requirements.
+On apply it checks every required cached archive before extraction. Use
+`-SkipModels` only if the model files and projectors are already present.
+
+```powershell
+.\scripts\v2\Get-V2Prerequisites.ps1 -Environment Canary -SkipModels -Offline -DownloadRoot $archiveDirectory
+```
+
+The preview writes nothing. Adding `-Apply` places missing dependencies.
+It does not activate a release. Configuration generation requires each
+executable and checks its hash before reading its options. Never copy
+DLLs between the two builds or point a deployment at a laboratory folder.
+
 Build from tracked source. Never build an elevated process directly into the
 protected `bin` directory. `Build-V2Binaries.ps1` runs the complete Go test
 suite and atomically publishes exactly eight application artifacts to the
@@ -507,11 +527,43 @@ unless the roster changes or a client misbehaves.
 
 | Knob | Default | Effect |
 |---|---|---|
-| `CIA_EDGE_CONTEXT_AUTO=off` | on | Always load the largest non-experimental tier and ignore `X-CIA-Context`: the behaviour before tiers. The first thing to try when a model loads the wrong window |
-| `CIA_EDGE_VRAM_ADMISSION=off` | on | Stop refusing loads that do not fit the VRAM free right now. When on, a model whose runtime declares `device.usable_vram_mib` (the measured ceiling, 12990 MiB on the reference workstation) is admitted only if its tier's `peak_vram_gib` fits under that ceiling minus the adapter's live dedicated usage, plus what unloading the current model frees, with 0.5 GiB of slack. A refusal (`insufficient_vram_now`) names the numbers and says to close GPU applications; the status and a tray load fall back to the largest tier that fits. A model already running is never refused by it |
+| `CIA_EDGE_CONTEXT_AUTO=off` | on | Use the ceiling for inference and ignore `X-CIA-Context`. Disable new variants and cold preload preferences. The live admission check can still prevent a load. |
+| `CIA_EDGE_VRAM_ADMISSION=off` | on | Disable the live GPU check and new variant selection. Keep this check on for normal use. With the check enabled the reference runtime declares a 12,990 MiB usable ceiling. See the placement rules below. |
 | `CIA_EDGE_SAMPLING_POLICY=eigent:override,opencode:none` | none | Default `apply` mode per client label for requests that do not state one in `X-CIA-Sampling`. `label:none` opts a client out of the card |
 | `X-CIA-Context: auto\|<tier>` | auto | Per request. A named tier means "at least this"; an unknown name is served as auto and counted |
 | `X-CIA-Sampling` / `X-CIA-Mode` | fill | Per request; the contract is `CONTRATO-PERFIS.md` in IA_SH_2 |
+
+### Choosing the first process
+
+For a cold administrative load, check `preload_tier`. The two Qwen 4 profiles
+start at 32k in automatic mode. A client that submits a larger prompt can
+start at a larger stable tier or grow into one. On a cold manual request the
+edge checks the named tier. A larger resident window can still serve it.
+Only a manual request can start an experimental tier.
+
+The edge tries the measured variants in order, followed by the base process.
+Each new variant needs reliable host and adapter readings, less than 1 GiB of
+shared GPU memory, a complete measured resource envelope, and enough free
+dedicated VRAM under the runtime ceiling. Both reference builds cap the sum of
+the desktop and the new process at 12,544 MiB for variants
+(`device.variant_vram_limit_mib`). The 12,990 MiB base ceiling and its
+0.5 GiB tolerance apply only to the original placements. The live check
+credits an outgoing process only in the decision to unload. After unloading,
+the edge verifies the router state and takes fresh readings. If another
+application claimed the freed memory, the choice can change or the load can
+be refused.
+
+If the router cannot report which process is running for a model with
+alternatives, the edge returns `upstream_unavailable`. Check router health
+and confirm that the router and edge use matching manifests. A bare model
+ID does not identify the resident split. No unload or replacement is
+issued on an ambiguous response.
+
+During automatic selection a larger stable tier can fit because it offloads
+more weights. Check the affected tier before closing other applications.
+An active process stays put while its context suffices. To assess a different
+split, wait until the current work is finished and compare cold loads under
+the same desktop conditions. See [ADR 0031](adr/0031-measured-placements-within-a-window.md).
 
 ### Reading what happened
 
@@ -519,6 +571,12 @@ unless the roster changes or a client misbehaves.
   (`model`, `tier`, `reason` cold, switch, grow or retry-grow, `since_ms`) and
   `context` (`auto`, `overflows`, `retries`, `unknown_tier_requests`,
   `sampling_values_dropped`).
+- In `model_statuses[]`, `capacity.tier` and optional `capacity.variant` describe
+  the selected process. `capacity.tier_reasons` gives a verdict for each named
+  window when automatic context is enabled. `profile` is the effective profile.
+  Status is a projection. Only the request's admission authorizes a launch.
+- In `/api/v1/inference`, compare `ttft_ms` with `first_text_ms` on streams,
+  then compare wall time and generated tokens. See [the monitor](MONITOR.md).
 - Response headers on every inference route: `X-CIA-Context-Tier`, `-Window` and
   `-Event`; `X-CIA-Sampling-Applied` names the fields each source supplied.
 - `/metrics`: `cia_edge_context_reloads_total{reason,tier}` and
@@ -540,10 +598,10 @@ unless the roster changes or a client misbehaves.
 
 ### Before trusting a tier
 
-Every tier figure in the manifest is `estimated` until the GPU night measures it
-(`docs/MODEL_PROMOTION.md`, "Resources per context tier"). A refusal that names a
-tier's commit, VRAM or RAM is the arithmetic of an estimate: record the
-measurement rather than lowering the reserve.
+Check the resource `provenance` at the exact window and split. For an
+`estimated` base tier, record the missing measurement before considering a
+change in reserves. A `measured` resource envelope does not qualify a model
+for production. See [model promotion](MODEL_PROMOTION.md).
 
 ## Safe rollback
 

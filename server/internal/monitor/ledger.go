@@ -10,6 +10,12 @@ import (
 // activity estimates are excluded: they do not establish a request or tokens.
 // The source-specific records remain in the snapshot for existing clients.
 type meteredRequest struct {
+	RuntimeID       string   `json:"runtime_id,omitempty"`
+	Tier            string   `json:"tier,omitempty"`
+	Variant         string   `json:"variant,omitempty"`
+	FirstTextMS     *int64   `json:"first_text_ms,omitempty"`
+	DraftN          *int     `json:"draft_n,omitempty"`
+	DraftAccepted   *int     `json:"draft_n_accepted,omitempty"`
 	SourceID        string   `json:"source_id"`
 	SourceLabel     string   `json:"source_label"`
 	Via             string   `json:"via"`
@@ -54,6 +60,8 @@ func combineMeasuredRequests(inference *edgeInference, external []externalRecord
 				PromptTokens: count64(record.PromptTokens), CachedTokens: count64(record.CachedTokens),
 				OutputTokens: count64(record.OutputTokens), PromptTPS: record.PromptPerSecond,
 				DecodeTPS: record.DecodePerSecond, TTFTMS: record.TTFTMS,
+				RuntimeID: record.RuntimeID, Tier: record.Tier, Variant: record.Variant, FirstTextMS: record.FirstTextMS,
+				DraftN: record.DraftN, DraftAccepted: record.DraftAccepted,
 				ContextTokens: count64(record.ContextTokens), OutputEstimated: record.OutputEstimated,
 				ColdStart: record.ColdStart, Measurements: record.Measurements,
 			})

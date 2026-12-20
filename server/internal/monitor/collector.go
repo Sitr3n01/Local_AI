@@ -220,9 +220,10 @@ type Collector struct {
 	history struct {
 		tokens, gpu, vram, shared, cpu, ram, commit, disk, power, temp series
 	}
-	bursts   burstTracker
-	powerLog []timedPower
-	energy   struct {
+	idleProcess idleProcessMemory
+	bursts      burstTracker
+	powerLog    []timedPower
+	energy      struct {
 		wh       float64
 		observed time.Duration
 		at       time.Time
@@ -480,6 +481,7 @@ func (c *Collector) tick(ctx context.Context) {
 	advisories := c.advisories.update(now, advisoryCandidates(advisoryInputs{
 		sample: sample, status: status, reachable: view.Reachable, statusAgeMS: view.StatusAgeMS,
 	}), c.timeline.add)
+	c.idleProcess.observe(current, &sample)
 	c.record(current, sample, now)
 
 	requests := combineMeasuredRequests(inference, c.sources.loggedRecords())

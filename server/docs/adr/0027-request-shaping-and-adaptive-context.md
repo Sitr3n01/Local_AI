@@ -2,6 +2,9 @@
 
 ## Status
 
+[ADR 0031](0031-measured-placements-within-a-window.md) proposes measured alternatives
+within one window and a separate preference for cold administrative loads.
+
 Proposed, 2026-11-29. Pending the owner's review, the GPU night and deployment.
 It is the second and third slice of [ADR 0024](0024-context-tiers-and-per-model-profiles.md)
 (the edge now acts on the tiers and the profiles the manifest declares) and

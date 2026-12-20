@@ -119,17 +119,21 @@ func TestLiveFittingTierIsTheLargestThatFitsNow(t *testing.T) {
 	model := tieredVRAMModel()
 	server := &Server{cfg: Config{Models: []Model{model}, VRAMAdmission: true}}
 
+	fit := func(mib float64) (Tier, bool) {
+		choice := server.controlChoice(model, admissionSample{memory: memorySnapshot{CommitGiB: 40, PhysicalGiB: 20}, gpu: adapter(mib)})
+		return choice.tier, choice.capacity.Available
+	}
 	// Desktop at 5.5 GiB: 7.19 free (+0.5 slack) holds the 256k tier, not the 512k.
-	tier, ok := server.liveFittingTier(model, nil, nil, adapter(5632), nil)
+	tier, ok := fit(5632)
 	if !ok || tier.Name != "256k" {
 		t.Fatalf("fitting tier = %q, %v; want 256k", tier.Name, ok)
 	}
 	// A quiet desktop fits the ceiling; the experimental 1M is never chosen.
-	if tier, ok := server.liveFittingTier(model, nil, nil, adapter(600), nil); !ok || tier.Name != "512k" {
+	if tier, ok := fit(600); !ok || tier.Name != "512k" {
 		t.Fatalf("fitting tier = %q, %v; want 512k", tier.Name, ok)
 	}
 	// A full card fits nothing.
-	if tier, ok := server.liveFittingTier(model, nil, nil, adapter(12000), nil); ok {
+	if tier, ok := fit(12000); ok {
 		t.Fatalf("fitting tier = %q on a full card", tier.Name)
 	}
 }
@@ -139,16 +143,16 @@ func TestStatusReportsTheTierThatFitsNow(t *testing.T) {
 	server := &Server{cfg: Config{Models: []Model{model}, VRAMAdmission: true}}
 	memory := memorySnapshot{CommitGiB: 40, PhysicalGiB: 20}
 
-	got := server.statusCapacity(model, nil, nil, nil, memory, nil, adapter(5632), nil)
+	got := server.controlChoice(model, admissionSample{memory: memory, gpu: adapter(5632)}).capacity
 	if !got.Available || got.Tier != "256k" {
 		t.Fatalf("status capacity = %+v; want available at 256k", got)
 	}
-	got = server.statusCapacity(model, nil, nil, nil, memory, nil, adapter(12000), nil)
+	got = server.controlChoice(model, admissionSample{memory: memory, gpu: adapter(12000)}).capacity
 	if got.Available || got.Reason != "insufficient_vram_now" {
 		t.Fatalf("status capacity = %+v; want the ceiling's refusal", got)
 	}
 	server.cfg.VRAMAdmission = false
-	if got := server.statusCapacity(model, nil, nil, nil, memory, nil, adapter(12000), nil); !got.Available {
+	if got := server.controlChoice(model, admissionSample{memory: memory, gpu: adapter(12000)}).capacity; !got.Available {
 		t.Fatalf("CIA_EDGE_VRAM_ADMISSION=off still refused: %+v", got)
 	}
 }
@@ -179,19 +183,19 @@ func TestAfterUnloadTheVRAMIsReadAgainUntilTheDriverReleasesIt(t *testing.T) {
 		calls++
 		return adapter(reading), nil
 	}
-	got, err := server.capacityAfterUnload(context.Background(), server.cfg.Models[0])
+	got, err := server.chooseAfterUnload(context.Background(), server.cfg.Models[0], nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.Available || calls != 3 {
+	if !got.capacity.Available || calls != 3 {
 		t.Fatalf("verdict = %+v after %d readings; want admitted on the third", got, calls)
 	}
 
 	// A card that stays full is refused once the readings run out.
 	calls = 0
 	readings = []float64{11800}
-	got, _ = server.capacityAfterUnload(context.Background(), server.cfg.Models[0])
-	if got.Available || got.Reason != "insufficient_vram_now" || calls != afterUnloadVRAMReads {
+	got, _ = server.chooseAfterUnload(context.Background(), server.cfg.Models[0], nil)
+	if got.capacity.Available || got.capacity.Reason != "insufficient_vram_now" || calls != afterUnloadVRAMReads {
 		t.Fatalf("verdict = %+v after %d readings", got, calls)
 	}
 }

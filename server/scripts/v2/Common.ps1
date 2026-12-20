@@ -84,6 +84,65 @@ function Get-V2RuntimeVariant {
     return [string]$property.Value
 }
 
+# Prerequisites, firewall policy, generated commands and the release inventory
+# must cover the same executables, including those used only by private keys.
+function Get-V2RuntimeIds {
+    param([Parameter(Mandatory = $true)][AllowEmptyCollection()][object[]]$Models)
+
+    $ids = foreach ($entry in $Models) {
+        [string]$entry.runtime
+        foreach ($placement in @(Get-V2ModelSetting -Model $entry -Name 'placements' -Default @())) {
+            foreach ($variant in @(Get-V2ModelSetting -Model $placement -Name 'variants' -Default @())) {
+                if (Test-V2ModelSettingDeclared -Model $variant -Name 'runtime') {
+                    [string]$variant.runtime
+                }
+            }
+        }
+    }
+    $ids | Sort-Object -Unique
+}
+
+function Assert-V2PlacementRuntimes {
+    param(
+        [Parameter(Mandatory = $true)][object]$Model,
+        [Parameter(Mandatory = $true)][hashtable]$Runtimes
+    )
+
+    $base = $Runtimes[$Model.runtime]
+    foreach ($tier in @(Get-V2ModelSetting -Model $Model -Name 'placements' -Default @())) {
+        foreach ($variant in @(Get-V2ModelSetting -Model $tier -Name 'variants' -Default @())) {
+            if (-not (Test-V2ModelSettingDeclared -Model $variant -Name 'runtime')) { continue }
+            $key = Get-V2PlacementRouterKey -Id $Model.id -Name $tier.name -Variant $variant.name
+            $id = [string]$variant.runtime
+            $other = $Runtimes[$id]
+            if ($null -eq $other -or $other.id -cne $id) { throw "$key references unknown runtime '$id'." }
+            if ($other.state -notin @('candidate', 'qualified', 'enabled') -or
+                ($Model.deployments -contains 'final' -and $other.state -eq 'candidate')) {
+                throw "$key cannot use runtime '$id' in state '$($other.state)' in this deployment."
+            }
+            # A private key must never bypass the provenance and qualification
+            # rules for source builds or silently inherit another GPU's budget.
+            if ((Get-V2RuntimeVariant -Runtime $base) -ne 'upstream' -or
+                (Get-V2RuntimeVariant -Runtime $other) -ne 'upstream' -or
+                $other.engine -cne $base.engine -or $other.artifact.path -eq $base.artifact.path -or
+                -not (Test-V2ModelSettingDeclared -Model $other -Name 'source') -or
+                $other.source.archive_sha256 -notmatch '^[A-Fa-f0-9]{64}$') {
+                throw "$key requires a separately pinned release runtime."
+            }
+            foreach ($field in @('backend', 'gpu', 'selector', 'vram_mib', 'usable_vram_mib', 'variant_vram_limit_mib')) {
+                $expected = Get-V2ModelSetting -Model $base.device -Name $field
+                if ($null -eq $expected -or (Get-V2ModelSetting -Model $other.device -Name $field) -cne $expected) {
+                    throw "$key runtime '$id' must match the base device.$field."
+                }
+            }
+            $hip = [string](Get-V2ModelSetting -Model $base.environment -Name 'HIP_VISIBLE_DEVICES')
+            if (-not $hip -or (Get-V2ModelSetting -Model $other.environment -Name 'HIP_VISIBLE_DEVICES') -cne $hip) {
+                throw "$key runtime '$id' must match the base HIP_VISIBLE_DEVICES."
+            }
+        }
+    }
+}
+
 # Settings a fork runtime ships with a different default than the upstream
 # baseline. Leaving any of them absent does not reproduce the baseline - it
 # silently enables a fork behaviour - so a fork profile has to state each one and
@@ -355,6 +414,15 @@ function Assert-V2ManifestSemantics {
             throw "Runtime '$($runtime.id)' has an invalid SHA-256."
         }
 
+        $device = Get-V2ModelSetting -Model $runtime -Name 'device'
+        if ($null -ne $device) {
+            $variantLimit = Get-V2ModelSetting -Model $device -Name 'variant_vram_limit_mib'
+            $usable = Get-V2ModelSetting -Model $device -Name 'usable_vram_mib'
+            if ($null -ne $variantLimit -and ([int]$variantLimit -le 0 -or [int]$variantLimit -gt [int]$usable)) {
+                throw "Runtime '$($runtime.id)' variant_vram_limit_mib must be positive and within usable_vram_mib."
+            }
+        }
+
         # Provenance rules. The JSON Schema already refuses a fork without
         # provenance and a revision that is not a full commit; these restate the
         # two invariants that decide whether a runtime is identifiable at all,
@@ -425,6 +493,10 @@ function Assert-V2ManifestSemantics {
             # reconciled against a shifted context, and every model that ships an
             # MTP head is a recurrent hybrid that cannot be shifted anyway.
             throw "Model '$($model.id)' enables spec_decoding and must set context_shift=false."
+        }
+
+        if ($null -ne $specDecoding) {
+            Assert-V2DraftMicrobatch -Spec $specDecoding -Batch $model.batch_size -Label $model.id
         }
 
         # --lazy-mode on reads table rows from the mapped file on demand; with the
@@ -544,6 +616,7 @@ function Assert-V2ManifestSemantics {
         # Context tiers and the sampling/reasoning profile. Both are optional, and
         # a model that declares neither is not looked at again below.
         Assert-V2ModelPlacements -Model $model
+        Assert-V2PlacementRuntimes -Model $model -Runtimes $runtimeIds
         Assert-V2ModelSamplingConfiguration -Manifest $Manifest -Model $model
 
         $deployments = @($model.deployments)
@@ -603,11 +676,11 @@ function Assert-V2ManifestSemantics {
 # A model may declare placements[]: context tiers that all serve the same public
 # model id. The model-level fields keep describing the largest non-experimental
 # tier, so every consumer that predates tiers reads the same values it always
-# did; a tier overrides only what it states. The generator emits one llama-swap
-# block per tier, keyed <id>--<name> (docs/adr/0024).
+# did. A tier overrides only what it states. Each tier has a base key
+# <id>--<name> (ADR 0024) and may add private variant keys (ADR 0031).
 
-# The fields a placement may override. Everything else (artifact, runtime,
-# batch size, GPU layers, ...) is the model's and the same for every tier.
+# Public tiers inherit the model runtime. Only a measured variant can select
+# another pinned build of the same engine on the same physical adapter.
 $script:V2PlacementOverlayFields = @(
     'cache_type_k', 'cache_type_v', 'ubatch_size', 'tensor_overrides', 'moe_offload', 'threads',
     'n_predict', 'reasoning_budget', 'compact_threshold_tokens', 'cache_ram_mib', 'ctx_checkpoints',
@@ -638,7 +711,8 @@ function Get-V2PlacementRouterKey {
     #>
     param(
         [Parameter(Mandatory = $true)][AllowEmptyString()][string]$Id,
-        [Parameter(Mandatory = $true)][AllowEmptyString()][string]$Name
+        [Parameter(Mandatory = $true)][AllowEmptyString()][string]$Name,
+        [string]$Variant = ''
     )
 
     if ($Id -cnotmatch '^[a-z0-9][a-z0-9._-]{1,63}\z') {
@@ -651,6 +725,10 @@ function Get-V2PlacementRouterKey {
         throw "Tier name '$Name' of model '$Id' is not a tier name (digits followed by k, for example 32k)."
     }
     $key = '{0}--{1}' -f $Id, $Name
+    if ($Variant -cne '') {
+        if ($Variant -cnotmatch '^[a-z][a-z0-9]{0,15}\z') { throw "Invalid placement variant '$Variant' for '$key'." }
+        $key = "$key--$Variant"
+    }
     if ($key.Length -gt 64) {
         throw "Router key '$key' is $($key.Length) characters; the id pattern allows 64."
     }
@@ -682,8 +760,8 @@ function Get-V2ModelPlacements {
     Overlays each declared placement on the model, one effective model per context tier.
 
     .DESCRIPTION
-    Returns an empty array for a model without placements, which is how every
-    caller tells "one block, byte-identical to before" from "one block per tier".
+    Returns an empty array for a model without placements. This function
+    enumerates public windows. Use Get-V2RouterPlacements for launch commands.
     Each result carries the tier name, its router key, whether it is experimental,
     and Model: a copy of the model whose context_tokens, resources and any
     overridden field are the tier's. Model.id stays the public id, so
@@ -704,6 +782,7 @@ function Get-V2ModelPlacements {
     foreach ($placement in @($declared)) {
         $effective = $Model | ConvertTo-Json -Depth 20 | ConvertFrom-Json
         [void]$effective.PSObject.Properties.Remove('placements')
+        [void]$effective.PSObject.Properties.Remove('preload_tier')
         Set-V2ObjectProperty -Object $effective -Name 'context_tokens' -Value ([int]$placement.context_tokens)
         foreach ($field in $script:V2PlacementOverlayFields) {
             if (Test-V2ModelSettingDeclared -Model $placement -Name $field) {
@@ -714,6 +793,7 @@ function Get-V2ModelPlacements {
         Set-V2ObjectProperty -Object $effective -Name 'resources' -Value $placement.resources
         $result.Add([pscustomobject]@{
                 Name          = [string]$placement.name
+                Variant       = ''
                 RouterKey     = Get-V2PlacementRouterKey -Id ([string]$Model.id) -Name ([string]$placement.name)
                 Experimental  = [bool](Get-V2ModelSetting -Model $placement -Name 'experimental' -Default $false)
                 ContextTokens = [int]$placement.context_tokens
@@ -721,6 +801,99 @@ function Get-V2ModelPlacements {
             })
     }
     return $result.ToArray()
+}
+
+function Get-V2RouterPlacements {
+    # Only the router needs multiple processes for the same public window.
+    # Keep Get-V2ModelPlacements one-to-one with the public context tiers.
+    param([Parameter(Mandatory = $true)][object]$Model)
+
+    foreach ($tier in @(Get-V2ModelPlacements -Model $Model)) {
+        $tier
+        $raw = @($Model.placements | Where-Object { $_.name -ceq $tier.Name })[0]
+        foreach ($variant in @(Get-V2ModelSetting -Model $raw -Name 'variants' -Default @())) {
+            $effective = $tier.Model | ConvertTo-Json -Depth 20 | ConvertFrom-Json
+            foreach ($field in @('runtime', 'ubatch_size', 'moe_offload', 'resources', 'spec_decoding', 'cache_ram_mib', 'threads')) {
+                if (Test-V2ModelSettingDeclared -Model $variant -Name $field) {
+                    $copy = ConvertTo-Json -InputObject $variant.$field -Depth 20 -Compress | ConvertFrom-Json
+                    Set-V2ObjectProperty -Object $effective -Name $field -Value $copy
+                }
+            }
+            if (Test-V2ModelSettingDeclared -Model $variant -Name 'mmproj_offload') {
+                Set-V2ObjectProperty -Object $effective.mmproj -Name 'offload' -Value $variant.mmproj_offload
+            }
+            [pscustomobject]@{
+                Name          = $tier.Name
+                Variant       = [string]$variant.name
+                RouterKey     = Get-V2PlacementRouterKey -Id $Model.id -Name $tier.Name -Variant $variant.name
+                Experimental  = $tier.Experimental
+                ContextTokens = $tier.ContextTokens
+                Model         = $effective
+            }
+        }
+    }
+}
+
+function Assert-V2DraftMicrobatch {
+    param([Parameter(Mandatory = $true)][object]$Spec, [int]$Batch, [string]$Label)
+    $size = Get-V2ModelSetting -Model $Spec -Name 'draft_n_ubatch'
+    if ($null -ne $size -and ([int]$size -lt 1 -or [int]$size -gt $Batch -or ([int]$size -ge 65 -and [int]$size -le 256))) {
+        throw "$Label has an invalid draft_n_ubatch."
+    }
+}
+
+function Assert-V2PlacementVariants {
+    param([Parameter(Mandatory = $true)][object]$Model, [Parameter(Mandatory = $true)][object]$Tier)
+
+    if (-not (Test-V2ModelSettingDeclared -Model $Tier -Name 'variants')) { return }
+    $label = "Model '$($Model.id)' placement '$($Tier.name)'"
+    if ([bool](Get-V2ModelSetting -Model $Tier -Name 'experimental') -or @($Tier.variants).Count -notin (1..9)) {
+        throw "$label requires a stable tier and one to nine variants."
+    }
+    $names = @{}
+    foreach ($v in $Tier.variants) {
+        if ([string]::IsNullOrEmpty($v.name) -or $names.ContainsKey($v.name)) { throw "$label has an empty or duplicate variant name." }
+        $names[$v.name] = $true
+        $key = Get-V2PlacementRouterKey -Id $Model.id -Name $Tier.name -Variant $v.name
+        if ($v.resources.provenance -cne 'measured') { throw "$key requires measured resources." }
+        foreach ($field in @('peak_vram_gib', 'peak_commit_gib', 'peak_ram_gib')) {
+            if ([double](Get-V2ModelSetting -Model $v.resources -Name $field) -le 0) {
+                throw "$key needs a positive resources.$field."
+            }
+        }
+        $prefer = Get-V2ModelSetting -Model $v -Name 'prefer_for'
+        if ($null -ne $prefer) {
+            $low = [int](Get-V2ModelSetting -Model $prefer -Name 'min_prompt_tokens')
+            $high = [int](Get-V2ModelSetting -Model $prefer -Name 'max_output_tokens')
+            if ($low -lt 1 -or $high -lt 1 -or $low -gt ([int]$Tier.context_tokens - $high)) {
+                throw "$key has invalid prefer_for."
+            }
+        }
+        $ubatch = [int]$v.ubatch_size
+        if ($ubatch -lt 1 -or $ubatch -gt [int]$Model.batch_size -or ($ubatch -ge 65 -and $ubatch -le 256)) {
+            throw "$key has an invalid ubatch_size."
+        }
+        $threads = Get-V2ModelSetting -Model $v -Name 'threads'
+        if ($null -ne $threads -and ([int]$threads -lt 1 -or [int]$threads -gt 256)) {
+            throw "$key has invalid threads."
+        }
+        $cache = Get-V2ModelSetting -Model $v -Name 'cache_ram_mib'
+        if ($null -ne $cache -and [int]$cache -lt 0) { throw "$key has invalid cache_ram_mib." }
+        $layers = Get-V2ModelSetting -Model $v.moe_offload -Name 'cpu_layers'
+        $all = Get-V2ModelSetting -Model $v.moe_offload -Name 'cpu_all'
+        if (($null -ne $layers) -eq ($null -ne $all) -or [int]$layers -lt 0 -or ($null -ne $all -and -not $all)) {
+            throw "$key has invalid moe_offload."
+        }
+        if ((Test-V2ModelSettingDeclared -Model $v -Name 'mmproj_offload') -and -not (Test-V2ModelSettingDeclared -Model $Model -Name 'mmproj')) {
+            throw "$key overrides mmproj_offload without a projector."
+        }
+        $spec = Get-V2ModelSetting -Model $v -Name 'spec_decoding'
+        if ($null -ne $spec -and ((Get-V2ModelSetting -Model $Model -Name 'context_shift' -Default $true) -or
+                $spec.type -cne 'draft-mtp' -or [int]$spec.draft_n_max -notin (1..16))) {
+            throw "$key requires valid spec_decoding and context_shift=false."
+        }
+        if ($null -ne $spec) { Assert-V2DraftMicrobatch -Spec $spec -Batch $Model.batch_size -Label $key }
+    }
 }
 
 function Test-V2OffloadsToCpu {
@@ -782,7 +955,11 @@ function Assert-V2ModelPlacements {
     )
 
     $declared = Get-V2ModelSetting -Model $Model -Name 'placements'
-    if ($null -eq $declared) { return }
+    $preload = Get-V2ModelSetting -Model $Model -Name 'preload_tier'
+    if ($null -eq $declared) {
+        if ($null -ne $preload) { throw "Model '$($Model.id)' declares preload_tier without placements." }
+        return
+    }
 
     $id = [string]$Model.id
     $tiers = @($declared)
@@ -807,12 +984,16 @@ function Assert-V2ModelPlacements {
         if ($context -le $previous) {
             throw "Model '$id' placements must be sorted by ascending context_tokens; '$name' ($context) does not follow $previous."
         }
+        Assert-V2PlacementVariants -Model $Model -Tier $tier
         $previous = $context
     }
 
     $stable = @($tiers | Where-Object { -not [bool](Get-V2ModelSetting -Model $_ -Name 'experimental' -Default $false) })
     if ($stable.Count -eq 0) {
         throw "Model '$id' declares only experimental placements; at least one non-experimental tier must exist."
+    }
+    if ($null -ne $preload -and $preload -cnotin @($stable | ForEach-Object { $_.name })) {
+        throw "Model '$id' preload_tier must name a stable placement."
     }
     $top = $stable[$stable.Count - 1]
     if ([int64]$Model.context_tokens -ne [int64]$top.context_tokens) {
@@ -1167,46 +1348,41 @@ function Assert-V2ModelSamplingConfiguration {
 function New-V2SwapModelBlocks {
     <#
     .SYNOPSIS
-    The llama-swap configuration lines for one model: one block, or one block per context tier.
+    The llama-swap configuration for one model, one block per launch command.
 
     .DESCRIPTION
     A model without placements produces exactly the block it always has (the
-    golden test pins this byte for byte). A model with placements produces one
-    block per tier, keyed <id>--<tier>, with useModelName so the upstream and the
-    clients keep seeing the public id. Tier blocks are separate models rather than
-    aliases because an alias is another name for the SAME process: llama-swap
-    would load one window and serve every tier name from it. Each tier has its own
-    ctx-size, KV and offload, so each is its own process (docs/ARCHITECTURE.md).
+    golden test pins this byte for byte). Each tier gets a base block and a
+    separate block per measured variant. useModelName keeps the public id
+    upstream. An alias would reuse the same launch command for every layout
+    (docs/ARCHITECTURE.md).
 
-    With SupportedFlags, every generated command is checked against the runtime's
-    option list, so a tier that needs --rope-scaling fails on a runtime without it
-    at generation time instead of at first load.
+    SupportedFlags is for single-runtime callers. When a private variant changes
+    runtime, resolve both the executable and its capabilities independently.
     #>
     param(
         [Parameter(Mandatory = $true)][object]$Model,
         [Parameter(Mandatory = $true)][object]$Runtime,
         [Parameter(Mandatory = $true)][string]$RouterAPIKeyPath,
         [Parameter(Mandatory = $true)][string]$ManifestSha256,
-        [object]$SupportedFlags = $null
+        [object]$SupportedFlags = $null,
+        [hashtable]$RuntimesById = @{},
+        [hashtable]$FlagsByHash = @{}
     )
 
-    $envLines = @()
-    foreach ($entry in $Runtime.environment.psobject.Properties) {
-        $envLines += "      - " + (ConvertTo-V2YamlSingleQuoted "$($entry.Name)=$($entry.Value)")
-    }
-
-    $tiers = @(Get-V2ModelPlacements -Model $Model)
+    $tiers = @(Get-V2RouterPlacements -Model $Model)
     $targets = @()
     if ($tiers.Count -eq 0) {
-        $targets += [pscustomobject]@{ Key = [string]$Model.id; Name = $null; Model = $Model; Label = [string]$Model.id }
+        $targets += [pscustomobject]@{ Key = [string]$Model.id; Name = $null; Variant = ''; Model = $Model; Label = [string]$Model.id }
     }
     else {
         foreach ($tier in $tiers) {
             $targets += [pscustomobject]@{
-                Key   = $tier.RouterKey
-                Name  = $tier.Name
-                Model = $tier.Model
-                Label = ('{0} ({1})' -f $Model.id, $tier.Name)
+                Key     = $tier.RouterKey
+                Variant = $tier.Variant
+                Name    = $tier.Name
+                Model   = $tier.Model
+                Label   = if ($tier.Variant) { $tier.RouterKey } else { '{0} ({1})' -f $Model.id, $tier.Name }
             }
         }
     }
@@ -1214,14 +1390,33 @@ function New-V2SwapModelBlocks {
     $lines = [System.Collections.Generic.List[string]]::new()
     foreach ($target in $targets) {
         $effective = $target.Model
-        $command = New-V2LlamaServerCommand -Runtime $Runtime -Model $effective -RouterAPIKeyPath $RouterAPIKeyPath
-        if ($null -ne $SupportedFlags) {
-            Assert-V2CommandFlagsSupported -Command $command -SupportedFlags $SupportedFlags `
-                -RuntimeId $Runtime.id -RuntimeSha256 $Runtime.artifact.sha256 -ModelId $target.Label
+        $build = $Runtime
+        $flags = $SupportedFlags
+        if ($target.Variant -and $effective.runtime -cne $Runtime.id) {
+            $build = $RuntimesById[$effective.runtime]
+            if ($null -eq $build -or $build.id -cne $effective.runtime) {
+                throw "No resolved runtime '$($effective.runtime)' for '$($target.Key)'."
+            }
+            $flags = $FlagsByHash[$build.artifact.sha256]
+            if ($null -eq $flags) {
+                throw "Missing capabilities for runtime '$($build.id)' required by '$($target.Key)'."
+            }
+        }
+        $envLines = @()
+        foreach ($entry in $build.environment.psobject.Properties) {
+            $envLines += "      - " + (ConvertTo-V2YamlSingleQuoted "$($entry.Name)=$($entry.Value)")
+        }
+        $command = New-V2LlamaServerCommand -Runtime $build -Model $effective -RouterAPIKeyPath $RouterAPIKeyPath -FixedPlacement:([bool]$target.Variant)
+        if ($null -ne $flags) {
+            Assert-V2CommandFlagsSupported -Command $command -SupportedFlags $flags `
+                -RuntimeId $build.id -RuntimeSha256 $build.artifact.sha256 -ModelId $target.Label
         }
         $tiered = ($null -ne $target.Name)
         $displayName = [string]$effective.display_name
-        if ($tiered) { $displayName = '{0} [{1}]' -f $displayName, $target.Name }
+        if ($tiered) {
+            if ($target.Variant) { $displayName += " ($($target.Variant))" }
+            $displayName = '{0} [{1}]' -f $displayName, $target.Name
+        }
 
         $block = @(
             "  $($target.Key):",
@@ -1242,7 +1437,7 @@ function New-V2SwapModelBlocks {
         ) + $envLines + @(
             '    metadata:',
             "      lifecycle: $(ConvertTo-V2YamlSingleQuoted $effective.state)",
-            "      runtime: $(ConvertTo-V2YamlSingleQuoted $Runtime.id)",
+            "      runtime: $(ConvertTo-V2YamlSingleQuoted $build.id)",
             "      context_tokens: $($effective.context_tokens)"
         )
         if ($tiered) {
@@ -1250,15 +1445,16 @@ function New-V2SwapModelBlocks {
                 "      public_model: $(ConvertTo-V2YamlSingleQuoted ([string]$Model.id))",
                 "      placement: $(ConvertTo-V2YamlSingleQuoted $target.Name)"
             )
+            if ($target.Variant) { $block += "      placement_variant: $(ConvertTo-V2YamlSingleQuoted $target.Variant)" }
         }
         $block += "      manifest_sha256: $(ConvertTo-V2YamlSingleQuoted $ManifestSha256)"
         # Only a fork adds provenance lines. An upstream model keeps the metadata
         # block it already had, so adopting the fork does not rewrite the generated
         # configuration of every other model in the deployment.
-        if ((Get-V2RuntimeVariant -Runtime $Runtime) -eq 'fork') {
+        if ((Get-V2RuntimeVariant -Runtime $build) -eq 'fork') {
             $block += @(
                 "      runtime_variant: $(ConvertTo-V2YamlSingleQuoted 'fork')",
-                "      runtime_commit: $(ConvertTo-V2YamlSingleQuoted ([string]$Runtime.provenance.source_revision))"
+                "      runtime_commit: $(ConvertTo-V2YamlSingleQuoted ([string]$build.provenance.source_revision))"
             )
         }
         foreach ($line in $block) { $lines.Add($line) }
@@ -1269,12 +1465,11 @@ function New-V2SwapModelBlocks {
 function Get-V2RouterKeyMap {
     <#
     .SYNOPSIS
-    Public model id -> its tiers and router keys, for the deployment marker.
+    Map a public model to all its tiers, variants and internal router keys.
 
     .DESCRIPTION
-    Only models with placements appear; a model without them is served under its
-    own id and needs no entry. The marker is where the edge (and an operator)
-    learn which router key is which tier of which public model.
+    Only models with placements appear. An entry without a variant is the base
+    process for that window. The edge resolves keys from the same manifest.
     #>
     param(
         [Parameter(Mandatory = $true)][object[]]$Models
@@ -1282,15 +1477,18 @@ function Get-V2RouterKeyMap {
 
     $map = [ordered]@{}
     foreach ($model in $Models) {
-        $tiers = @(Get-V2ModelPlacements -Model $model)
+        $tiers = @(Get-V2RouterPlacements -Model $model)
         if ($tiers.Count -eq 0) { continue }
         $map[[string]$model.id] = @($tiers | ForEach-Object {
-                [ordered]@{
+                $record = [ordered]@{
                     placement     = $_.Name
                     key           = $_.RouterKey
                     context_tokens = $_.ContextTokens
                     experimental  = $_.Experimental
                 }
+                if ($_.Variant) { $record['variant'] = $_.Variant }
+                if ($_.Variant -and $_.Model.runtime -cne $model.runtime) { $record['runtime'] = $_.Model.runtime }
+                $record
             })
     }
     return $map
@@ -1477,6 +1675,7 @@ function New-V2LlamaServerArguments {
         [switch]$IncludeMetrics,
         [switch]$IncludeNoWebui,
         [string]$RouterAPIKeyPath = '',
+        [switch]$FixedPlacement,
         [switch]$DisableLog
     )
 
@@ -1595,6 +1794,10 @@ function New-V2LlamaServerArguments {
         $arguments.AddRange([string[]]@(
                 '--spec-type', [string]$specDecoding.type,
                 '--spec-draft-n-max', [string][int]$specDecoding.draft_n_max))
+        $draftMicrobatch = Get-V2ModelSetting -Model $specDecoding -Name 'draft_n_ubatch'
+        if ($null -ne $draftMicrobatch) {
+            $arguments.AddRange([string[]]@('--spec-draft-n-ubatch', [string][int]$draftMicrobatch))
+        }
     }
     foreach ($override in @(Get-V2ModelSetting -Model $Model -Name 'tensor_overrides' -Default @())) {
         $arguments.AddRange([string[]]@('-ot', ('{0}={1}' -f $override.pattern, $override.buffer)))
@@ -1636,6 +1839,9 @@ function New-V2LlamaServerArguments {
         }
     }
 
+    # Measured alternatives must reproduce the tested split, with no
+    # second sizing pass in the runtime. Base profiles keep their defaults.
+    if ($FixedPlacement) { $arguments.AddRange([string[]]@('--fit', 'off')) }
     if ($IncludeJinja) { $arguments.Add('--jinja') }
     # An override for a GGUF whose embedded template is wrong for our contract;
     # config/chat-templates/README.md says when and how to add one. Emitted
@@ -1668,11 +1874,12 @@ function New-V2LlamaServerCommand {
         [object]$Model,
 
         [Parameter(Mandatory = $true)]
-        [string]$RouterAPIKeyPath
+        [string]$RouterAPIKeyPath,
+        [switch]$FixedPlacement
     )
 
     $arguments = @([string]$Runtime.artifact.path) + @(New-V2LlamaServerArguments -Model $Model `
-            -RouterAPIKeyPath $RouterAPIKeyPath -IncludeJinja -IncludeWarmup -IncludeMetrics -IncludeNoWebui -DisableLog)
+            -RouterAPIKeyPath $RouterAPIKeyPath -IncludeJinja -IncludeWarmup -IncludeMetrics -IncludeNoWebui -FixedPlacement:$FixedPlacement -DisableLog)
     return ConvertTo-V2CommandLine -Arguments $arguments
 }
 

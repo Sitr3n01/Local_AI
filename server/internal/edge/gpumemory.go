@@ -3,6 +3,7 @@ package edge
 import (
 	"errors"
 	"fmt"
+	"math"
 	"sync"
 	"time"
 )
@@ -25,12 +26,9 @@ import (
 // exists. It is the only place the deployment learns how much of the card it is
 // actually competing for.
 //
-// This file adds the missing live measurement. It is observability, not
-// admission: the verdict is reported through /api/v1/status and the metrics
-// endpoint so an operator can see degradation that is otherwise invisible, and
-// it never refuses a request or unloads a model. Acting on one instant of a
-// noisy signal would trade a silent slowdown for a silent outage, which is a
-// worse failure and a policy decision the operator is better placed to make.
+// The pressure label is diagnostic. Live admission uses the underlying
+// dedicated reading and requires a known shared reading for new variants.
+// A change in these counters alone never unloads a running model.
 
 // gpuMemorySnapshot is one adapter-level reading. Both fields come from the same
 // probe call so they describe the same instant; a caller must not mix a
@@ -38,9 +36,10 @@ import (
 type gpuMemorySnapshot struct {
 	// Adapter is the device instance the reading came from, for the case where
 	// a host exposes more than one GPU. It is diagnostic only.
-	Adapter      string
-	DedicatedMiB float64
-	SharedMiB    float64
+	Adapter       string
+	DedicatedMiB  float64
+	SharedMiB     float64
+	SharedUnknown bool
 }
 
 // Thresholds are derived from measured configurations on the reference
@@ -97,6 +96,19 @@ func classifyGPUPressure(snapshot gpuMemorySnapshot, budgetMiB float64, probeErr
 			State:   gpuPressureUnknown,
 			Message: "GPU adapter memory is not observable on this host",
 		}
+	}
+	if snapshot.SharedUnknown {
+		partial := gpuPressureStatus{
+			Adapter:      snapshot.Adapter,
+			DedicatedMiB: floatPointer(snapshot.DedicatedMiB),
+			State:        gpuPressureUnknown,
+			Message:      "shared GPU memory is unavailable, so pressure cannot be classified",
+		}
+		if budgetMiB > 0 {
+			partial.BudgetMiB = floatPointer(budgetMiB)
+			partial.Occupancy = floatPointer(roundGiB(snapshot.DedicatedMiB / budgetMiB))
+		}
+		return partial
 	}
 	if budgetMiB <= 0 {
 		return gpuPressureStatus{
@@ -158,11 +170,8 @@ func (s *Server) deviceVRAMBudgetMiB(activeModel string) float64 {
 
 var errGPUMemoryUnavailable = errors.New("GPU adapter memory counters are unavailable on this platform")
 
-// gpuMemoryCacheTTL throttles the probe. A PDH query costs a few milliseconds,
-// which is nothing against one request but is worth avoiding when the tray
-// dashboard polls /api/v1/status on a timer. Nothing here samples on its own
-// schedule: the probe runs when a status or metrics reader asks for it and not
-// otherwise, so an idle deployment performs no GPU work at all.
+// gpuMemoryCacheTTL bounds the age of the reading used for polling and
+// hot reuse. A cold admission always refreshes it. No timer polls the GPU.
 const gpuMemoryCacheTTL = 2 * time.Second
 
 type gpuMemoryCache struct {
@@ -186,17 +195,34 @@ func (c *gpuMemoryCache) clock() time.Time {
 // counter set fails every time, and retrying it per request would turn a missing
 // capability into a per-request cost.
 func (c *gpuMemoryCache) sample(probe func() (gpuMemorySnapshot, error)) (gpuMemorySnapshot, error) {
+	return c.read(probe, false)
+}
+
+// A cold admission refreshes the status cache as well. Otherwise a client
+// asking about a refusal could get an older, more optimistic verdict.
+func (c *gpuMemoryCache) read(probe func() (gpuMemorySnapshot, error), fresh bool) (gpuMemorySnapshot, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	now := c.clock()
-	if !c.at.IsZero() && now.Sub(c.at) < gpuMemoryCacheTTL {
+	if !fresh && !c.at.IsZero() && now.Sub(c.at) < gpuMemoryCacheTTL {
 		return c.snapshot, c.err
 	}
 	snapshot, err := probe()
+	if err == nil {
+		if !validMemoryAmount(snapshot.DedicatedMiB) {
+			snapshot, err = gpuMemorySnapshot{}, errGPUMemoryUnavailable
+		} else if !validMemoryAmount(snapshot.SharedMiB) {
+			snapshot.SharedMiB, snapshot.SharedUnknown = 0, true
+		}
+	}
 	c.at = now
 	c.snapshot = snapshot
 	c.err = err
 	return snapshot, err
+}
+
+func validMemoryAmount(value float64) bool {
+	return value >= 0 && !math.IsInf(value, 1)
 }
 
 // gpuPressure is the verdict reported through the control surface.

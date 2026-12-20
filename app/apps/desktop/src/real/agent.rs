@@ -1157,23 +1157,29 @@ fn tier_size(name: &str) -> Option<u32> {
     name.strip_suffix('k')?.parse().ok()
 }
 
-/// O status do edge diz que o degrau pedido não cabe agora: o modelo está indisponível, ou o que
-/// cabe é menor que o pedido.
+/// O degrau sugerido para carregar pode ser menor que o pedido, mesmo quando ambos cabem.
+fn refuses_tier(found: &crate::server_view::ServerModelView, asked: Option<&str>) -> bool {
+    if let Some(reason) = asked.and_then(|name| found.capacity.tier_reasons.get(name)) {
+        return reason.starts_with("insufficient_");
+    }
+    if !found.available {
+        return found.reason.starts_with("insufficient_");
+    }
+    if !found.capacity.tier_reasons.is_empty() {
+        return false;
+    }
+    matches!(
+        (found.capacity.tier.as_deref().and_then(tier_size), asked.and_then(tier_size)),
+        (Some(fits), Some(asked)) if fits < asked
+    )
+}
+
 async fn status_refuses(inner: &Inner, model: &str, asked: Option<&str>) -> bool {
     let view = inner.server_view().await;
     let Some(found) = view.models.iter().find(|m| m.id == model) else {
         return false;
     };
-    if !found.available {
-        return found.reason.starts_with("insufficient_");
-    }
-    match (
-        found.capacity.tier.as_deref().and_then(tier_size),
-        asked.and_then(tier_size),
-    ) {
-        (Some(fits), Some(asked)) => fits < asked,
-        _ => false,
-    }
+    refuses_tier(found, asked)
 }
 
 /// A recusa por memória do edge, se `failure` (ou a parada sem aviso do motor) é uma. Devolve o
@@ -1724,6 +1730,28 @@ mod tests {
             code: code.map(str::to_owned),
             status,
         })
+    }
+
+    #[test]
+    fn a_smaller_preload_does_not_turn_an_engine_error_into_a_memory_refusal() {
+        let mut model = crate::server_view::ServerModelView {
+            available: true,
+            ..Default::default()
+        };
+        model.capacity.tier = Some("32k".into());
+        assert!(refuses_tier(&model, Some("128k")));
+        model
+            .capacity
+            .tier_reasons
+            .insert("128k".into(), "available".into());
+        model
+            .capacity
+            .tier_reasons
+            .insert("64k".into(), "insufficient_vram_now".into());
+        assert!(!refuses_tier(&model, Some("128k")));
+        assert!(refuses_tier(&model, Some("64k")));
+        assert!(!refuses_tier(&model, Some("unknown")));
+        assert!(!refuses_tier(&model, None));
     }
 
     /// Como cada motor mostra a recusa por memória do edge (o 503 da rota OpenAI e o 400 da

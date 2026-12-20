@@ -288,3 +288,105 @@ test('model rows survive a poll that only moves the numbers', async (t) => {
   after.forEach((row, index) => assert.equal(row, before[index]));
   assert.match(after[0].textContent, /Faltam 1,9 GiB/);
 });
+
+test('model details distinguish the loaded profile from the public context limit', async (t) => {
+  const snap = servingAnotherModel();
+  const active = snap.edge.status.model_statuses[1];
+  active.context_tokens = 524288;
+  active.capacity = { tier: '32k', variant: 'fast' };
+  active.runtime = { id: 'amd-rocm-b13171-mix', engine: 'llama.cpp', backend: 'ROCm' };
+  active.profile = {
+    max_output_tokens: 16384, n_predict: 32768,
+    ubatch_size: 1024, draft_n_max: 1, draft_n_ubatch: 64, mmproj_offload: false,
+    moe_offload: { cpu_layers: 12 }, threads: 8, cache_ram_mib: 512
+  };
+  const p = await page(t, snap, { url: 'http://127.0.0.1:18095/#modelos' });
+  [...p.get('model-rows').children].find((row) => /Other model/.test(row.textContent)).click();
+  await p.settle();
+  const details = p.get('detail-facts').textContent;
+  assert.match(details, /Limite de contexto/);
+  assert.match(details, /Saída máx[.]32,8k/);
+  assert.match(details, /Reserva de saída padrão16,4k tokens/);
+  assert.match(details, /Janela carregada32k · fast/);
+  assert.match(details, /Runtimeamd-rocm-b13171-mix · llama\.cpp · ROCm/);
+  assert.match(details, /Microlote1[.]?024 tokens/);
+  assert.match(details, /Threads da CPU8/);
+  assert.match(details, /Cache de prompts512 MiB/);
+  assert.match(details, /Microlote do rascunho64 tokens/);
+  assert.match(details, /MTPaté 1 token por passo/);
+  assert.match(details, /Projetor de visãoCPU/);
+  assert.match(details, /MoE na CPU12 camadas/);
+});
+
+test('the request table attributes timings and draft acceptance to the actual process', async (t) => {
+  const snap = snapshot();
+  snap.requests = [{
+    model: 'test-model', started_at: startedAt, tier: '32k', variant: 'fast', runtime_id: 'test-build',
+    ttft_ms: 230, first_text_ms: 1305, draft_n: 45, draft_n_accepted: 37, output_tokens: 100,
+    prompt_tokens_per_second: 845, decode_tokens_per_second: 52,
+  }];
+  const p = await page(t, snap);
+  const cells = p.get('requests-body').firstElementChild.children;
+  assert.match(cells[1].title, /test-model · 32k · fast · test-build/);
+  assert.match(cells[6].title, /Leitura de 845/);
+  assert.match(cells[6].title, /37 de 45.*82/);
+  assert.match(cells[6].title, /Aceitos equivalem a 37.* da saída/);
+  assert.match(cells[7].title, /1º token em .*1º texto em/);
+});
+
+test('draft output share needs token counts and consistent proposals', async (t) => {
+  const snap = snapshot();
+  const record = { model: 'test-model', started_at: startedAt, draft_n: 45, draft_n_accepted: 37 };
+  const title = async (fields) => {
+    snap.requests = [{ ...record, ...fields }];
+    const p = await page(t, snap);
+    return p.get('requests-body').firstElementChild.children[6].title;
+  };
+  for (const fields of [{}, { output_tokens: 0 }, { output_tokens: 36 }, { output_tokens: 60, output_estimated: true }]) {
+    const text = await title(fields);
+    assert.match(text, /37 de 45/);
+    assert.doesNotMatch(text, /equivalem/);
+  }
+  for (const draft_n_accepted of [46, -1, null, 0.5]) {
+    assert.doesNotMatch(await title({ output_tokens: 60, draft_n_accepted }), /rascunho|equivalem/);
+  }
+  assert.match(await title({ output_tokens: 60, draft_n_accepted: 0 }), /0 de 45.*equivalem a 0.* da saída/);
+});
+
+test('a live stream only reports visible text once the first content arrives', async (t) => {
+  const snap = snapshot();
+  snap.activity = { phase: 'generating', live: {
+    model: 'test-model', started_at: startedAt, phase: 'generating', tier: '32k', variant: 'fast',
+    ttft_ms: 295, output_tokens: 8, elapsed_ms: 520,
+  } };
+  const p = await page(t, snap);
+  const cells = p.get('requests-body').firstElementChild.children;
+  assert.match(cells[1].title, /test-model · 32k · fast/);
+  assert.match(cells[7].title, /1º token em/);
+  assert.doesNotMatch(cells[7].title, /1º texto/);
+  snap.activity.live.first_text_ms = 930;
+  const shown = await page(t, snap);
+  assert.match(shown.get('requests-body').firstElementChild.children[7].title, /1º token em .*1º texto em/);
+});
+
+test('shared GPU memory distinguishes a single server from the whole adapter', async (t) => {
+  const snap = servingAnotherModel();
+  snap.edge.status.gpu_memory = { state: 'ok' };
+  snap.hardware.vram_shared_mib = 685;
+  const proc = snap.hardware.model_process;
+  proc.vram_shared_mib = 384;
+  proc.shared_delta_mib = 236;
+  const p = await page(t, snap);
+  const item = p.get('tile-shared-sub');
+  assert.match(item.textContent, /llama-server 384 MiB · \+236 MiB/);
+  assert.match(item.title, /mesmo processo/);
+  assert.doesNotMatch(item.textContent, /685/);
+  delete proc.shared_delta_mib;
+  const cold = await page(t, snap);
+  assert.equal(cold.get('tile-shared-sub').textContent, 'llama-server 384 MiB');
+  proc.count = 2;
+  snap.edge.status.gpu_memory.state = 'pressured';
+  const ambiguous = await page(t, snap);
+  assert.match(ambiguous.get('tile-shared-sub').textContent, /risco de paginação/);
+  assert.doesNotMatch(ambiguous.get('tile-shared-sub').textContent, /llama-server/);
+});

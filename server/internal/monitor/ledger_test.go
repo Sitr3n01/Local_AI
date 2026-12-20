@@ -11,6 +11,7 @@ func TestCentralRequestFeedKeepsEvidenceAndExcludesGPUBursts(t *testing.T) {
 	edge := &edgeInference{Recent: []edgeRecord{{
 		StartedAt: "2026-09-29T17:00:00Z", Model: "local", Route: "/v1/chat/completions",
 		Status: 200, PromptTokens: &count, CachedTokens: &cached,
+		RuntimeID: "mix", Tier: "32k", Variant: "fast", FirstTextMS: int64Ptr(1234), DraftN: &count, DraftAccepted: &cached,
 		Measurements: recordMeasurements{Prompt: "runtime-usage", Cache: "runtime-usage"},
 	}}}
 	external := []externalRecord{
@@ -25,6 +26,9 @@ func TestCentralRequestFeedKeepsEvidenceAndExcludesGPUBursts(t *testing.T) {
 	}
 	if got[0].Measurements.Cache != "server-log-derived" || got[1].Measurements.Cache != "runtime-usage" {
 		t.Fatalf("provenance = %+v %+v", got[0].Measurements, got[1].Measurements)
+	}
+	if got[1].RuntimeID != "mix" || got[0].RuntimeID != "" || got[1].Tier != "32k" || got[1].Variant != "fast" || *got[1].FirstTextMS != 1234 || *got[1].DraftN != 80 || *got[1].DraftAccepted != 60 || got[0].FirstTextMS != nil {
+		t.Fatalf("inference diagnostics lost or assigned to another source: %+v", got)
 	}
 	encoded, err := json.Marshal(got)
 	if err != nil {

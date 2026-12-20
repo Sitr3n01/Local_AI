@@ -55,6 +55,7 @@ const (
 	counterAdapterDedicated = `\GPU Adapter Memory(*)\Dedicated Usage`
 	counterAdapterShared    = `\GPU Adapter Memory(*)\Shared Usage`
 	counterProcessDedicated = `\GPU Process Memory(*)\Dedicated Usage`
+	counterProcessShared    = `\GPU Process Memory(*)\Shared Usage`
 	// % Processor Utility, not % Processor Time: it is the figure Task Manager
 	// shows, scaled by the frequency the cores actually ran at.
 	counterCPU       = `\Processor Information(_Total)\% Processor Utility`
@@ -172,7 +173,7 @@ func newHardwareSampler() hardwareSampler {
 	// Each counter is optional on its own: a virtual machine without a WDDM
 	// driver has no GPU counter set and still has a CPU.
 	for _, path := range []string{counterGPUEngine, counterAdapterDedicated, counterAdapterShared,
-		counterProcessDedicated, counterCPU, counterDiskRead, counterDiskWrite} {
+		counterProcessDedicated, counterProcessShared, counterCPU, counterDiskRead, counterDiskWrite} {
 		pathPtr, err := windows.UTF16PtrFromString(path)
 		if err != nil {
 			continue
@@ -241,6 +242,9 @@ func (s *windowsSampler) sample(preferredAdapter string) hardwareSample {
 		out.DiskWriteBPS = formattedValue(s.counters[counterDiskWrite])
 	}
 	out.ModelProcess = readModelProcess(table, processVRAM, out.GPUAdapter)
+	if p := out.ModelProcess; p != nil && out.GPUAdapter != "" {
+		p.VRAMSharedMiB = processGPUMiB(formattedArray(s.counters[counterProcessShared]), p.PID, out.GPUAdapter)
+	}
 	out.MemoryConsumers = s.consumers(table)
 	return out
 }
@@ -381,7 +385,7 @@ func readModelProcess(table map[uint32]procEntry, processVRAM map[string]float64
 		return nil
 	}
 	best.Count = count
-	best.VRAMDedicatedMiB = processDedicatedMiB(processVRAM, best.PID, adapter)
+	best.VRAMDedicatedMiB = processGPUMiB(processVRAM, best.PID, adapter)
 	return best
 }
 

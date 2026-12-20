@@ -23,9 +23,10 @@ expert split, T=0:
   at a fixed point into another coherent answer. Without MTP the output is
   deterministic across loads.
 - Cost: about +0.8 GiB in the process.
-- **Why it is not deployed:** `spec_decoding` is per model, not per tier, and
-  MTP was not measured at the long tiers (256k to 1M), where the extra memory
-  matters most.
+- **Scope of the December 9 test.** The setting was model-wide at the time.
+  Long windows from 256k to 1M were untested. [ADR 0031](../adr/0031-measured-placements-within-a-window.md)
+  proposes limiting MTP to individually measured variants at 32k. The earlier
+  figures remain historical and do not qualify other windows or runtimes.
 
 ## The adapter's real ceiling
 

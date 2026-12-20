@@ -37,13 +37,13 @@ type Server struct {
 	metrics      *metrics
 	startedAt    time.Time
 	memoryStatus func() (memorySnapshot, error)
-	// gpuMemory is observability only; nothing in the request path consults it.
+	// gpuMemory supplies both status and live admission.
 	// It is a field rather than a direct call so tests can supply a snapshot
 	// without a GPU, exactly as memoryStatus does.
 	gpuMemory func() (gpuMemorySnapshot, error)
 	gpuCache  gpuMemoryCache
 	// memoryConsumers names the applications holding host memory in a
-	// capacity refusal. Like gpuMemory it never decides admission.
+	// capacity refusal. It never decides admission.
 	memoryConsumers func(limit int, byCommit bool) []memoryConsumer
 	// inference holds numbers about admitted requests for /api/v1/inference:
 	// token counts, timings, status. Never a prompt, a completion or a header.
@@ -759,19 +759,28 @@ func (s *Server) serveControl(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) writeStatus(w http.ResponseWriter, r *http.Request) {
 	snapshot := s.routerSnapshot(r.Context())
-	running, runningErr := snapshot.running, snapshot.err
-	memory, metricErr := s.memoryStatus()
-	gpu, gpuErr := s.gpuReading()
-	capacity := s.statusCapacity(s.publicModel(), running, snapshot.tiers, runningErr, memory, metricErr, gpu, gpuErr)
+	running := snapshot.running
+	sample := s.admissionReading(snapshot, false)
+	capacity := s.statusChoice(s.publicModel(), sample).capacity
 	modelStatuses := make([]map[string]any, 0, len(s.cfg.Models))
 	runtimes := make([]RuntimeSummary, 0, len(s.cfg.Models))
 	seenRuntimes := make(map[string]struct{}, len(s.cfg.Models))
+	addRuntime := func(runtime RuntimeSummary) {
+		if runtime.ID == "" {
+			return
+		}
+		if _, seen := seenRuntimes[runtime.ID]; !seen {
+			seenRuntimes[runtime.ID] = struct{}{}
+			runtimes = append(runtimes, runtime)
+		}
+	}
 	statusModels := make([]statusModel, 0, len(s.cfg.Models))
 	for _, model := range s.cfg.Models {
-		modelCapacity := s.statusCapacity(model, running, snapshot.tiers, runningErr, memory, metricErr, gpu, gpuErr)
+		choice := s.statusChoice(model, sample)
+		modelCapacity := choice.capacity
 		var loadedTier *string
-		if name, ok := snapshot.tiers[model.ID]; ok && name != "" {
-			loadedTier = &name
+		if loaded := loadedTierOf(model, snapshot); loaded != nil && loaded.Name != "" {
+			loadedTier = &loaded.Name
 		}
 		statusModels = append(statusModels, statusModel{Model: model, LoadedTier: loadedTier})
 		routerState, active := running[model.ID]
@@ -786,8 +795,8 @@ func (s *Server) writeStatus(w http.ResponseWriter, r *http.Request) {
 			"id": model.ID, "available": available, "loaded_tier": loadedTier,
 			"active": active, "process_state": processState(routerState, active),
 			"reason": reason, "capacity": modelCapacity, "artifact": artifact,
-			"runtime": model.Runtime, "context_tokens": model.ContextTokens,
-			"profile": model.Profile,
+			"runtime": choice.view.Runtime, "context_tokens": model.ContextTokens,
+			"profile": choice.view.Profile,
 			// Reported together on purpose: a checkpoint configuration is only
 			// meaningful on a runtime shown to restore checkpoints on this
 			// architecture, and the pair is what says whether the deployment is
@@ -796,17 +805,19 @@ func (s *Server) writeStatus(w http.ResponseWriter, r *http.Request) {
 				"configured":          model.Checkpoints.Configured(),
 				"ctx_checkpoints":     model.Checkpoints.Count,
 				"checkpoint_min_step": model.Checkpoints.MinStep,
-				"runtime_capable":     model.Runtime.CheckpointCapable,
+				"runtime_capable":     choice.view.Runtime.CheckpointCapable,
 			},
 		})
-		if model.Runtime.ID == "" {
-			continue
+		// The inventory describes all reachable builds, independent of which
+		// process is resident or which split the desktop can fit right now.
+		addRuntime(model.Runtime)
+		for _, tier := range model.Tiers {
+			for _, v := range tier.Variants {
+				if v.Runtime != nil {
+					addRuntime(*v.Runtime)
+				}
+			}
 		}
-		if _, seen := seenRuntimes[model.Runtime.ID]; seen {
-			continue
-		}
-		seenRuntimes[model.Runtime.ID] = struct{}{}
-		runtimes = append(runtimes, model.Runtime)
 	}
 	upstreamReachable := s.upstreamReachable(r.Context())
 	activeModel := s.activeModel(running)
@@ -833,11 +844,9 @@ func (s *Server) writeStatus(w http.ResponseWriter, r *http.Request) {
 		},
 		"gate":     s.gate.snapshot(),
 		"capacity": capacity,
-		// Deliberately not folded into capacity: capacity is a manifest-versus-
-		// budget decision that gates admission, while this is a live driver
-		// reading that gates nothing. Merging them would make a noisy sample
-		// look like grounds for a 503.
-		"gpu_memory":     s.gpuPressure(activeModel),
+		// The pressure label describes the adapter. Capacity reports a
+		// per-model decision using the same counters and the runtime budget.
+		"gpu_memory":     classifyGPUPressure(sample.gpu, s.deviceVRAMBudgetMiB(activeModel), sample.gpuErr),
 		"maintenance":    maintenance,
 		"model_statuses": modelStatuses,
 		"recent_events":  s.events.recent(),
@@ -905,12 +914,14 @@ func (s *Server) writeMetrics(w http.ResponseWriter) {
 	pressure := s.gpuPressure(s.cfg.PublicModelID)
 	if pressure.DedicatedMiB != nil {
 		writeFloatGauge(w, "cia_edge_gpu_dedicated_mib", "Dedicated adapter memory currently in use.", "%.0f", *pressure.DedicatedMiB)
+	}
+	if pressure.SharedMiB != nil {
 		writeFloatGauge(w, "cia_edge_gpu_shared_mib", "Shared system memory currently used by the adapter.", "%.0f", *pressure.SharedMiB)
 	}
 	if pressure.Occupancy != nil {
 		writeFloatGauge(w, "cia_edge_gpu_occupancy_ratio", "Dedicated adapter memory in use over the declared device budget.", "%.4f", *pressure.Occupancy)
 	}
-	writeGauge(w, "cia_edge_gpu_memory_pressure", "Adapter memory verdict: 0 unknown, rising with pressure.", int64(gpuPressureLevel(pressure.State)))
+	writeGauge(w, "cia_edge_gpu_memory_pressure", "Adapter memory verdict, -1 for unknown, rising with pressure.", int64(gpuPressureLevel(pressure.State)))
 
 	// One constant series identifying the installed release. Every label value
 	// is manifest-bounded and validated at load, so cardinality is exactly one

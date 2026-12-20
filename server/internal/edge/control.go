@@ -108,14 +108,28 @@ func (s *Server) performModelControl(ctx context.Context, modelID, operation str
 	}
 	defer endControl()
 
-	// A model with tiers is loaded, switched and unloaded as the tier it runs at,
-	// or as its ceiling tier when it is not running; one without is the model
-	// itself, exactly as before tiers.
-	model = s.controlTarget(ctx, model)
-
+	// Resolve the exact resident process for an unload. Only operations
+	// that can start a new process need a capacity reading.
+	configured := model
 	activeModel := ""
+	var snapshot routerSnapshot
+	if operation == "load" || operation == "switch" || (operation == "unload" && model.hasTiers()) {
+		snapshot = s.routerSnapshot(ctx)
+		if snapshot.placementError(model) != nil {
+			s.metrics.upstreamFailures.Add(1)
+			return controlResult{}, &payloadError{
+				Status: http.StatusServiceUnavailable, Code: "upstream_unavailable",
+				Message: "local model state could not be verified", Param: "model",
+			}
+		}
+	}
+	if operation == "unload" && model.hasTiers() {
+		model = model.viewOf(s.controlWindows(model, snapshot)[0])
+	}
 	if operation == "load" || operation == "switch" {
-		capacity, running := s.capacityFor(ctx, model)
+		choice := s.controlChoice(model, s.admissionReading(snapshot, true))
+		model = choice.view
+		capacity, running := choice.capacity, snapshot.running
 		if !capacity.Available {
 			// The operator's own language, with the numbers and what to close: the
 			// tray and the app show this text as it is.
@@ -154,8 +168,9 @@ func (s *Server) performModelControl(ctx context.Context, modelID, operation str
 		if activeModel == modelID {
 			err = s.routerOperation(operationCtx, http.MethodGet, "/upstream/"+url.PathEscape(model.routerKey())+"/health")
 		} else if err = s.routerOperation(operationCtx, http.MethodPost, "/api/models/unload"); err == nil {
-			var capacity capacityStatus
-			capacity, err = s.capacityAfterUnload(operationCtx, model)
+			var choice placementChoice
+			choice, err = s.chooseAfterUnload(operationCtx, configured, nil)
+			capacity := choice.capacity
 			if err == nil && !capacity.Available {
 				s.metrics.recordModelOperation(operation, time.Since(started), false)
 				return controlResult{}, &payloadError{
@@ -164,7 +179,7 @@ func (s *Server) performModelControl(ctx context.Context, modelID, operation str
 				}
 			}
 			if err == nil {
-				err = s.routerOperation(operationCtx, http.MethodGet, "/upstream/"+url.PathEscape(model.routerKey())+"/health")
+				err = s.routerOperation(operationCtx, http.MethodGet, "/upstream/"+url.PathEscape(choice.view.routerKey())+"/health")
 			}
 		}
 	default:
@@ -278,29 +293,4 @@ func (m Model) routerKey() string {
 		return m.RouterKey
 	}
 	return m.ID
-}
-
-// controlTarget resolves the process an administrative operation acts on. It
-// asks the router only for a model that has tiers.
-func (s *Server) controlTarget(ctx context.Context, model Model) Model {
-	if !model.hasTiers() {
-		return model
-	}
-	snapshot := s.routerSnapshot(ctx)
-	if loaded := loadedTierOf(model, snapshot); loaded != nil {
-		return model.viewOf(*loaded)
-	}
-	target := model.viewOf(model.ceilingTier())
-	// The ceiling may not fit the VRAM free right now while a smaller tier does;
-	// loading that one serves the operator instead of refusing outright.
-	if s.cfg.VRAMAdmission {
-		gpu, gpuErr := s.gpuReading()
-		probe := liveVRAMVerdict(capacityStatus{Available: true}, target, s.cfg.Models, snapshot.running, snapshot.tiers, gpu, gpuErr)
-		if !probe.Available {
-			if tier, ok := s.liveFittingTier(model, snapshot.running, snapshot.tiers, gpu, gpuErr); ok {
-				return model.viewOf(tier)
-			}
-		}
-	}
-	return target
 }

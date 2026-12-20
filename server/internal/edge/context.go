@@ -409,11 +409,12 @@ func growAfterOverflow(model Model, current Tier, prompt, reserve int) (Tier, bo
 
 // contextPlan is what one request brings to tier selection.
 type contextPlan struct {
-	model     Model
-	request   contextRequest
-	estimate  promptEstimate
-	reserve   int
-	bodyBytes int
+	model        Model
+	request      contextRequest
+	estimate     promptEstimate
+	reserve      int
+	outputCapped bool
+	bodyBytes    int
 	// images is how many images the body carries: their bytes are not priced
 	// as text, and a request with any teaches the ratio nothing.
 	images int
@@ -457,7 +458,7 @@ func loadedTierOf(model Model, snapshot routerSnapshot) *Tier {
 	if !ok {
 		return nil
 	}
-	if tier, found := model.tierByName(name); found {
+	if tier, found := model.tierBySlot(name); found {
 		return &tier
 	}
 	if _, running := snapshot.running[model.ID]; running {
@@ -490,33 +491,19 @@ func (s *Server) admitContext(ctx context.Context, plan contextPlan) admitOutcom
 	if selected.Overflow != nil {
 		return admitOutcome{overflow: selected.Overflow}
 	}
-	candidates := append([]Tier{selected.Tier}, selected.Fallbacks...)
-	var refusal *capacityStatus
-	for _, candidate := range candidates {
-		view := plan.model.viewOf(candidate)
-		capacity, err := s.prepareInferenceCapacity(ctx, view)
-		if err != nil {
-			return admitOutcome{err: err}
-		}
-		if !capacity.Available {
-			if refusal == nil {
-				first := capacity
-				refusal = &first
-			}
-			continue
-		}
-		event := selected.Event
-		if candidate.Key != selected.Tier.Key {
-			event = reloadEvent(loaded, otherLoaded, candidate)
-		}
-		return admitOutcome{state: &contextState{
-			model: plan.model, view: view, tier: candidate, event: event,
-			auto:    s.cfg.ContextAuto && !plan.request.Manual && plan.model.hasTiers(),
-			reserve: plan.reserve, capacity: capacity, bodyBytes: plan.bodyBytes, images: plan.images, stream: plan.stream,
-			endReload: func() {},
-		}}
+	auto := s.cfg.ContextAuto && !plan.request.Manual && plan.model.hasTiers()
+	choice, err := s.admitPlacement(ctx, plan.model, plan.candidates(selected, auto), snapshot)
+	if err != nil {
+		return admitOutcome{err: err}
 	}
-	return admitOutcome{refusal: refusal}
+	if !choice.capacity.Available {
+		return admitOutcome{refusal: &choice.capacity}
+	}
+	return admitOutcome{state: &contextState{
+		model: plan.model, view: choice.view, tier: choice.tier, event: reloadEvent(loaded, otherLoaded, choice.tier),
+		auto: auto, reserve: plan.reserve, capacity: choice.capacity, bodyBytes: plan.bodyBytes, images: plan.images, stream: plan.stream,
+		endReload: func() {},
+	}}
 }
 
 // startReload marks the reload the gate's status reports and, for a model with
@@ -587,15 +574,18 @@ func (s *Server) retryAfterOverflow(ctx context.Context, w http.ResponseWriter, 
 		return nil, false
 	}
 	state.retried = true
-	view := state.model.viewOf(next)
-	capacity, err := s.prepareInferenceCapacity(ctx, view)
-	if err != nil || !capacity.Available {
+	choice, err := s.admitPlacement(ctx, state.model, state.model.withLargerWindows([]Tier{next}), s.routerSnapshot(ctx))
+	if err != nil || !choice.capacity.Available {
 		return nil, false
 	}
-	state.view, state.tier, state.event, state.capacity = view, next, eventRetryGrow, capacity
+	next = choice.tier
+	state.view, state.tier, state.event, state.capacity = choice.view, next, eventRetryGrow, choice.capacity
 	state.endReload = func() {}
 	if err := s.startReload(ctx, state); err != nil {
 		return nil, false
+	}
+	if track := inferenceTrackFrom(ctx); track != nil {
+		track.retryOn(state.view)
 	}
 	s.metrics.contextRetries.Add(1)
 	setContextHeaders(w, next, eventRetryGrow)
@@ -795,13 +785,14 @@ func (s *Server) planContext(r *http.Request, model Model, body []byte, maxToken
 	}
 	textBytes, images := promptShape(body)
 	return contextPlan{
-		model:     model,
-		request:   request,
-		estimate:  s.estimator.estimate(model.ID, textBytes).plus(images * model.imageTokens()),
-		reserve:   outputReserve(maxTokens, model.maxOutputTokens()),
-		bodyBytes: len(body),
-		images:    images,
-		stream:    stream,
+		model:        model,
+		request:      request,
+		estimate:     s.estimator.estimate(model.ID, textBytes).plus(images * model.imageTokens()),
+		reserve:      outputReserve(maxTokens, model.maxOutputTokens()),
+		outputCapped: maxTokens > 0,
+		bodyBytes:    len(body),
+		images:       images,
+		stream:       stream,
 	}
 }
 
@@ -834,9 +825,9 @@ func (s *Server) rejectAdmission(w http.ResponseWriter, outcome admitOutcome, an
 	case outcome.err != nil:
 		s.metrics.upstreamFailures.Add(1)
 		if anthropic {
-			s.writeAnthropicError(w, http.StatusServiceUnavailable, "api_error", "local model unload could not be verified")
+			s.writeAnthropicError(w, http.StatusServiceUnavailable, "api_error", "local model state could not be verified")
 		} else {
-			s.writeError(w, http.StatusServiceUnavailable, "upstream_unavailable", "local model unload could not be verified", "model")
+			s.writeError(w, http.StatusServiceUnavailable, "upstream_unavailable", "local model state could not be verified", "model")
 		}
 		return true
 	case outcome.overflow != nil:

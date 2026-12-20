@@ -145,6 +145,30 @@ try {
         Assert-True ($result.text -match 'Preview only') 'preview did not say so'
     }
 
+    # Keep the online fixture cold so it still exercises both archive downloads.
+    $cache = Join-Path $root 'cache'
+    $cacheManifestPath = Join-Path $root 'offline.yaml'
+    $cacheManifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $cacheManifest.dependencies.llama_swap.install_path = Join-Path $root 'offline\bin\llama-swap.exe'
+    $cacheManifest.runtimes[0].artifact.path = Join-Path $root 'offline\runtime\llama-server.exe'
+    [IO.File]::WriteAllText($cacheManifestPath, ($cacheManifest | ConvertTo-Json -Depth 10), [Text.UTF8Encoding]::new($false))
+    $offlineArgs = @('-ManifestPath', $cacheManifestPath, '-DownloadRoot', $cache, '-AllowFileUris', '-SkipModels', '-Offline', '-Apply')
+    New-Item -ItemType Directory -Path $cache -Force | Out-Null
+    Copy-Item -LiteralPath $swapZip -Destination $cache
+    Test-Case 'an offline cache miss stops before extracting a different archive' {
+        $result = Invoke-Prerequisites $offlineArgs
+        Assert-True ($result.exit -ne 0 -and $result.text -match 'matching cached archive') "expected an offline refusal: $($result.text)"
+        Assert-True (-not (Test-Path -LiteralPath $cacheManifest.dependencies.llama_swap.install_path)) 'offline preparation placed a partial set'
+    }
+
+    Test-Case 'the pinned archive cache can supply both executables without a download' {
+        Copy-Item -LiteralPath $runtimeZip -Destination $cache
+        $result = Invoke-Prerequisites $offlineArgs
+        Assert-True ($result.exit -eq 0) "offline apply failed: $($result.text)"
+        Assert-True ($result.report.to_download -eq 0 -and $result.report.required_from_cache -eq 2) 'wrong cache plan'
+        Assert-True (@($result.report.items | Where-Object { $_.state -eq 'from-cache' }).Count -eq 2) 'cache did not supply both executables'
+    }
+
     Test-Case 'apply downloads, verifies and places every file' {
         $result = Invoke-Prerequisites ($common + @('-Apply'))
         Assert-True ($result.exit -eq 0) "apply failed: $($result.text)"

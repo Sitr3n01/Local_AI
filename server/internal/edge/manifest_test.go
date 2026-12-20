@@ -172,6 +172,8 @@ runtimes:
   - id: amd-rocm-baseline
     device:
       vram_mib: 16304
+      usable_vram_mib: 12990
+      variant_vram_limit_mib: 12544
   - id: runtime-without-budget
     device: {}
 models:
@@ -204,6 +206,21 @@ models:
 	}
 
 	coding := models[0]
+	if coding.UsableVRAMGiB == nil || *coding.UsableVRAMGiB != 12990.0/1024 || coding.VariantVRAMGiB == nil || *coding.VariantVRAMGiB != 12.25 {
+		t.Fatalf("unexpected runtime limits for coding: %+v", coding)
+	}
+	if models[1].VariantVRAMGiB != nil {
+		t.Fatal("missing variant limit invented a cap")
+	}
+	for _, fromTo := range [][2]string{{"12544", "12991"}, {"12544", "0"}, {"      usable_vram_mib: 12990", ""}} {
+		invalid := strings.Replace(string(data), fromTo[0], fromTo[1], 1)
+		if err := os.WriteFile(path, []byte(invalid), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := LoadModels(path, "canary"); err == nil || !strings.Contains(err.Error(), "variant_vram_limit_mib") {
+			t.Errorf("invalid limit %v accepted or misreported: %v", fromTo, err)
+		}
+	}
 	if coding.DeviceVRAMGiB == nil || *coding.DeviceVRAMGiB != 16304.0/1024 {
 		t.Errorf("device VRAM budget = %v, want %v", coding.DeviceVRAMGiB, 16304.0/1024)
 	}

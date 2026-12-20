@@ -285,7 +285,7 @@
   var ADVISORY_LABELS = {
     gpu_video_engine: 'gravação de vídeo na GPU',
     desktop_vram_over_reserve: 'VRAM dos outros programas acima da reserva',
-    vram_paging: 'VRAM paginando',
+    vram_paging: 'Pressão na VRAM',
     gpu_hot: 'GPU quente',
     edge_status_stale: 'status do edge atrasado'
   };
@@ -325,7 +325,7 @@
       case 'request_failed':
         return { text: 'Requisição recusada' + (isNum(value) ? ' (' + value + ')' : ''), detail: name + (event.detail ? ' · ' + event.detail : '') };
       case 'vram_pressure':
-        return { text: event.detail === 'pressured' ? 'VRAM cheia: paginando pela PCIe' : event.detail === 'elevated' ? 'VRAM quase cheia' : 'VRAM normal de novo', detail: event.model ? name : '' };
+        return { text: event.detail === 'pressured' ? 'Risco de paginação da VRAM' : event.detail === 'elevated' ? 'VRAM quase cheia' : 'VRAM normal de novo', detail: event.model ? name : '' };
       case 'capacity_changed':
         return { text: name + (value === 1 ? ' voltou a caber' : ' deixou de caber'), detail: value === 1 ? '' : reasonText(event.detail) };
       case 'external_started':
@@ -362,12 +362,12 @@
           ' Quem mais ocupa: ' + advisory.holders.map(function (holder) { return holder.name.replace(/\.exe$/i, '') + ' ' + core.size(holder.vram_mib); }).join(' · ') + '.' : '';
         return {
           title: 'Os outros programas já usam ' + core.size(value) + ' de VRAM',
-          detail: 'O edge reserva ' + core.size(advisory.limit) + ' para eles. Acima disso, o modelo maior não cabe na placa e o driver pagina pela PCIe — a leitura do prompt fica até 3× mais lenta.' + holders
+          detail: 'O edge reserva ' + core.size(advisory.limit) + ' para eles. Acima disso, o modelo maior pode perder desempenho na leitura do prompt.' + holders
         };
       case 'vram_paging':
         return {
-          title: 'A VRAM está paginando para a RAM',
-          detail: (isNum(value) ? core.size(value) + ' na memória compartilhada. ' : '') + 'O prompt fica lento enquanto isso durar; feche programas que usam a GPU.'
+          title: 'Há risco de paginação da VRAM',
+          detail: (isNum(value) ? core.size(value) + ' na memória compartilhada. ' : '') + 'Confira a velocidade de leitura e os programas que usam a GPU.'
         };
       case 'gpu_hot':
         return {

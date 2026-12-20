@@ -1051,3 +1051,27 @@ O dono aprovou as propostas ("Sim, prepare"). A mudança foi feita no `server/` 
 - **No manifesto,** o degrau passou a `measured`, com 10,57 GiB de VRAM, 12,18 de commit e 8,15 de RAM. Para a RAM entrou o maior número, que cobre também o working set com o cache de prompt cheio (~6,5 GiB).
 - **O golden do `cia`** agora diz `"admissible": true` para o 512k.
 - **Os testes:** a bateria inteira do servidor passou de novo.
+
+## Verificação de capacidade por janela em 18/12/2026
+
+A [ADR 0031](../../../server/docs/adr/0031-measured-placements-within-a-window.md) permite que
+o servidor abra o modelo em 32k mesmo com memória para 512k. Ao interpretar
+uma falha sem código de capacidade, o agente consulta o motivo específico
+de cada janela em `capacity.tier_reasons`. Uma janela intermediária pode
+exigir mais VRAM que outra maior.
+
+Na recusa, “Tentar com” prioriza a menor janela estável disponível que
+acomode o tamanho pedido. Se todas forem menores, sugere a maior disponível.
+O app evita oferecer a janela recusada ou uma experimental. Preserva o
+comportamento anterior quando o servidor não envia os motivos por janela.
+
+O teste integrado com `mock-llm` pede 1M, recebe uma recusa, repete com
+512k e volta a pedir 1M na rodada seguinte. Outro teste usa um status
+sintético com pré-carga em 32k, 64k recusada e 128k disponível. O agente
+distingue a recusa de 64k de um erro sem relação com memória em 128k.
+
+Na cópia isolada, o Cargo registrou 595 aprovações no workspace, incluindo
+273 no pacote `desktop`. Duas verificações ficaram ignoradas, a prévia
+manual e o servidor real. Entre as aprovações, 80 testes registraram ao
+menos uma etapa pulada por falta de motor. Nenhum adaptador foi instalado.
+A formatação e o Clippy de todos os alvos passaram no Rust 1.99.1.

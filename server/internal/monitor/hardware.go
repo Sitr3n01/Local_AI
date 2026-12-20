@@ -75,6 +75,45 @@ type processSample struct {
 	WorkingSetBytes  float64  `json:"working_set_bytes"`
 	PrivateBytes     float64  `json:"private_bytes"`
 	VRAMDedicatedMiB *float64 `json:"vram_dedicated_mib"`
+	VRAMSharedMiB    *float64 `json:"vram_shared_mib"`
+	SharedDeltaMiB   *float64 `json:"shared_delta_mib,omitempty"`
+}
+
+// Compare the one serving process with itself at rest. An adapter total
+// also includes unrelated clients and cannot stand in for a missing counter.
+// A cold first request may have no ready sample at all.
+type idleProcessMemory struct {
+	pid            uint32
+	adapter, model string
+	mib            float64
+}
+
+func (b *idleProcessMemory) observe(current activity, sample *hardwareSample) {
+	if sample.ModelProcess == nil {
+		*b = idleProcessMemory{}
+		return
+	}
+	p := *sample.ModelProcess
+	p.SharedDeltaMiB = nil
+	sample.ModelProcess = &p
+	if p.Count != 1 || p.PID == 0 || p.VRAMSharedMiB == nil || sample.GPUAdapter == "" || current.Model == "" || current.Progress != nil {
+		*b = idleProcessMemory{}
+		return
+	}
+	if current.Phase == phaseReady {
+		*b = idleProcessMemory{pid: p.PID, adapter: sample.GPUAdapter, model: current.Model, mib: *p.VRAMSharedMiB}
+		return
+	}
+	if b.pid != p.PID || b.adapter != sample.GPUAdapter || b.model != current.Model {
+		*b = idleProcessMemory{}
+		return
+	}
+	switch current.Phase {
+	case phasePrompt, phaseGenerating, phaseWorking:
+		p.SharedDeltaMiB = ptr(*p.VRAMSharedMiB - b.mib)
+	default:
+		*b = idleProcessMemory{}
+	}
 }
 
 // machineInfo is what does not change while the monitor runs.

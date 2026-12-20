@@ -46,6 +46,7 @@ supersedes it, and the older record says so in its status.
 | [0028](0028-ia-sh-2-owns-the-logon-entry.md) | The IA_SH_2 app owns the logon entry in place of `cia-tray` | Accepted; amends 0021 |
 | [0029](0029-vision-projector-and-capability.md) | Vision is a projector in the profile and a capability the edge enforces | Proposed, pending GPU qualification |
 | [0030](0030-the-desktop-app-is-the-only-tray.md) | The desktop app is the only tray; `cia-tray` keeps only its headless part | Accepted; amends 0021 and 0028 |
+| [0031](0031-measured-placements-within-a-window.md) | Measured placements within a context window | Proposed, amends 0024 and 0027 |
 
 Number 0025 was never used.
 

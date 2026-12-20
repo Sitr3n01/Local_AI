@@ -423,6 +423,53 @@ async fn a_refused_1m_offers_the_ceiling_when_the_status_names_no_tier() {
     assert_eq!(none.and_then(|r| r.fits), None);
 }
 
+/// A janela de carga de 32k não limita o pedido manual. O botão usa os
+/// veredictos por janela e muda só a tentativa que segue a recusa.
+#[tokio::test]
+async fn a_refused_1m_offers_512k_even_with_a_32k_preload() {
+    let h = qwen4(true, None).await;
+    save(&h, RunMode::Chat, json!({"context": "1024k"})).await;
+    h.mock.set_capacity_refusal(Some(mock_llm::CapacityRefusal {
+        model: QWEN4_ID.into(),
+        message: "Não há VRAM livre para 1024k.".into(),
+        fits: Some("32k".into()),
+    }));
+    h.mock.set_capacity_tier_reasons(&[
+        ("32k", "available"),
+        ("128k", "available"),
+        ("256k", "available"),
+        ("512k", "available"),
+        ("1024k", "insufficient_vram_now"),
+    ]);
+
+    let first = send(&h, "r1", "c1", "oi").await;
+    let fits = first.all().into_iter().find_map(|event| match event {
+        ChatEvent::Error { refusal, .. } => refusal.and_then(|r| r.fits),
+        _ => None,
+    });
+    assert_eq!(fits.as_deref(), Some("512k"));
+    let retry = ChatRequest {
+        context: fits,
+        retry: true,
+        ..chat_req("r2", "c1", "oi")
+    };
+    let again = Events::default();
+    h.backend.chat_send(retry, again.sink()).await.unwrap();
+    assert_eq!(
+        again.done(),
+        Some(DoneReason::Completed),
+        "{:?}",
+        again.all()
+    );
+    let _ = send(&h, "r3", "c2", "olá").await;
+    let requests = chat_requests(&h);
+    let tiers: Vec<_> = requests
+        .iter()
+        .filter_map(|r| header(r, "x-cia-context"))
+        .collect();
+    assert_eq!(tiers, ["1024k", "512k", "1024k"]);
+}
+
 /// Pedido já no teto que não coube: o teto não é oferecido de novo como "Tentar com".
 #[tokio::test]
 async fn the_ceiling_is_not_offered_again_when_it_was_the_tier_refused() {

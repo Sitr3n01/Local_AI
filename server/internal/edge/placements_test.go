@@ -13,14 +13,16 @@ import (
 type routerKeyFixture struct {
 	Version int `json:"version"`
 	Valid   []struct {
-		ID   string `json:"id"`
-		Tier string `json:"tier"`
-		Key  string `json:"key"`
+		ID      string `json:"id"`
+		Tier    string `json:"tier"`
+		Variant string `json:"variant"`
+		Key     string `json:"key"`
 	} `json:"valid"`
 	Invalid []struct {
-		ID   string `json:"id"`
-		Tier string `json:"tier"`
-		Why  string `json:"why"`
+		ID      string `json:"id"`
+		Tier    string `json:"tier"`
+		Variant string `json:"variant"`
+		Why     string `json:"why"`
 	} `json:"invalid"`
 }
 
@@ -46,8 +48,15 @@ func loadRouterKeyFixture(t *testing.T) routerKeyFixture {
 // edge would never find.
 func TestPlacementRouterKeyMatchesSharedFixture(t *testing.T) {
 	fixture := loadRouterKeyFixture(t)
+	resolve := func(id, name, variant string) (string, error) {
+		base, err := PlacementRouterKey(id, name)
+		if err != nil || variant == "" {
+			return base, err
+		}
+		return variantRouterKey(base, variant)
+	}
 	for _, row := range fixture.Valid {
-		got, err := PlacementRouterKey(row.ID, row.Tier)
+		got, err := resolve(row.ID, row.Tier, row.Variant)
 		if err != nil {
 			t.Errorf("PlacementRouterKey(%q, %q): %v", row.ID, row.Tier, err)
 			continue
@@ -57,7 +66,7 @@ func TestPlacementRouterKeyMatchesSharedFixture(t *testing.T) {
 		}
 	}
 	for _, row := range fixture.Invalid {
-		if got, err := PlacementRouterKey(row.ID, row.Tier); err == nil {
+		if got, err := resolve(row.ID, row.Tier, row.Variant); err == nil {
 			t.Errorf("PlacementRouterKey(%q, %q) = %q, want an error (%s)", row.ID, row.Tier, got, row.Why)
 		}
 	}
@@ -109,6 +118,17 @@ func TestRepositoryManifestPlacementsFormUniqueRouterKeys(t *testing.T) {
 				t.Errorf("router key %q is formed by both %s and %s", key, other, model.ID)
 			}
 			keys[key] = model.ID
+			for _, variant := range placement.Variants {
+				full, err := variantRouterKey(key, variant.Name)
+				if err != nil {
+					t.Error(err)
+					continue
+				}
+				if _, exists := keys[full]; exists {
+					t.Errorf("duplicate variant key %q", full)
+				}
+				keys[full] = model.ID
+			}
 		}
 	}
 	if tiered == 0 {

@@ -50,6 +50,9 @@ func newFakeRouter(t *testing.T, models ...Model) *fakeRouter {
 	for _, model := range models {
 		for _, tier := range model.tierList() {
 			router.windows[tier.Key] = tier.Tokens
+			for _, variant := range tier.Variants {
+				router.windows[variant.Key] = variant.Tokens
+			}
 		}
 	}
 	return router

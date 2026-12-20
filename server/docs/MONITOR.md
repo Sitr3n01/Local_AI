@@ -28,15 +28,23 @@ The page has four tabs.
   only then the public model. Before a load they show what the model would add
   and whether it fits; a refusal says by how much, in GiB, and which programs
   hold the RAM. The VRAM card projects the card with the model on it from what
-  every other program holds now — the edge checks a static budget, this says
-  whether the driver will page.
+  the other programs hold now. The edge checks the static budget and,
+  when enabled, live headroom. Counters can show pressure without proving
+  that the driver moved any particular allocation over PCIe.
 - **Advisories.** A process on the GPU's video engine (screen recording, Instant
   Replay), other programs' VRAM over the reserve the edge keeps for them (with the
-  largest holders), VRAM paging, a hot GPU, a stale status. They inform and never
-  block; each can be dismissed for an hour.
+  largest holders), possible VRAM paging, a hot GPU, a stale status. Each
+  notice is informational and can be dismissed for an hour.
 - **Sensors.** Speed, context of the last measured request (fill, cache reuse,
   compaction point), power and session energy, temperature, CPU, disk, shared
-  memory.
+  memory. The shared tile shows the adapter total. When Windows reports
+  exactly one `llama-server.exe`, the caption shows its separate shared
+  counter on the selected adapter. The signed change during inference
+  compares with the last idle reading for that PID, model and adapter.
+  Multiple processes, a reload, or a missing reading clear the comparison.
+  A first request may have no baseline. The counters can include allocations
+  shared between processes. Do not add them together or infer paging from
+  a single value. Compare the change with occupancy and prompt throughput.
 - **Requests and timeline.** The last requests from every measured source, and
   the latest events: loads with their duration, operations, failures, the edge
   going down or coming back.
@@ -88,6 +96,35 @@ the GPU alone.
 Per-request numbers come from the edge's `/api/v1/inference`; against an edge
 that predates the route, the page keeps working and says telemetry is
 unavailable.
+
+The model details distinguish the public ceiling from the selected window.
+When available they show the variant, target and draft microbatches, expert
+split, MTP depth, CPU thread count, host prompt cache limit and projector
+location. When the runtime's generation limit exceeds the standard output
+reserve, the panel shows both. The reserve affects automatic context sizing.
+The configured limit still shares the window with the input and reasoning.
+The planned process can change before a cold start. Use the request row or
+the CSV export to check which tier and variant ran. The model details show
+the selected runtime ID. The request title and the `runtime_id` column
+record the build used for that answer, even after an overflow retry. A
+missing ID on older data stays empty. The inventory lists all builds
+available to the deployment, including ones used only by private variants.
+
+For streaming chat and Responses requests, `ttft_ms` starts at the beginning
+of inference tracking and includes reasoning and tool deltas. For tiered
+models this clock starts after the initial load and queue wait. A subsequent
+overflow retry stays on the original clock. `first_text_ms`
+records the first content delta visible to the edge, before client rendering.
+It can be absent on a tools-only response or a stream that ends during
+reasoning. When provided by the runtime, `draft_n_accepted` and `draft_n`
+give the number of accepted and proposed tokens. The rate tooltip divides
+accepted tokens by proposals and, when an exact positive output count is
+available, by the tokens generated. A stricter threshold can accept a higher
+fraction of proposals while supplying less of the output. Compare elapsed time
+and answer quality for the same task. The second ratio is hidden for estimates
+based on stream events or if the counters disagree.
+The table exposes these details in the row tooltips. Older records can lack
+the additional fields.
 
 The snapshot also carries `timeline[]` (the last 50 events, each a code with
 typed fields — the page writes the sentence), `advisories[]`, `load_stats` (the

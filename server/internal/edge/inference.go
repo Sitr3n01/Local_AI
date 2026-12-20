@@ -44,6 +44,10 @@ type inferenceSnapshot struct {
 // ColdStart is set) and "generating" after it. A non-streaming request stays in
 // "prompt": the edge sees nothing of it until the whole answer arrives.
 type inferenceLive struct {
+	RuntimeID       string   `json:"runtime_id,omitempty"`
+	Tier            string   `json:"tier,omitempty"`
+	Variant         string   `json:"variant,omitempty"`
+	FirstTextMS     *int64   `json:"first_text_ms,omitempty"`
 	Model           string   `json:"model"`
 	Route           string   `json:"route"`
 	Stream          bool     `json:"stream"`
@@ -62,6 +66,12 @@ type inferenceLive struct {
 // figure when it reported one; OutputEstimated marks the one fallback, a
 // streamed answer whose token events were counted because no usage arrived.
 type inferenceRecord struct {
+	RuntimeID       string                `json:"runtime_id,omitempty"`
+	DraftN          *int                  `json:"draft_n,omitempty"`
+	DraftAccepted   *int                  `json:"draft_n_accepted,omitempty"`
+	Tier            string                `json:"tier,omitempty"`
+	Variant         string                `json:"variant,omitempty"`
+	FirstTextMS     *int64                `json:"first_text_ms,omitempty"`
 	StartedAt       string                `json:"started_at"`
 	Model           string                `json:"model"`
 	Route           string                `json:"route"`
@@ -128,22 +138,25 @@ func newInferenceLog(now func() time.Time) *inferenceLog {
 // observer updates it from the upstream stream; every field below the first
 // blank line changes under log.mu.
 type inferenceTrack struct {
-	log       *inferenceLog
-	id        uint64
-	model     string
-	route     string
-	stream    bool
-	coldStart bool
-	context   *int
-	maxOutput *int
-	started   time.Time
+	log     *inferenceLog
+	id      uint64
+	model   string
+	route   string
+	stream  bool
+	started time.Time
 
-	firstToken  time.Time
-	tokenEvents int
-	finish      string
-	usage       inferenceUsage
-	timings     inferenceTimings
-	ended       bool
+	tier, variant string
+	runtimeID     string
+	coldStart     bool
+	context       *int
+	maxOutput     *int
+	firstText     time.Time
+	firstToken    time.Time
+	tokenEvents   int
+	finish        string
+	usage         inferenceUsage
+	timings       inferenceTimings
+	ended         bool
 }
 
 func (l *inferenceLog) begin(model Model, route string, stream, coldStart bool) *inferenceTrack {
@@ -156,6 +169,9 @@ func (l *inferenceLog) begin(model Model, route string, stream, coldStart bool) 
 		model:     model.ID,
 		route:     route,
 		stream:    stream,
+		tier:      model.Tier,
+		variant:   model.Variant,
+		runtimeID: model.Runtime.ID,
 		coldStart: coldStart,
 		context:   model.ContextTokens,
 		maxOutput: outputCeiling(model),
@@ -163,6 +179,25 @@ func (l *inferenceLog) begin(model Model, route string, stream, coldStart bool) 
 	}
 	l.live[track.id] = track
 	return track
+}
+
+// An overflow retry happens before any stream bytes reach the caller.
+// Preserve the original start time and attribute the answer to the new process.
+func (t *inferenceTrack) retryOn(model Model) {
+	t.log.mu.Lock()
+	defer t.log.mu.Unlock()
+	t.tier, t.variant = model.Tier, model.Variant
+	t.runtimeID = model.Runtime.ID
+	t.context, t.maxOutput = model.ContextTokens, outputCeiling(model)
+	t.coldStart = true
+}
+
+func (t *inferenceTrack) firstTextMillis() *int64 {
+	if t.firstText.IsZero() {
+		return nil
+	}
+	ms := t.firstText.Sub(t.started).Milliseconds()
+	return &ms
 }
 
 // imageTokens is the prompt tokens one image is priced at for this model: the
@@ -232,6 +267,8 @@ func (t *inferenceTrack) end(status int, canceled bool) {
 
 func (t *inferenceTrack) record(now time.Time, status int, canceled bool) inferenceRecord {
 	record := inferenceRecord{
+		RuntimeID: t.runtimeID, Tier: t.tier, Variant: t.variant, FirstTextMS: t.firstTextMillis(),
+		DraftN: t.timings.DraftN, DraftAccepted: t.timings.DraftAccepted,
 		StartedAt:     t.started.UTC().Format(time.RFC3339Nano),
 		Model:         t.model,
 		Route:         t.route,
@@ -305,6 +342,7 @@ func (t *inferenceTrack) record(now time.Time, status int, canceled bool) infere
 
 func (t *inferenceTrack) liveView(now time.Time) inferenceLive {
 	view := inferenceLive{
+		RuntimeID: t.runtimeID, Tier: t.tier, Variant: t.variant, FirstTextMS: t.firstTextMillis(),
 		Model:           t.model,
 		Route:           t.route,
 		Stream:          t.stream,
@@ -508,6 +546,7 @@ func (o *inferenceObserver) observeLine(line []byte) {
 // Completions chunk or body, and a Responses event or body. Text fields are
 // kept raw so deciding "was there a token" never unescapes the text itself.
 type inferenceChunk struct {
+	Delta             json.RawMessage       `json:"delta"`
 	Type              string                `json:"type"`
 	Status            string                `json:"status"`
 	IncompleteDetails *inferenceIncomplete  `json:"incomplete_details"`
@@ -563,6 +602,8 @@ func (u inferenceUsage) cachedTokens() *int {
 
 // inferenceTimings are llama-server's own per-request measurements.
 type inferenceTimings struct {
+	DraftN             *int     `json:"draft_n"`
+	DraftAccepted      *int     `json:"draft_n_accepted"`
 	CacheN             *int     `json:"cache_n"`
 	PromptN            *int     `json:"prompt_n"`
 	PromptMS           *float64 `json:"prompt_ms"`
@@ -574,10 +615,12 @@ type inferenceTimings struct {
 
 func (t *inferenceTrack) observe(chunk inferenceChunk) {
 	token := strings.HasSuffix(chunk.Type, ".delta")
+	text := chunk.Type == "response.output_text.delta" && rawHasText(chunk.Delta)
 	finish := ""
 	for _, choice := range chunk.Choices {
-		if choice.Delta != nil && (rawHasText(choice.Delta.Content) || rawHasText(choice.Delta.ReasoningContent) || rawHasItems(choice.Delta.ToolCalls)) {
-			token = true
+		if delta := choice.Delta; delta != nil {
+			text = text || rawHasText(delta.Content)
+			token = token || text || rawHasText(delta.ReasoningContent) || rawHasItems(delta.ToolCalls)
 		}
 		if choice.FinishReason != nil && *choice.FinishReason != "" {
 			finish = normalizeFinish(*choice.FinishReason)
@@ -606,8 +649,14 @@ func (t *inferenceTrack) observe(chunk inferenceChunk) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if token {
-		if t.firstToken.IsZero() {
-			t.firstToken = l.now()
+		if t.firstToken.IsZero() || (text && t.firstText.IsZero()) {
+			now := l.now()
+			if t.firstToken.IsZero() {
+				t.firstToken = now
+			}
+			if text && t.stream {
+				t.firstText = now
+			}
 		}
 		t.tokenEvents++
 	}

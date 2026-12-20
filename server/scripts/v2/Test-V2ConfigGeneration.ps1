@@ -946,7 +946,9 @@ usage: llama-server [options]
   -cms,  --checkpoint-min-step N
          --cache-idle-slots, --no-cache-idle-slots
          --spec-type TYPE
+         --fit [on|off]
          --spec-draft-n-max N
+         --spec-draft-n-ubatch N
   -ot,   --override-tensor SPEC
          --load-mode {auto,none,mmap,mlock,mmap+mlock,dio}
          --lazy-mode {auto,on,off}
@@ -964,6 +966,8 @@ usage: llama-server [options]
          --log-disable
 '@
 $fullFlags = Get-V2SupportedFlags -HelpText $fullHelp
+$flagsByHash = @{}
+foreach ($build in $manifest.runtimes) { $flagsByHash[$build.artifact.sha256] = $fullFlags }
 
 function Split-V2SwapBlocks {
     # One entry per top-level model key of a generated llama-swap models: section.
@@ -1028,20 +1032,28 @@ foreach ($entry in @($manifest.models | Where-Object { $null -ne $_.PSObject.Pro
     $runtime = $runtimesById[$entry.runtime]
     $declaredTiers = @($entry.placements)
     $lines = @(New-V2SwapModelBlocks -Model $entry -Runtime $runtime -RouterAPIKeyPath $routerAPIKeyPath `
-            -ManifestSha256 $manifestSha -SupportedFlags $fullFlags)
+            -ManifestSha256 $manifestSha -SupportedFlags $fullFlags -RuntimesById $runtimesById -FlagsByHash $flagsByHash)
     $blocks = Split-V2SwapBlocks -Lines $lines
-    if (@($blocks.Keys).Count -ne $declaredTiers.Count) {
-        throw "Model '$($entry.id)' declares $($declaredTiers.Count) tiers and generated $(@($blocks.Keys).Count) blocks."
+    $blockIndex = 0
+    $variantCount = 0
+    foreach ($raw in $declaredTiers) {
+        $variantCount += @(Get-V2ModelSetting -Model $raw -Name 'variants' -Default @()).Count
+    }
+    if (@($blocks.Keys).Count -ne ($declaredTiers.Count + $variantCount)) {
+        throw "Model '$($entry.id)' declares $($declaredTiers.Count) tiers plus $variantCount variants and generated $(@($blocks.Keys).Count) blocks."
     }
     $baseCommand = New-V2LlamaServerCommand -Runtime $runtime -Model $entry -RouterAPIKeyPath $routerAPIKeyPath
     $matchedTopTier = $false
     for ($i = 0; $i -lt $declaredTiers.Count; $i++) {
         $tier = $declaredTiers[$i]
         $key = Get-V2PlacementRouterKey -Id ([string]$entry.id) -Name ([string]$tier.name)
-        if (@($blocks.Keys)[$i] -cne $key) {
-            throw "Model '$($entry.id)' block $i is keyed '$(@($blocks.Keys)[$i])'; expected '$key'."
+        if (@($blocks.Keys)[$blockIndex] -cne $key) {
+            throw "Unexpected block at index $blockIndex for '$($entry.id)', expected '$key'."
         }
+        $blockIndex++
         $text = ($blocks[$key] -join "`n")
+        Assert-Contains -Haystack $text -Needle $runtime.artifact.path -Label "Wrong base runtime in '$key'."
+        Assert-Contains -Haystack $text -Needle "runtime: '$($runtime.id)'" -Label "Wrong runtime metadata in '$key'."
         Assert-Contains -Haystack $text -Needle "    useModelName: '$($entry.id)'" -Label "Block '$key' does not serve the public model id."
         Assert-Contains -Haystack $text -Needle " --alias $($entry.id) " -Label "Block '$key' does not alias the public model id."
         Assert-NotContains -Haystack $text -Needle " --alias $key " -Label "Block '$key' aliases its own router key instead of the public id."
@@ -1075,11 +1087,72 @@ foreach ($entry in @($manifest.models | Where-Object { $null -ne $_.PSObject.Pro
             $matchedTopTier = $true
         }
         $tierBlockCount++
+        foreach ($variant in @(Get-V2ModelSetting -Model $tier -Name 'variants' -Default @())) {
+            $variantKey = "$key--$($variant.name)"
+            if (@($blocks.Keys)[$blockIndex] -cne $variantKey) { throw "Missing or reordered block '$variantKey'." }
+            $blockIndex++
+            $tierBlockCount++
+            $variantText = $blocks[$variantKey] -join "`n"
+            $expectedRuntime = $runtimesById[(Get-V2ModelSetting -Model $variant -Name 'runtime' -Default $entry.runtime)]
+            Assert-Contains -Haystack $variantText -Needle $expectedRuntime.artifact.path -Label "Wrong runtime in '$variantKey'."
+            Assert-Contains -Haystack $variantText -Needle "runtime: '$($expectedRuntime.id)'" -Label "Wrong runtime metadata in '$variantKey'."
+            if ($expectedRuntime.id -ne $runtime.id) {
+                Assert-NotContains -Haystack $variantText -Needle $runtime.artifact.path -Label "Base runtime leaked into '$variantKey'."
+            }
+            foreach ($needle in @("useModelName: '$($entry.id)'", " --alias $($entry.id) ", " --ctx-size $($tier.context_tokens) ",
+                    "placement: '$($tier.name)'", "placement_variant: '$($variant.name)'", ' --fit off ', " --ubatch-size $($variant.ubatch_size) ")) {
+                Assert-Contains -Haystack $variantText -Needle $needle -Label "Variant '$variantKey' lost $needle."
+            }
+            $cpu = Get-V2ModelSetting -Model $variant.moe_offload -Name 'cpu_layers'
+            $moeFlag = if ($null -ne $cpu) { " --n-cpu-moe $cpu " } else { ' --cpu-moe ' }
+            Assert-Contains -Haystack $variantText -Needle $moeFlag -Label "Wrong CPU split in '$variantKey'."
+            $spec = Get-V2ModelSetting -Model $variant -Name 'spec_decoding' -Default (Get-V2ModelSetting -Model $entry -Name 'spec_decoding')
+            if ($null -ne $spec) {
+                Assert-Contains -Haystack $variantText -Needle " --spec-type draft-mtp --spec-draft-n-max $($spec.draft_n_max) " -Label "Missing MTP in '$variantKey'."
+            }
+            else { Assert-NotContains -Haystack $variantText -Needle ' --spec-type ' -Label "MTP leaked to '$variantKey'." }
+            $draftSize = $null
+            if ($null -ne $spec) { $draftSize = Get-V2ModelSetting -Model $spec -Name 'draft_n_ubatch' }
+            if ($null -ne $draftSize) {
+                Assert-Contains -Haystack $variantText -Needle " --spec-draft-n-ubatch $draftSize " -Label "Wrong draft microbatch in '$variantKey'."
+            }
+            else { Assert-NotContains -Haystack $variantText -Needle ' --spec-draft-n-ubatch ' -Label "Draft microbatch leaked to '$variantKey'." }
+            foreach ($pair in @(@('threads','--threads'), @('cache_ram_mib','--cache-ram'))) {
+                $override = Get-V2ModelSetting -Model $variant -Name $pair[0]
+                if ($null -ne $override) {
+                    Assert-Contains -Haystack $variantText -Needle " $($pair[1]) $override " -Label "Wrong $($pair[0]) in '$variantKey'."
+                }
+            }
+            if (Test-V2ModelSettingDeclared -Model $variant -Name 'mmproj_offload') {
+                if (($variantText -match ' --no-mmproj-offload ') -eq [bool]$variant.mmproj_offload) { throw "Wrong projector in '$variantKey'." }
+            }
+        }
     }
     if (-not $matchedTopTier) { throw "Model '$($entry.id)' has no tier that reproduces its model-level command line." }
     $tieredCount++
 }
 if ($tieredCount -lt 5) { throw "Only $tieredCount tiered models were generated; the roster declares more." }
+
+# The base can run without draft microbatch support. A runtime which lacks
+# that flag must fail generation at the first variant that actually needs it.
+$qwenDraft = @($manifest.models | Where-Object { $_.id -eq 'qwen4-35b-a3b-iq3xxs-512k' })[0]
+$withoutDraftBatch = Get-V2SupportedFlags -HelpText ($fullHelp.Replace('--spec-draft-n-ubatch N', ''))
+$otherBuild = $runtimesById[$qwenDraft.placements[0].variants[0].runtime]
+$withoutDraftByHash = $flagsByHash.Clone()
+$withoutDraftByHash[$otherBuild.artifact.sha256] = $withoutDraftBatch
+$draftRejected = ''
+try {
+    [void](New-V2SwapModelBlocks -Model $qwenDraft -Runtime $runtimesById[$qwenDraft.runtime] -RouterAPIKeyPath $routerAPIKeyPath `
+            -ManifestSha256 $manifestSha -SupportedFlags $fullFlags -RuntimesById $runtimesById -FlagsByHash $withoutDraftByHash)
+}
+catch { $draftRejected = $_.Exception.Message }
+if (-not $draftRejected.Contains($otherBuild.id) -or $draftRejected -notmatch '--spec-draft-n-ubatch' -or $draftRejected -notmatch 'qwen4-35b-a3b-iq3xxs-512k--32k--[a-z0-9]+') {
+    throw "Expected the missing draft flag and the affected router key in the error, got: $draftRejected"
+}
+$baseOnly = $qwenDraft | ConvertTo-Json -Depth 30 | ConvertFrom-Json
+$baseOnly.placements[0].PSObject.Properties.Remove('variants')
+[void](New-V2SwapModelBlocks -Model $baseOnly -Runtime $runtimesById[$qwenDraft.runtime] -RouterAPIKeyPath $routerAPIKeyPath `
+        -ManifestSha256 $manifestSha -SupportedFlags $withoutDraftBatch)
 
 # 16d. The runtime flag check covers the YaRN flags: a runtime whose option list
 #      lacks them cannot serve the experimental tier, and generation says so at
@@ -1152,6 +1225,11 @@ if ($keyMap.Contains('qwen38-27b-deep-32k')) { throw 'An untiered model appears 
 $gemmaMap = @($keyMap['gemma4-12b-qat-ud-q4xl-256k'])
 if ($gemmaMap.Count -ne 3 -or $gemmaMap[2].key -cne 'gemma4-12b-qat-ud-q4xl-256k--512k' -or -not $gemmaMap[2].experimental -or $gemmaMap[0].experimental -or [int]$gemmaMap[0].context_tokens -ne 32768) {
     throw 'The router-key map entry of the public model is wrong.'
+}
+foreach ($model in $canaryTiered) {
+    $expected = @(Get-V2RouterPlacements -Model $model | ForEach-Object { $_.RouterKey })
+    $actual = @($keyMap[$model.id] | ForEach-Object { $_.key })
+    if (($actual -join ',') -cne ($expected -join ',')) { throw "Wrong router-key map for '$($model.id)'." }
 }
 $mapJson = $keyMap | ConvertTo-Json -Depth 6
 if (($mapJson | ConvertFrom-Json).PSObject.Properties['gemma4-12b-qat-ud-q4xl-256k'] -eq $null) {

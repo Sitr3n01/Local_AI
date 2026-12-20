@@ -79,7 +79,9 @@ type Model struct {
 	// (runtimes[].device.usable_vram_mib). Nil turns the live VRAM check off for
 	// this model, so admission keeps the static device budget alone.
 	UsableVRAMGiB *float64 `json:"-"`
-	CacheRAMMiB   *int     `json:"-"`
+	// VariantVRAMGiB may further restrict cold alternatives on this runtime.
+	VariantVRAMGiB *float64 `json:"-"`
+	CacheRAMMiB    *int     `json:"-"`
 	// OffloadsTensors marks a model that deliberately keeps part of its weights
 	// in system RAM. Such a model cannot be admitted on an unmeasured profile.
 	OffloadsTensors bool `json:"-"`
@@ -106,14 +108,16 @@ type Model struct {
 	// loaded as its own router process. A model that declares fewer than two has
 	// one implicit tier keyed by its own ID, so the router sees exactly what it
 	// always did. See placements.go and docs/adr/0024.
-	Tiers []Tier `json:"-"`
+	Tiers       []Tier `json:"-"`
+	PreloadTier string `json:"-"`
 	// Shaping is what request shaping needs: the sampling presets, the way
 	// thinking and effort reach the template, and the informative weight class.
 	// Nil means the manifest states none and a request is never shaped.
 	Shaping *Shaping `json:"-"`
-	// Tier and RouterKey are set only on a view of the model at one tier (see
+	// Tier, Variant and RouterKey are set only on a view of one tier (see
 	// viewOf); they are empty on the configured model.
 	Tier      string `json:"-"`
+	Variant   string `json:"-"`
 	RouterKey string `json:"-"`
 }
 
@@ -158,6 +162,12 @@ func (m MoEOffloadSummary) Configured() bool {
 // consulted on the request path, and excluded from /v1/models so the public
 // model list is byte-identical to what it was.
 type ProfileSummary struct {
+	UBatchSize       *int               `json:"ubatch_size,omitempty"`
+	MMProjOffload    *bool              `json:"mmproj_offload,omitempty"`
+	DraftNMax        *int               `json:"draft_n_max,omitempty"`
+	DraftNUBatch     *int               `json:"draft_n_ubatch,omitempty"`
+	Threads          *int               `json:"threads,omitempty"`
+	CacheRAMMiB      *int               `json:"cache_ram_mib,omitempty"`
 	Weights          string             `json:"weights,omitempty"`
 	CacheTypeK       string             `json:"cache_type_k,omitempty"`
 	CacheTypeV       string             `json:"cache_type_v,omitempty"`
@@ -437,6 +447,9 @@ func (c Config) Validate() error {
 		}
 		if model.DeviceVRAMGiB != nil && *model.DeviceVRAMGiB <= 0 {
 			return fmt.Errorf("model %q device VRAM budget must be positive when configured", model.ID)
+		}
+		if cap := model.VariantVRAMGiB; cap != nil && (*cap <= 0 || model.UsableVRAMGiB == nil || *cap > *model.UsableVRAMGiB) {
+			return fmt.Errorf("model %q variant VRAM limit must be positive and within the usable budget", model.ID)
 		}
 		if model.CacheRAMMiB != nil && *model.CacheRAMMiB < 0 {
 			return fmt.Errorf("model %q prompt cache size cannot be negative", model.ID)

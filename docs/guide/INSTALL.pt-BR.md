@@ -35,7 +35,7 @@ cd Local_AI\server
 
 ### 2. Baixar o que o manifesto prende
 
-O [`Get-V2Prerequisites.ps1`](../../server/scripts/v2/Get-V2Prerequisites.ps1) baixa o llama-swap, o runtime e cada arquivo dos modelos do elenco, confere cada um pelo tamanho e pelo SHA-256 e nunca baixa de novo um arquivo que já está lá e certo:
+O [`Get-V2Prerequisites.ps1`](../../server/scripts/v2/Get-V2Prerequisites.ps1) identifica o llama-swap, os motores necessários e os arquivos dos modelos. Ao aplicar, ele confere os tamanhos e os hashes SHA-256 e aproveita os arquivos que já correspondem ao manifesto.
 
 ```powershell
 .\scripts\v2\Get-V2Prerequisites.ps1          # o que falta, as URLs e o espaço em disco
@@ -44,15 +44,18 @@ O [`Get-V2Prerequisites.ps1`](../../server/scripts/v2/Get-V2Prerequisites.ps1) b
 
 O deploy serve todos os modelos do elenco canary, então todos precisam estar lá. Para instalar menos, tire o modelo de `deployments` no manifesto antes: ele deixa de ser baixado e servido.
 
-### 3. Apontar o runtime para a sua GPU
+O canary do Qwen 4 usa o b13042 e o b13171 em pastas separadas. O segundo ZIP ocupa cerca de 507 MiB. Para aproveitar os pacotes já baixados com a rede desativada no script, siga as [instruções do modo offline](../../server/docs/RUNBOOK.md#2-install-pinned-artifacts).
 
-O manifesto (`config/models.yaml`) define `HIP_VISIBLE_DEVICES=1` para o runtime, porque a máquina de referência tem também uma GPU integrada, no índice 0. Liste as placas que o runtime enxerga:
+### 3. Apontar os dois motores para a sua GPU
+
+O manifesto (`config/models.yaml`) define `HIP_VISIBLE_DEVICES=1` para as duas versões porque a máquina de referência tem uma GPU integrada no índice 0. Confira se as duas listam a mesma placa.
 
 ```powershell
 & 'C:\IA\runtimes\llama.cpp\b13042-mix-4eb7550-rocm-gfx120X\llama-server.exe' --list-devices
+& 'C:\IA\runtimes\llama.cpp\b13171-mix-b01aa90-rocm-gfx120X\llama-server.exe' --list-devices
 ```
 
-Se a sua placa não for a de índice 1, troque `runtimes[].environment.HIP_VISIBLE_DEVICES` no manifesto pelo índice da placa da linha RX 9070.
+Se a sua RX 9070 usar outro índice, defina `runtimes[].environment.HIP_VISIBLE_DEVICES` com o mesmo valor nas duas versões.
 
 ### 4. Compilar os binários
 

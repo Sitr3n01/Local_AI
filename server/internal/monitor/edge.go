@@ -59,14 +59,17 @@ type edgeGate struct {
 }
 
 type edgeCapacity struct {
-	Model               string   `json:"model"`
-	ModelRunning        bool     `json:"model_running"`
-	CommitHeadroomGiB   *float64 `json:"commit_headroom_gib"`
-	RequiredCommitGiB   *float64 `json:"required_commit_gib"`
-	PhysicalHeadroomGiB *float64 `json:"physical_headroom_gib"`
-	RequiredPhysicalGiB *float64 `json:"required_physical_gib"`
-	RequiredVRAMGiB     *float64 `json:"required_vram_gib"`
-	DeviceVRAMGiB       *float64 `json:"device_vram_gib"`
+	TierReasons         map[string]string `json:"tier_reasons,omitempty"`
+	Tier                string            `json:"tier,omitempty"`
+	Variant             string            `json:"variant,omitempty"`
+	Model               string            `json:"model"`
+	ModelRunning        bool              `json:"model_running"`
+	CommitHeadroomGiB   *float64          `json:"commit_headroom_gib"`
+	RequiredCommitGiB   *float64          `json:"required_commit_gib"`
+	PhysicalHeadroomGiB *float64          `json:"physical_headroom_gib"`
+	RequiredPhysicalGiB *float64          `json:"required_physical_gib"`
+	RequiredVRAMGiB     *float64          `json:"required_vram_gib"`
+	DeviceVRAMGiB       *float64          `json:"device_vram_gib"`
 	// The reserves are what the edge adds to a model's measured peak before
 	// comparing it with the machine; the page subtracts them again to know
 	// how much the model itself will hold while it loads.
@@ -148,6 +151,12 @@ type edgeRuntime struct {
 }
 
 type edgeProfile struct {
+	UBatchSize       *int            `json:"ubatch_size,omitempty"`
+	DraftNMax        *int            `json:"draft_n_max,omitempty"`
+	DraftNUBatch     *int            `json:"draft_n_ubatch,omitempty"`
+	Threads          *int            `json:"threads,omitempty"`
+	CacheRAMMiB      *int            `json:"cache_ram_mib,omitempty"`
+	MMProjOffload    *bool           `json:"mmproj_offload,omitempty"`
 	Weights          string          `json:"weights"`
 	CacheTypeK       string          `json:"cache_type_k"`
 	CacheTypeV       string          `json:"cache_type_v"`
@@ -187,6 +196,10 @@ type edgeInference struct {
 }
 
 type edgeLive struct {
+	RuntimeID       string   `json:"runtime_id,omitempty"`
+	Tier            string   `json:"tier,omitempty"`
+	Variant         string   `json:"variant,omitempty"`
+	FirstTextMS     *int64   `json:"first_text_ms,omitempty"`
 	Model           string   `json:"model"`
 	Route           string   `json:"route"`
 	Stream          bool     `json:"stream"`
@@ -202,6 +215,12 @@ type edgeLive struct {
 }
 
 type edgeRecord struct {
+	RuntimeID       string             `json:"runtime_id,omitempty"`
+	DraftN          *int               `json:"draft_n,omitempty"`
+	DraftAccepted   *int               `json:"draft_n_accepted,omitempty"`
+	Tier            string             `json:"tier,omitempty"`
+	Variant         string             `json:"variant,omitempty"`
+	FirstTextMS     *int64             `json:"first_text_ms,omitempty"`
 	StartedAt       string             `json:"started_at"`
 	Model           string             `json:"model"`
 	Route           string             `json:"route"`

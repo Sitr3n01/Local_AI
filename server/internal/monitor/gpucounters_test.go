@@ -66,17 +66,17 @@ func TestAdapterUtilizationClampsAndReportsAbsence(t *testing.T) {
 	}
 }
 
-func TestProcessDedicatedMiBReadsOneProcessOnOneAdapter(t *testing.T) {
+func TestProcessGPUMiBReadsOneProcessOnOneAdapter(t *testing.T) {
 	processes := map[string]float64{
 		"pid_4242_" + discrete:   12 << 30,
 		"pid_4242_" + integrated: 64 << 20,
 		"pid_77_" + discrete:     1 << 30,
 	}
-	got := processDedicatedMiB(processes, 4242, discrete)
+	got := processGPUMiB(processes, 4242, discrete)
 	if got == nil || *got != 12*1024 {
 		t.Fatalf("process VRAM = %v MiB, want 12288", got)
 	}
-	if got := processDedicatedMiB(processes, 9, discrete); got != nil {
+	if got := processGPUMiB(processes, 9, discrete); got != nil {
 		t.Fatalf("an absent process reported %v", *got)
 	}
 }
@@ -90,5 +90,55 @@ func TestParseAdapterLUIDReadsHighPartFirst(t *testing.T) {
 		if _, _, ok := parseAdapterLUID(bad); ok {
 			t.Errorf("parseAdapterLUID(%q) accepted a malformed instance", bad)
 		}
+	}
+}
+
+func TestProcessSharedChangeRequiresTheSameIdleServer(t *testing.T) {
+	idle := activity{Phase: phaseReady, Model: "a"}
+	busy := activity{Phase: phasePrompt, Model: "a"}
+	process := processSample{PID: 42, Count: 1, VRAMSharedMiB: ptr(148)}
+	s := hardwareSample{GPUAdapter: "gpu0", ModelProcess: &process, VRAMSharedMiB: ptr(900)}
+	var baseline idleProcessMemory
+	check := func(a activity, want *float64) {
+		t.Helper()
+		baseline.observe(a, &s)
+		got := s.ModelProcess.SharedDeltaMiB
+		if (got == nil) != (want == nil) || got != nil && *got != *want {
+			t.Fatalf("%s shared change %v, want %v", a.Phase, got, want)
+		}
+	}
+	check(busy, nil)
+	check(idle, nil)
+	s.ModelProcess.VRAMSharedMiB = ptr(384)
+	check(busy, ptr(236))
+	check(activity{Phase: phaseGenerating, Model: "a"}, ptr(236))
+	check(idle, nil)
+	s.ModelProcess.VRAMSharedMiB = ptr(300)
+	check(activity{Phase: phaseWorking, Model: "a"}, ptr(-84))
+	check(activity{Phase: phaseLoading, Model: "a"}, nil)
+	check(busy, nil)
+	for _, change := range []func(){
+		func() { s.GPUAdapter = "gpu1" },
+		func() { s.ModelProcess.PID++ },
+		func() { s.ModelProcess.Count = 2 },
+		func() { s.ModelProcess.VRAMSharedMiB = nil },
+		func() { busy.Model = "b" },
+		func() { busy.Progress = &loadProgress{} },
+	} {
+		check(idle, nil)
+		change()
+		check(busy, nil)
+		s.GPUAdapter = "gpu0"
+		s.ModelProcess = &process
+		busy = activity{Phase: phasePrompt, Model: "a"}
+		check(busy, nil)
+	}
+	check(idle, nil)
+	s.ModelProcess = nil
+	baseline.observe(busy, &s)
+	s.ModelProcess = &process
+	check(busy, nil)
+	if process.SharedDeltaMiB != nil || *process.VRAMSharedMiB != 148 {
+		t.Fatal("sampler memory was modified")
 	}
 }
