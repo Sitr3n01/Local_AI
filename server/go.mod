@@ -3,9 +3,9 @@ module github.com/Sitr3n01/Local_AI/server
 go 1.26.12
 
 require (
-	github.com/google/jsonschema-go v0.4.3
-	github.com/klauspost/compress v1.20.5
-	github.com/modelcontextprotocol/go-sdk v1.9.0
+	github.com/google/jsonschema-go v0.4.4
+	github.com/klauspost/compress v1.21.0
+	github.com/modelcontextprotocol/go-sdk v1.9.1
 	golang.org/x/sys v0.51.0
 	gopkg.in/yaml.v3 v3.0.1
 )
